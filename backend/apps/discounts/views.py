@@ -1,5 +1,6 @@
 from django.db.models import Q
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
 from rest_framework.permissions import IsAdminUser, AllowAny
 from rest_framework.decorators import action
@@ -7,7 +8,11 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
 from .models import DiscountCode
-from .serializers import DiscountCodeSerializer
+from .serializers import (
+    DiscountCodeSerializer,
+    DiscountValidateRequestSerializer,
+    DiscountValidateResponseSerializer,
+)
 
 
 class DiscountCodeViewSet(viewsets.ModelViewSet):
@@ -32,6 +37,10 @@ class DiscountCodeViewSet(viewsets.ModelViewSet):
             return DiscountCode.objects.all()
         return super().get_queryset()
 
+    @extend_schema(
+        request=DiscountValidateRequestSerializer,
+        responses={200: DiscountValidateResponseSerializer, 400: DiscountValidateResponseSerializer},
+    )
     @action(detail=False, methods=["post"], url_path="validate")
     def validate(self, request):
         code = str(request.data.get("code") or "").strip()

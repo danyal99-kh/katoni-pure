@@ -3,6 +3,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -12,11 +13,18 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from .models import Address, User
 from .serializers import (
+    AddressListResponseSerializer,
+    AddressResponseSerializer,
     AddressSerializer,
-    RegisterSerializer,
+    AuthResponseSerializer,
+    ChangePasswordRequestSerializer,
+    ChangePasswordResponseSerializer,
     LoginSerializer,
+    MeResponseSerializer,
+    RegisterSerializer,
     UserSerializer,
 )
+from apps.core.schema import APIErrorSerializer
 
 
 class RegisterView(APIView):
@@ -24,6 +32,10 @@ class RegisterView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth"
 
+    @extend_schema(
+        request=RegisterSerializer,
+        responses={201: AuthResponseSerializer, 400: APIErrorSerializer},
+    )
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -45,6 +57,10 @@ class LoginView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth"
 
+    @extend_schema(
+        request=LoginSerializer,
+        responses={200: AuthResponseSerializer, 401: APIErrorSerializer},
+    )
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -80,9 +96,11 @@ class LoginView(APIView):
 class MeView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(responses=MeResponseSerializer)
     def get(self, request):
         return Response({"success": True, "user": UserSerializer(request.user).data})
 
+    @extend_schema(request=UserSerializer, responses=MeResponseSerializer)
     def patch(self, request):
         serializer = UserSerializer(request.user, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
@@ -110,6 +128,7 @@ def _sync_default_address(user):
 class AddressListCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(operation_id="auth_addresses_list", responses=AddressListResponseSerializer)
     def get(self, request):
         qs = Address.objects.filter(user=request.user)
         return Response(
@@ -119,6 +138,10 @@ class AddressListCreateView(APIView):
             }
         )
 
+    @extend_schema(
+        request=AddressSerializer,
+        responses={201: AddressResponseSerializer, 400: APIErrorSerializer},
+    )
     def post(self, request):
         serializer = AddressSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -137,10 +160,12 @@ class AddressDetailView(APIView):
     def get_object(self, request, pk):
         return get_object_or_404(Address, pk=pk, user=request.user)
 
+    @extend_schema(operation_id="auth_addresses_retrieve", responses=AddressResponseSerializer)
     def get(self, request, pk):
         address = self.get_object(request, pk)
         return Response({"success": True, "result": AddressSerializer(address).data})
 
+    @extend_schema(request=AddressSerializer, responses=AddressResponseSerializer)
     def patch(self, request, pk):
         with transaction.atomic():
             address = self.get_object(request, pk)
@@ -165,6 +190,7 @@ class AddressDetailView(APIView):
             _sync_default_address(request.user)
         return Response({"success": True, "result": AddressSerializer(updated).data})
 
+    @extend_schema(responses={204: OpenApiResponse(description="No Content")})
     def delete(self, request, pk):
         with transaction.atomic():
             address = self.get_object(request, pk)
@@ -176,6 +202,7 @@ class AddressDetailView(APIView):
 class AddressSetDefaultView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(request=None, responses=AddressResponseSerializer)
     def post(self, request, pk):
         with transaction.atomic():
             address = get_object_or_404(Address, pk=pk, user=request.user)
@@ -193,6 +220,10 @@ class ChangePasswordView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth"
 
+    @extend_schema(
+        request=ChangePasswordRequestSerializer,
+        responses={200: ChangePasswordResponseSerializer, 400: APIErrorSerializer},
+    )
     def post(self, request):
         old_password = str(request.data.get("old_password") or "")
         new_password = str(request.data.get("new_password") or "")

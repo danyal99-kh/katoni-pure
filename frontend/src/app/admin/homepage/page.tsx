@@ -13,6 +13,7 @@ import {
   type AdminHomeSectionProduct,
   type AdminProduct,
 } from "@/lib/api/admin";
+import { parseApiError } from "@/lib/api-errors";
 
 type SectionForm = {
   title: string;
@@ -47,12 +48,15 @@ export default function AdminHomepagePage() {
   const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const fail = (e: any) =>
-    setError(
-      JSON.stringify(
-        e?.response?.data?.error ?? e?.response?.data?.detail ?? e?.message
-      )
-    );
+  const fail = (e: unknown) => {
+    const apiError = parseApiError(e);
+    const data = apiError.response?.data;
+    const record =
+      typeof data === "object" && data !== null
+        ? (data as Record<string, unknown>)
+        : null;
+    setError(JSON.stringify(record?.error ?? record?.detail ?? apiError.message));
+  };
 
   const loadSections = useCallback(async () => {
     try {

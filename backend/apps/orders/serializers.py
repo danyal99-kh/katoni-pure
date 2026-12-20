@@ -6,6 +6,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts.models import Address
@@ -33,6 +34,44 @@ def normalize_mobile(value):
     return value
 
 
+class OrderShipmentSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    carrier = serializers.CharField()
+    carrier_label = serializers.CharField()
+    tracking_code = serializers.CharField(allow_blank=True)
+    shipped_at = serializers.DateTimeField(allow_null=True)
+    tracking_url = serializers.CharField(allow_blank=True)
+    notes = serializers.CharField(allow_blank=True)
+    updated_at = serializers.DateTimeField(allow_null=True)
+
+
+class AdminOrderShipmentSerializer(OrderShipmentSerializer):
+    created_at = serializers.DateTimeField(allow_null=True)
+
+
+class OrderStatusHistorySerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    from_status = serializers.CharField(allow_blank=True)
+    from_status_label = serializers.CharField(allow_blank=True)
+    to_status = serializers.CharField()
+    to_status_label = serializers.CharField()
+    note = serializers.CharField(allow_blank=True)
+    created_at = serializers.DateTimeField()
+
+
+class AdminOrderStatusHistorySerializer(OrderStatusHistorySerializer):
+    changed_by_name = serializers.CharField(allow_null=True)
+    changed_by_mobile = serializers.CharField(allow_null=True)
+
+
+class OrderTimelineItemSerializer(serializers.Serializer):
+    key = serializers.CharField()
+    label = serializers.CharField()
+    completed = serializers.BooleanField()
+    current = serializers.BooleanField()
+    at = serializers.DateTimeField(allow_null=True)
+
+
 class OrderItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrderItem
@@ -50,6 +89,9 @@ class OrderSerializer(serializers.ModelSerializer):
     shipment = serializers.SerializerMethodField()
     status_history = serializers.SerializerMethodField()
     timeline = serializers.SerializerMethodField()
+    status_label = serializers.SerializerMethodField()
+    payment_status_label = serializers.SerializerMethodField()
+    items_count = serializers.SerializerMethodField()
     paid_at = serializers.DateTimeField(read_only=True)
 
     class Meta:
@@ -57,10 +99,11 @@ class OrderSerializer(serializers.ModelSerializer):
         fields = [
             "id", "order_number", "user", "guest_name", "guest_mobile", "guest_province",
             "guest_city", "guest_address", "guest_postal_code", "shipping_cost", "discount_amount",
-            "discount_code", "subtotal", "total_amount", "status", "payment_status",
-            "inventory_state", "reservation_expires_at", "cancellation_reason",
-            "guest_token", "paid_at", "shipment", "status_history", "timeline",
-            "items", "created_at", "updated_at",
+            "discount_code", "subtotal", "total_amount", "status", "status_label",
+            "payment_status", "payment_status_label", "inventory_state",
+            "reservation_expires_at", "cancellation_reason", "guest_token", "paid_at",
+            "shipment", "status_history", "timeline", "items", "items_count",
+            "created_at", "updated_at",
         ]
         read_only_fields = [
             "id", "order_number", "user", "status", "payment_status", "inventory_state",
@@ -73,17 +116,33 @@ class OrderSerializer(serializers.ModelSerializer):
             obj._serialized_core_cache = serialize_order_core(obj, include_internal=False)
         return obj._serialized_core_cache
 
+    @extend_schema_field(serializers.CharField(allow_null=True))
     def get_discount_code(self, obj):
         return self._core(obj)["discount_code"]
 
+    @extend_schema_field(OrderShipmentSerializer(allow_null=True))
     def get_shipment(self, obj):
         return self._core(obj)["shipment"]
 
+    @extend_schema_field(OrderStatusHistorySerializer(many=True))
     def get_status_history(self, obj):
         return self._core(obj)["status_history"]
 
+    @extend_schema_field(OrderTimelineItemSerializer(many=True))
     def get_timeline(self, obj):
         return self._core(obj)["timeline"]
+
+    @extend_schema_field(serializers.CharField())
+    def get_status_label(self, obj):
+        return self._core(obj)["status_label"]
+
+    @extend_schema_field(serializers.CharField())
+    def get_payment_status_label(self, obj):
+        return self._core(obj)["payment_status_label"]
+
+    @extend_schema_field(serializers.IntegerField())
+    def get_items_count(self, obj):
+        return self._core(obj)["items_count"]
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -420,3 +479,31 @@ class OrderCreateSerializer(serializers.Serializer):
                 discount.save(update_fields=["used_count"])
 
         return order
+
+
+
+class OrderTrackResponseSerializer(OrderSerializer):
+    class Meta(OrderSerializer.Meta):
+        fields = [f for f in OrderSerializer.Meta.fields if f != "guest_token"]
+        read_only_fields = [
+            f for f in OrderSerializer.Meta.read_only_fields if f != "guest_token"
+        ]
+
+
+class OrderTrackRequestSerializer(serializers.Serializer):
+    order_number = serializers.CharField()
+    mobile = serializers.CharField()
+
+
+class OrderCancelRequestSerializer(serializers.Serializer):
+    reason = serializers.CharField(required=False, allow_blank=True, max_length=500)
+
+
+class OrderCancelResponseSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    order = OrderSerializer()
+
+
+class NewOrdersResponseSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    orders = OrderSerializer(many=True)

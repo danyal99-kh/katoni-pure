@@ -3,6 +3,7 @@ import re
 from django.db import IntegrityError, transaction
 from django.db.models import F, Q
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticatedOrReadOnly
@@ -31,7 +32,13 @@ from .serializers import (
     ProductDetailSerializer, ProductCreateUpdateSerializer,
     ProductVariantSerializer, PublicProductVariantSerializer,
     ProductImageSerializer,
+    ProductFavoriteRequestSerializer,
+    ProductFavoriteResponseSerializer,
+    HomeSectionListResponseSerializer,
+    HomeSectionDetailResponseSerializer,
+    PaginatedProductListResponseSerializer,
 )
+from apps.core.schema import APIErrorSerializer
 
 VISITOR_KEY_RE = re.compile(r"^[A-Za-z0-9:_\-]{8,100}$")
 
@@ -250,38 +257,50 @@ class ProductViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(page, many=True)
         return self.get_paginated_response(serializer.data)
 
+    @extend_schema(responses=PaginatedProductListResponseSerializer)
     @action(detail=False, methods=["get"])
     def featured(self, request):
         return self._section_response("editor_pick")
 
+    @extend_schema(responses=PaginatedProductListResponseSerializer)
     @action(detail=False, methods=["get"])
     def bestsellers(self, request):
         return self._section_response("bestsellers")
 
+    @extend_schema(responses=PaginatedProductListResponseSerializer)
     @action(detail=False, methods=["get"])
     def new(self, request):
         return self._section_response("newest")
 
+    @extend_schema(responses=PaginatedProductListResponseSerializer)
     @action(detail=False, methods=["get"])
     def cheapest(self, request):
         return self._section_response("cheapest")
 
+    @extend_schema(responses=PaginatedProductListResponseSerializer)
     @action(detail=False, methods=["get"])
     def discounted(self, request):
         return self._section_response("discounted")
 
+    @extend_schema(responses=PaginatedProductListResponseSerializer)
     @action(detail=False, methods=["get"])
     def popular(self, request):
         return self._section_response("popular")
 
+    @extend_schema(responses=PaginatedProductListResponseSerializer)
     @action(detail=False, methods=["get"])
     def special(self, request):
         return self._section_response("special")
 
+    @extend_schema(responses=PaginatedProductListResponseSerializer)
     @action(detail=False, methods=["get"])
     def editor_picks(self, request):
         return self._section_response("editor_pick")
 
+    @extend_schema(
+        request=ProductFavoriteRequestSerializer,
+        responses={200: ProductFavoriteResponseSerializer, 400: APIErrorSerializer},
+    )
     @action(detail=True, methods=["post"])
     def favorite(self, request, slug=None):
         product = self.get_object()
@@ -339,6 +358,7 @@ class HomeSectionListView(APIView):
 
     permission_classes = [AllowAny]
 
+    @extend_schema(operation_id="catalog_home_list", responses=HomeSectionListResponseSerializer)
     def get(self, request):
         now = timezone.now()
         sections = ensure_home_sections().filter(is_active=True)
@@ -357,6 +377,10 @@ class HomeSectionDetailView(APIView):
 
     permission_classes = [AllowAny]
 
+    @extend_schema(
+        operation_id="catalog_home_retrieve",
+        responses={200: HomeSectionDetailResponseSerializer, 404: APIErrorSerializer},
+    )
     def get(self, request, section_key):
         if section_key not in SECTION_DEFINITIONS:
             return Response({"success": False, "error": "بخش مورد نظر یافت نشد."}, status=404)

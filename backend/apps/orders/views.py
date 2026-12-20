@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets, status, mixins
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, IsAdminUser, AllowAny
@@ -5,7 +6,16 @@ from rest_framework.decorators import action
 from rest_framework.throttling import ScopedRateThrottle
 
 from .models import Order
-from .serializers import OrderSerializer, OrderCreateSerializer, normalize_mobile
+from .serializers import (
+    OrderSerializer,
+    OrderCreateSerializer,
+    OrderTrackRequestSerializer,
+    OrderTrackResponseSerializer,
+    OrderCancelRequestSerializer,
+    OrderCancelResponseSerializer,
+    NewOrdersResponseSerializer,
+    normalize_mobile,
+)
 from .services import cancel_order
 
 
@@ -17,6 +27,7 @@ class IsAdminOrOwner(IsAuthenticated):
 
 
 class OrderViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
+    queryset = Order.objects.all()
     serializer_class = OrderSerializer
     permission_classes = [IsAdminOrOwner]
     lookup_field = "order_number"
@@ -37,6 +48,10 @@ class OrderViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
             return OrderCreateSerializer
         return OrderSerializer
 
+    @extend_schema(
+        request=OrderCreateSerializer,
+        responses={200: OrderSerializer, 201: OrderSerializer},
+    )
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -61,6 +76,7 @@ class OrderViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
             qs = qs.filter(status=status_filter)
         return qs
 
+    @extend_schema(request=OrderTrackRequestSerializer, responses=OrderTrackResponseSerializer)
     @action(detail=False, methods=["post"], url_path="track")
     def track(self, request):
         """پیگیری سفارش مهمان/کاربر با شماره سفارش و شماره موبایل گیرنده."""
@@ -87,6 +103,10 @@ class OrderViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
         data.pop("guest_token", None)
         return Response(data)
 
+    @extend_schema(
+        request=OrderCancelRequestSerializer,
+        responses=OrderCancelResponseSerializer,
+    )
     @action(detail=True, methods=["post"])
     def cancel(self, request, order_number=None):
         order = self.get_object()
@@ -107,6 +127,7 @@ class OrderViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
             {"success": True, "order": OrderSerializer(cancelled).data}
         )
 
+    @extend_schema(responses=NewOrdersResponseSerializer)
     @action(detail=False, methods=["get"], permission_classes=[IsAdminUser])
     def new_orders(self, request):
         """سفارش‌های جدید برای اعلان بلادرنگ پنل مدیریت."""

@@ -7,6 +7,7 @@ import json
 import re
 import uuid
 
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAdminUser, AllowAny
@@ -57,6 +58,52 @@ from apps.banners.models import (
     safe_banner_link,
 )
 from .models import NewsletterSubscriber, StoreSetting
+from .schema import APIErrorSerializer
+from .serializers import (
+    AdminBannerCreateRequestSerializer,
+    AdminBannerListResponseSerializer,
+    AdminBannerResponseSerializer,
+    AdminBannerWriteSerializer,
+    AdminBrandCreateRequestSerializer,
+    AdminBrandListResponseSerializer,
+    AdminBrandResponseSerializer,
+    AdminBrandWriteSerializer,
+    AdminCategoryCreateRequestSerializer,
+    AdminCategoryListResponseSerializer,
+    AdminCategoryResponseSerializer,
+    AdminCategoryWriteSerializer,
+    AdminCustomerListResponseSerializer,
+    AdminCustomerResponseSerializer,
+    AdminCustomerUpdateRequestSerializer,
+    AdminDiscountCreateRequestSerializer,
+    AdminDiscountListResponseSerializer,
+    AdminDiscountResponseSerializer,
+    AdminDiscountWriteSerializer,
+    AdminHomeSectionDetailResponseSerializer,
+    AdminHomeSectionListResponseSerializer,
+    AdminHomeSectionMessageResponseSerializer,
+    AdminHomeSectionProductAddRequestSerializer,
+    AdminHomeSectionProductReorderRequestSerializer,
+    AdminHomeSectionUpdateRequestSerializer,
+    AdminOrderListResponseSerializer,
+    AdminOrderResponseSerializer,
+    AdminOrderUpdateRequestSerializer,
+    AdminProductCreateRequestSerializer,
+    AdminProductListResponseSerializer,
+    AdminProductResponseSerializer,
+    AdminProductWriteSerializer,
+    AdminSettingsResponseSerializer,
+    AdminSettingsUpdateRequestSerializer,
+    AdminUserCreateRequestSerializer,
+    AdminUserListResponseSerializer,
+    AdminUserResponseSerializer,
+    AdminUserUpdateRequestSerializer,
+    DashboardStatsResponseSerializer,
+    HealthResponseSerializer,
+    NewsletterSubscribeRequestSerializer,
+    NewsletterSubscribeResponseSerializer,
+    PublicSettingsResponseSerializer,
+)
 
 
 MOBILE_RE = re.compile(r"^09\d{9}$")
@@ -180,6 +227,7 @@ class DashboardStatsView(APIView):
 
     permission_classes = [IsAdminUser]
 
+    @extend_schema(responses=DashboardStatsResponseSerializer)
     def get(self, request):
         now = timezone.now()
         last_24h = now - timedelta(hours=24)
@@ -536,6 +584,7 @@ class AdminProductListView(APIView):
     permission_classes = [IsAdminUser]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
+    @extend_schema(operation_id="admin_products_list", responses=AdminProductListResponseSerializer)
     def get(self, request):
         qs = (
             Product.objects.all()
@@ -564,6 +613,7 @@ class AdminProductListView(APIView):
             "results": results,
         })
 
+    @extend_schema(request=AdminProductCreateRequestSerializer, responses={201: AdminProductResponseSerializer, 400: APIErrorSerializer})
     def post(self, request):
         d = request.data
         err = _require_fields(d, ["name", "category", "brand", "base_price"])
@@ -644,10 +694,12 @@ class AdminProductDetailView(APIView):
             pk=pk,
         )
 
+    @extend_schema(operation_id="admin_products_retrieve", responses={200: AdminProductResponseSerializer, 404: APIErrorSerializer})
     def get(self, request, pk):
         p = self.get_object(pk)
         return Response({"success": True, "result": _serialize_admin_product(request, p)})
 
+    @extend_schema(request=AdminProductWriteSerializer, responses={200: AdminProductResponseSerializer, 400: APIErrorSerializer, 404: APIErrorSerializer})
     def patch(self, request, pk):
         d = request.data
         try:
@@ -718,6 +770,7 @@ class AdminProductDetailView(APIView):
 
         return Response({"success": True, "result": result})
 
+    @extend_schema(responses={204: OpenApiResponse(description="No Content"), 400: APIErrorSerializer, 404: APIErrorSerializer})
     def delete(self, request, pk):
         p = self.get_object(pk)
         try:
@@ -770,11 +823,13 @@ class AdminCategoryListView(APIView):
     permission_classes = [IsAdminUser]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
+    @extend_schema(operation_id="admin_categories_list", responses=AdminCategoryListResponseSerializer)
     def get(self, request):
         qs = Category.objects.all().order_by("sort_order", "name")
         data = [_serialize_admin_category(request, c) for c in qs]
         return Response({"success": True, "results": data})
 
+    @extend_schema(request=AdminCategoryCreateRequestSerializer, responses={201: AdminCategoryResponseSerializer, 400: APIErrorSerializer})
     def post(self, request):
         d = request.data
         err = _require_fields(d, ["name"])
@@ -825,10 +880,12 @@ class AdminCategoryDetailView(APIView):
     def get_object(self, pk):
         return get_object_or_404(Category, pk=pk)
 
+    @extend_schema(operation_id="admin_categories_retrieve", responses={200: AdminCategoryResponseSerializer, 404: APIErrorSerializer})
     def get(self, request, pk):
         c = self.get_object(pk)
         return Response({"success": True, "result": _serialize_admin_category(request, c)})
 
+    @extend_schema(request=AdminCategoryWriteSerializer, responses={200: AdminCategoryResponseSerializer, 400: APIErrorSerializer, 404: APIErrorSerializer})
     def patch(self, request, pk):
         d = request.data
         try:
@@ -867,6 +924,7 @@ class AdminCategoryDetailView(APIView):
             return Response({"success": False, "error": message}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"success": True, "result": _serialize_admin_category(request, c)})
 
+    @extend_schema(responses={204: OpenApiResponse(description="No Content"), 400: APIErrorSerializer, 404: APIErrorSerializer})
     def delete(self, request, pk):
         c = self.get_object(pk)
         if c.products.exists():
@@ -898,11 +956,13 @@ class AdminBrandListView(APIView):
     permission_classes = [IsAdminUser]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
+    @extend_schema(operation_id="admin_brands_list", responses=AdminBrandListResponseSerializer)
     def get(self, request):
         qs = Brand.objects.all().order_by("name")
         data = [_serialize_admin_brand(request, b) for b in qs]
         return Response({"success": True, "results": data})
 
+    @extend_schema(request=AdminBrandCreateRequestSerializer, responses={201: AdminBrandResponseSerializer, 400: APIErrorSerializer})
     def post(self, request):
         d = request.data
         err = _require_fields(d, ["name"])
@@ -943,10 +1003,12 @@ class AdminBrandDetailView(APIView):
     def get_object(self, pk):
         return get_object_or_404(Brand, pk=pk)
 
+    @extend_schema(operation_id="admin_brands_retrieve", responses={200: AdminBrandResponseSerializer, 404: APIErrorSerializer})
     def get(self, request, pk):
         b = self.get_object(pk)
         return Response({"success": True, "result": _serialize_admin_brand(request, b)})
 
+    @extend_schema(request=AdminBrandWriteSerializer, responses={200: AdminBrandResponseSerializer, 400: APIErrorSerializer, 404: APIErrorSerializer})
     def patch(self, request, pk):
         d = request.data
         try:
@@ -973,6 +1035,7 @@ class AdminBrandDetailView(APIView):
             return Response({"success": False, "error": message}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"success": True, "result": _serialize_admin_brand(request, b)})
 
+    @extend_schema(responses={204: OpenApiResponse(description="No Content"), 400: APIErrorSerializer, 404: APIErrorSerializer})
     def delete(self, request, pk):
         b = self.get_object(pk)
         if b.products.exists():
@@ -1011,11 +1074,13 @@ class AdminDiscountListView(APIView):
     permission_classes = [IsAdminUser]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
+    @extend_schema(operation_id="admin_discounts_list", responses=AdminDiscountListResponseSerializer)
     def get(self, request):
         qs = DiscountCode.objects.all().order_by("-created_at")
         data = [_serialize_admin_discount(dsc) for dsc in qs]
         return Response({"success": True, "results": data})
 
+    @extend_schema(request=AdminDiscountCreateRequestSerializer, responses={201: AdminDiscountResponseSerializer, 400: APIErrorSerializer})
     def post(self, request):
         d = request.data
         err = _require_fields(d, ["code", "type", "value", "starts_at", "ends_at"])
@@ -1086,10 +1151,12 @@ class AdminDiscountDetailView(APIView):
     def get_object(self, pk):
         return get_object_or_404(DiscountCode, pk=pk)
 
+    @extend_schema(operation_id="admin_discounts_retrieve", responses={200: AdminDiscountResponseSerializer, 404: APIErrorSerializer})
     def get(self, request, pk):
         dsc = self.get_object(pk)
         return Response({"success": True, "result": _serialize_admin_discount(dsc)})
 
+    @extend_schema(request=AdminDiscountWriteSerializer, responses={200: AdminDiscountResponseSerializer, 400: APIErrorSerializer, 404: APIErrorSerializer})
     def patch(self, request, pk):
         data = request.data
         try:
@@ -1154,6 +1221,7 @@ class AdminDiscountDetailView(APIView):
             return Response({"success": False, "error": message}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"success": True, "result": _serialize_admin_discount(dsc)})
 
+    @extend_schema(responses={204: OpenApiResponse(description="No Content"), 404: APIErrorSerializer})
     def delete(self, request, pk):
         dsc = self.get_object(pk)
         dsc.delete()
@@ -1252,11 +1320,13 @@ class AdminBannerListView(APIView):
     permission_classes = [IsAdminUser]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
+    @extend_schema(operation_id="admin_banners_list", responses=AdminBannerListResponseSerializer)
     def get(self, request):
         qs = Banner.objects.all().order_by("sort_order", "-start_date")
         data = [_serialize_admin_banner(request, b) for b in qs]
         return Response({"success": True, "results": data})
 
+    @extend_schema(request=AdminBannerCreateRequestSerializer, responses={201: AdminBannerResponseSerializer, 400: APIErrorSerializer})
     def post(self, request):
         d = request.data
         err = _require_fields(d, ["title", "start_date", "end_date"])
@@ -1328,10 +1398,12 @@ class AdminBannerDetailView(APIView):
     def get_object(self, pk):
         return get_object_or_404(Banner, pk=pk)
 
+    @extend_schema(operation_id="admin_banners_retrieve", responses={200: AdminBannerResponseSerializer, 404: APIErrorSerializer})
     def get(self, request, pk):
         b = self.get_object(pk)
         return Response({"success": True, "result": _serialize_admin_banner(request, b)})
 
+    @extend_schema(request=AdminBannerWriteSerializer, responses={200: AdminBannerResponseSerializer, 400: APIErrorSerializer, 404: APIErrorSerializer})
     def patch(self, request, pk):
         d = request.data
         try:
@@ -1396,6 +1468,7 @@ class AdminBannerDetailView(APIView):
             return Response({"success": False, "error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"success": True, "result": _serialize_admin_banner(request, b)})
 
+    @extend_schema(responses={204: OpenApiResponse(description="No Content"), 404: APIErrorSerializer})
     def delete(self, request, pk):
         b = self.get_object(pk)
         b.delete()
@@ -1426,11 +1499,13 @@ class AdminUserListView(APIView):
     permission_classes = [IsAdminUser]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
+    @extend_schema(operation_id="admin_users_list", responses=AdminUserListResponseSerializer)
     def get(self, request):
         qs = User.objects.all().order_by("-date_joined")
         data = [_serialize_admin_user(u) for u in qs]
         return Response({"success": True, "results": data})
 
+    @extend_schema(request=AdminUserCreateRequestSerializer, responses={201: AdminUserResponseSerializer, 400: APIErrorSerializer, 403: APIErrorSerializer})
     def post(self, request):
         d = request.data
         err = _require_fields(d, ["mobile", "password"])
@@ -1482,10 +1557,12 @@ class AdminUserDetailView(APIView):
     def get_object(self, pk):
         return get_object_or_404(User, pk=pk)
 
+    @extend_schema(operation_id="admin_users_retrieve", responses={200: AdminUserResponseSerializer, 404: APIErrorSerializer})
     def get(self, request, pk):
         u = self.get_object(pk)
         return Response({"success": True, "result": _serialize_admin_user(u)})
 
+    @extend_schema(request=AdminUserUpdateRequestSerializer, responses={200: AdminUserResponseSerializer, 400: APIErrorSerializer, 403: APIErrorSerializer, 404: APIErrorSerializer})
     def patch(self, request, pk):
         d = request.data
         try:
@@ -1543,6 +1620,7 @@ class AdminUserDetailView(APIView):
             return Response({"success": False, "error": message}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"success": True, "result": _serialize_admin_user(u)})
 
+    @extend_schema(responses={204: OpenApiResponse(description="No Content"), 400: APIErrorSerializer, 403: APIErrorSerializer, 404: APIErrorSerializer})
     def delete(self, request, pk):
         u = self.get_object(pk)
         if u.pk == request.user.pk:
@@ -1610,6 +1688,7 @@ class AdminOrderListView(APIView):
 
     permission_classes = [IsAdminUser]
 
+    @extend_schema(operation_id="admin_orders_list", responses={200: AdminOrderListResponseSerializer, 400: APIErrorSerializer})
     def get(self, request):
         qs = (
             Order.objects.select_related("user", "discount", "shipment")
@@ -1688,10 +1767,12 @@ class AdminOrderDetailView(APIView):
             pk=pk,
         )
 
+    @extend_schema(operation_id="admin_orders_retrieve", responses={200: AdminOrderResponseSerializer, 404: APIErrorSerializer})
     def get(self, request, pk):
         o = self.get_object(pk)
         return Response({"success": True, "result": _serialize_admin_order(o)})
 
+    @extend_schema(request=AdminOrderUpdateRequestSerializer, responses={200: AdminOrderResponseSerializer, 400: APIErrorSerializer, 404: APIErrorSerializer})
     def patch(self, request, pk):
         d = request.data
         try:
@@ -1875,6 +1956,7 @@ class AdminCustomerListView(APIView):
 
     permission_classes = [IsAdminUser]
 
+    @extend_schema(operation_id="admin_customers_list", responses=AdminCustomerListResponseSerializer)
     def get(self, request):
         qs = User.objects.all().order_by("-date_joined")
         include_staff = str(request.query_params.get("include_staff") or "").lower() in (
@@ -1926,12 +2008,14 @@ class AdminCustomerDetailView(APIView):
     permission_classes = [IsAdminUser]
     parser_classes = [JSONParser, FormParser, MultiPartParser]
 
+    @extend_schema(operation_id="admin_customers_retrieve", responses={200: AdminCustomerResponseSerializer, 404: APIErrorSerializer})
     def get(self, request, pk):
         customer = get_object_or_404(User, pk=pk)
         return Response(
             {"success": True, "result": _serialize_admin_customer(customer, include_details=True)}
         )
 
+    @extend_schema(request=AdminCustomerUpdateRequestSerializer, responses={200: AdminCustomerResponseSerializer, 400: APIErrorSerializer, 403: APIErrorSerializer, 404: APIErrorSerializer})
     def patch(self, request, pk):
         try:
             with transaction.atomic():
@@ -2024,6 +2108,7 @@ class AdminHomeSectionListView(APIView):
 
     permission_classes = [IsAdminUser]
 
+    @extend_schema(operation_id="admin_homepage_sections_list", responses=AdminHomeSectionListResponseSerializer)
     def get(self, request):
         sections = ensure_home_sections()
         counts = {
@@ -2048,6 +2133,7 @@ class AdminHomeSectionDetailView(APIView):
         ensure_home_sections()
         return HomeSection.objects.filter(key=key).first()
 
+    @extend_schema(operation_id="admin_homepage_sections_retrieve", responses={200: AdminHomeSectionDetailResponseSerializer, 404: APIErrorSerializer})
     def get(self, request, key):
         section = self.get_section(key)
         if section is None:
@@ -2061,6 +2147,7 @@ class AdminHomeSectionDetailView(APIView):
             "products": _serialize_home_section_products(request, section),
         })
 
+    @extend_schema(request=AdminHomeSectionUpdateRequestSerializer, responses={200: AdminHomeSectionDetailResponseSerializer, 400: APIErrorSerializer, 404: APIErrorSerializer})
     def patch(self, request, key):
         d = request.data
         try:
@@ -2114,6 +2201,7 @@ class AdminHomeSectionProductListView(APIView):
 
     permission_classes = [IsAdminUser]
 
+    @extend_schema(request=AdminHomeSectionProductAddRequestSerializer, responses={201: AdminHomeSectionMessageResponseSerializer, 400: APIErrorSerializer, 404: APIErrorSerializer})
     def post(self, request, key):
         if key not in SECTION_KEYS:
             return Response(
@@ -2145,6 +2233,7 @@ class AdminHomeSectionProductListView(APIView):
             "message": "محصول به بخش اضافه شد.",
         }, status=status.HTTP_201_CREATED)
 
+    @extend_schema(request=AdminHomeSectionProductReorderRequestSerializer, responses={200: AdminHomeSectionMessageResponseSerializer, 400: APIErrorSerializer, 404: APIErrorSerializer})
     def patch(self, request, key):
         if key not in SECTION_KEYS:
             return Response(
@@ -2202,6 +2291,7 @@ class AdminHomeSectionProductDetailView(APIView):
 
     permission_classes = [IsAdminUser]
 
+    @extend_schema(responses={200: AdminHomeSectionMessageResponseSerializer, 404: APIErrorSerializer})
     def delete(self, request, key, product_id):
         if key not in SECTION_KEYS:
             return Response(
@@ -2332,9 +2422,11 @@ STORE_TEXT_LIMITS = {
 class AdminSettingsView(APIView):
     permission_classes = [IsAdminUser]
 
+    @extend_schema(responses=AdminSettingsResponseSerializer)
     def get(self, request):
         return Response({"success": True, "result": _serialize_store_setting(StoreSetting.load())})
 
+    @extend_schema(request=AdminSettingsUpdateRequestSerializer, responses={200: AdminSettingsResponseSerializer, 400: APIErrorSerializer})
     def patch(self, request):
         d = request.data
         try:
@@ -2390,6 +2482,7 @@ class AdminSettingsView(APIView):
 class PublicSettingsView(APIView):
     permission_classes = [AllowAny]
 
+    @extend_schema(responses=PublicSettingsResponseSerializer)
     def get(self, request):
         s = StoreSetting.load()
         return Response(
@@ -2428,6 +2521,7 @@ class NewsletterSubscribeView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
 
+    @extend_schema(request=NewsletterSubscribeRequestSerializer, responses={200: NewsletterSubscribeResponseSerializer, 201: NewsletterSubscribeResponseSerializer, 400: APIErrorSerializer})
     def post(self, request):
         email = str(request.data.get("email") or "").strip().lower()
         if not email or len(email) > 254:
@@ -2470,6 +2564,7 @@ class HealthView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
 
+    @extend_schema(responses={200: HealthResponseSerializer, 503: HealthResponseSerializer})
     def get(self, request):
         from django.db import connection
         try:

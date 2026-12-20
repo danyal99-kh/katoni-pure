@@ -14,6 +14,8 @@ export type User = {
   date_joined: string;
   last_login?: string | null;
   is_active?: boolean;
+  is_staff: boolean;
+  is_superuser: boolean;
 };
 
 export type RegisterData = {

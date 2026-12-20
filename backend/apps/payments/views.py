@@ -4,6 +4,7 @@ from django.conf import settings
 from django.db import transaction
 from django.http import HttpResponseRedirect
 from django.utils import timezone
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import viewsets, status
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
@@ -18,6 +19,15 @@ from .gateway import (
     PaymentVerificationError,
 )
 from .models import PaymentTransaction
+from .serializers import (
+    PaymentListResponseSerializer,
+    PaymentInitiateRequestSerializer,
+    PaymentInitiateResponseSerializer,
+    PaymentStatusResponseSerializer,
+    PaymentCallbackRequestSerializer,
+    PaymentCallbackResponseSerializer,
+)
+from apps.core.schema import APIErrorSerializer
 from apps.orders.models import Order
 from apps.orders.services import (
     InventoryError,
@@ -54,6 +64,7 @@ class PaymentViewSet(viewsets.ViewSet):
             return JSONRenderer(), "application/json"
         return super().perform_content_negotiation(request, force)
 
+    @extend_schema(responses=PaymentListResponseSerializer)
     def list(self, request):
         qs = PaymentTransaction.objects.filter(order__user=request.user).order_by("-created_at")
         data = [
@@ -71,6 +82,16 @@ class PaymentViewSet(viewsets.ViewSet):
         ]
         return Response({"success": True, "transactions": data})
 
+    @extend_schema(
+        request=PaymentInitiateRequestSerializer,
+        responses={
+            200: PaymentInitiateResponseSerializer,
+            400: APIErrorSerializer,
+            404: APIErrorSerializer,
+            502: APIErrorSerializer,
+            503: APIErrorSerializer,
+        },
+    )
     @action(detail=False, methods=["post"])
     def initiate(self, request):
         """
@@ -221,6 +242,17 @@ class PaymentViewSet(viewsets.ViewSet):
             }
         )
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("transaction_id", str, OpenApiParameter.QUERY),
+            OpenApiParameter("order_number", str, OpenApiParameter.QUERY, required=False),
+        ],
+        responses={
+            200: PaymentStatusResponseSerializer,
+            400: APIErrorSerializer,
+            404: APIErrorSerializer,
+        },
+    )
     @action(detail=False, methods=["get"], url_path="status")
     def status(self, request):
         """استعلام امن وضعیت تراکنش برای صفحه نتیجه پرداخت (بدون اعتماد به query)."""
@@ -276,6 +308,26 @@ class PaymentViewSet(viewsets.ViewSet):
             return HttpResponseRedirect(f"{return_url}{separator}{urlencode(query)}")
         return Response(payload, status=http_status)
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("tx", str, OpenApiParameter.QUERY, required=False),
+            OpenApiParameter("transaction_id", str, OpenApiParameter.QUERY, required=False),
+            OpenApiParameter("Authority", str, OpenApiParameter.QUERY, required=False),
+            OpenApiParameter("authority", str, OpenApiParameter.QUERY, required=False),
+            OpenApiParameter("Status", str, OpenApiParameter.QUERY, required=False),
+            OpenApiParameter("status", str, OpenApiParameter.QUERY, required=False),
+        ],
+        request=PaymentCallbackRequestSerializer,
+        responses={
+            200: PaymentCallbackResponseSerializer,
+            302: OpenApiResponse(description="Redirect to PAYMENT_RETURN_URL for browser requests."),
+            400: PaymentCallbackResponseSerializer,
+            404: PaymentCallbackResponseSerializer,
+            409: PaymentCallbackResponseSerializer,
+            502: PaymentCallbackResponseSerializer,
+            503: PaymentCallbackResponseSerializer,
+        },
+    )
     @action(detail=False, methods=["get", "post"], url_path="callback")
     def callback(self, request):
         """

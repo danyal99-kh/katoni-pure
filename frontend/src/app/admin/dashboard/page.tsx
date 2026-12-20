@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { fetchDashboardStats, fetchAdminOrders, type AdminOrder } from "@/lib/api/admin";
+import { fetchDashboardStats, fetchAdminOrders, type AdminOrder, type DashboardStats } from "@/lib/api/admin";
 import {
   ShoppingCart,
   Package,
@@ -39,7 +39,7 @@ const formatPrice = (value: number) =>
   `${Number(value || 0).toLocaleString("fa-IR")} تومان`;
 
 export default function Dashboard() {
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<DashboardStats | null>(null);
   const [recentOrders, setRecentOrders] = useState<AdminOrder[]>([]);
   const [loading, setLoading] = useState(true);
 

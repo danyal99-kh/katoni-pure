@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Image from "next/image";
+import { parseApiError } from "@/lib/api-errors";
 import {
   AlertCircle,
   ArrowDown,
@@ -69,10 +71,16 @@ function toLocalInput(value: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-function formatError(error: any): string {
-  const data = error?.response?.data;
-  const raw = data?.error ?? data?.detail ?? data;
-  if (raw == null) return error?.message || "خطایی رخ داد.";
+function formatError(error: unknown): string {
+  const apiError = parseApiError(error);
+  const data = apiError.response?.data;
+  const record =
+    typeof data === "object" && data !== null
+      ? (data as Record<string, unknown>)
+      : null;
+  const raw =
+    (record ? (record.error ?? record.detail ?? record) : data) ?? data;
+  if (raw == null) return apiError.message || "خطایی رخ داد.";
   if (typeof raw === "string") return raw;
   if (Array.isArray(raw)) return raw.join(" ");
   if (typeof raw === "object") {
@@ -210,7 +218,16 @@ function PreviewImage({
       </div>
     );
   }
-  return <img src={src} alt={alt} className={className} />;
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      width={640}
+      height={360}
+      unoptimized
+      className={className}
+    />
+  );
 }
 
 type PreviewSlide = {
@@ -1150,9 +1167,12 @@ export default function AdminBannersPage() {
                                 <div className="flex items-start gap-2">
                                   <div className="w-24 h-14 rounded-lg overflow-hidden border border-[#263B61] bg-[#090D18]">
                                     {banner.image_desktop ? (
-                                      <img
+                                      <Image
                                         src={banner.image_desktop}
                                         alt={banner.title}
+                                        width={96}
+                                        height={56}
+                                        unoptimized
                                         className="w-full h-full object-cover"
                                       />
                                     ) : (
@@ -1163,9 +1183,12 @@ export default function AdminBannersPage() {
                                   </div>
                                   <div className="w-9 h-14 rounded-md overflow-hidden border border-[#263B61] bg-[#090D18]">
                                     {banner.image_mobile ? (
-                                      <img
+                                      <Image
                                         src={banner.image_mobile}
                                         alt={`${banner.title} — موبایل`}
+                                        width={36}
+                                        height={56}
+                                        unoptimized
                                         className="w-full h-full object-cover"
                                       />
                                     ) : (

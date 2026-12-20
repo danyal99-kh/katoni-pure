@@ -2,7 +2,7 @@ import { MetadataRoute } from "next";
 
 export const dynamic = "force-dynamic";
 
-const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://katonipure.com";
+const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://213.176.21.199";
 
 async function fetchJson<T>(path: string): Promise<T | null> {
   const backend = process.env.BACKEND_URL || "http://localhost:8000";

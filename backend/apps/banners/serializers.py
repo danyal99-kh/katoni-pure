@@ -1,4 +1,5 @@
 from django.db import transaction
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import (
@@ -26,9 +27,11 @@ class BannerSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["priority", "is_visible"]
 
+    @extend_schema_field(serializers.IntegerField())
     def get_priority(self, obj):
         return obj.sort_order
 
+    @extend_schema_field(serializers.BooleanField())
     def get_is_visible(self, obj):
         return obj.is_visible()
 
@@ -106,3 +109,40 @@ class BannerSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def update(self, instance, validated_data):
         return super().update(instance, validated_data)
+
+
+class BannerSlideSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    title = serializers.CharField()
+    display_title = serializers.CharField(allow_blank=True)
+    description = serializers.CharField(allow_blank=True)
+    button_text = serializers.CharField(allow_blank=True)
+    image_desktop = serializers.CharField(allow_blank=True)
+    image_mobile = serializers.CharField(allow_blank=True)
+    link_url = serializers.CharField(allow_blank=True)
+    sort_order = serializers.IntegerField()
+    priority = serializers.IntegerField()
+    slide_interval_ms = serializers.IntegerField()
+
+
+class ActiveBannerSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    title = serializers.CharField()
+    display_title = serializers.CharField(allow_blank=True)
+    description = serializers.CharField(allow_blank=True)
+    button_text = serializers.CharField(allow_blank=True)
+    image_desktop = serializers.CharField(allow_blank=True)
+    image_mobile = serializers.CharField(allow_blank=True)
+    link_url = serializers.CharField(allow_blank=True)
+    placement = serializers.CharField()
+    start_date = serializers.DateTimeField()
+    end_date = serializers.DateTimeField()
+    sort_order = serializers.IntegerField()
+    priority = serializers.IntegerField()
+    interval_ms = serializers.IntegerField()
+    slides = BannerSlideSerializer(many=True)
+
+
+class ActiveBannersResponseSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    banners = ActiveBannerSerializer(many=True)

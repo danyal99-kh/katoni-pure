@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Plus, Trash2, AlertCircle } from "lucide-react";
 import { fetchAdminSettings, updateAdminSettings, type StoreSettings } from "@/lib/api/admin";
+import { firstErrorMessage, parseApiError } from "@/lib/api-errors";
 
 const EMPTY: StoreSettings = {
   store_name: "KATONI PURE",
@@ -86,7 +87,12 @@ export default function AdminSettings() {
           faq_items: Array.isArray(data.faq_items) ? data.faq_items : [],
         })
       )
-      .catch((e: any) => setError(e?.response?.data?.error || "خطا در دریافت تنظیمات"))
+      .catch((e: unknown) =>
+        setError(
+          firstErrorMessage(parseApiError(e).response?.data) ||
+            "خطا در دریافت تنظیمات"
+        )
+      )
       .finally(() => setLoading(false));
   }, []);
 
@@ -155,9 +161,18 @@ export default function AdminSettings() {
         faq_items: Array.isArray(updated.faq_items) ? updated.faq_items : [],
       });
       setMessage("تنظیمات با موفقیت ذخیره شد.");
-    } catch (err: any) {
-      const raw = err?.response?.data?.error;
-      setError(typeof raw === "string" ? raw : JSON.stringify(raw || "خطا در ذخیره تنظیمات"));
+    } catch (err: unknown) {
+      const data = parseApiError(err).response?.data;
+      const record =
+        typeof data === "object" && data !== null
+          ? (data as Record<string, unknown>)
+          : null;
+      const raw = record?.error ?? data;
+      setError(
+        typeof raw === "string"
+          ? raw
+          : JSON.stringify(raw || "خطا در ذخیره تنظیمات")
+      );
     } finally {
       setSaving(false);
     }

@@ -35,6 +35,13 @@ venv/
 backend/media/*
 backend/staticfiles/*
 
+# Backups / database dumps
+*.dump
+*.sql
+*.sql.gz
+*.tar.gz
+backups/
+
 dist/
 build/
 coverage/

@@ -47,3 +47,19 @@ class DiscountCodeSerializer(serializers.ModelSerializer):
                 {"max_uses_per_user": "حد استفاده هر کاربر نامعتبر است."}
             )
         return attrs
+
+
+class DiscountValidateRequestSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    amount = serializers.IntegerField(min_value=1)
+    mobile = serializers.CharField(required=False, allow_blank=True)
+
+
+class DiscountValidateResponseSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    code = serializers.CharField(required=False)
+    type = serializers.ChoiceField(choices=DiscountCode.TYPE_CHOICES, required=False)
+    value = serializers.IntegerField(required=False)
+    discount_amount = serializers.IntegerField(required=False)
+    final_amount = serializers.IntegerField(required=False)
+    error = serializers.CharField(required=False)

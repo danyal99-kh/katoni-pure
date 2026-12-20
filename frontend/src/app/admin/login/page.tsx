@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { User, Lock, ArrowRight, Mail, AlertCircle } from "lucide-react";
+import { User, Lock, ArrowRight, AlertCircle } from "lucide-react";
 import { adminLogin } from "@/lib/api/admin";
+import { firstErrorMessage, parseApiError } from "@/lib/api-errors";
 
 export default function AdminLogin() {
   const router = useRouter();
@@ -20,19 +21,14 @@ export default function AdminLogin() {
     try {
       await adminLogin({ mobile, password });
       router.replace("/admin/dashboard");
-    } catch (err: any) {
-      const raw = err?.response?.data?.error;
-      const firstError = (value: any): string => {
-        if (!value) return "";
-        if (typeof value === "string") return value;
-        if (Array.isArray(value)) return String(value[0] ?? "");
-        if (typeof value === "object") return firstError(Object.values(value)[0]);
-        return String(value);
-      };
+    } catch (err: unknown) {
+      const apiError = parseApiError(err);
+      const data = apiError.response?.data;
+      const record = typeof data === "object" && data !== null ? (data as Record<string, unknown>) : null;
       setError(
-        firstError(raw) ||
-        err?.response?.data?.detail ||
-        err?.message ||
+        firstErrorMessage(record?.error) ||
+        firstErrorMessage(record?.detail) ||
+        apiError.message ||
         "شماره موبایل یا رمز عبور اشتباه است."
       );
     } finally {

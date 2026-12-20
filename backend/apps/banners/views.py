@@ -1,4 +1,5 @@
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
 from rest_framework.permissions import IsAdminUser, AllowAny
 from rest_framework.decorators import action
@@ -10,7 +11,7 @@ from .models import (
     Banner,
     safe_banner_link,
 )
-from .serializers import BannerSerializer
+from .serializers import ActiveBannersResponseSerializer, BannerSerializer
 
 
 def _image_url(file_field):
@@ -56,6 +57,7 @@ class BannerViewSet(viewsets.ModelViewSet):
             return Banner.objects.filter(is_active=True)
         return super().get_queryset()
 
+    @extend_schema(responses=ActiveBannersResponseSerializer)
     @action(detail=False, methods=["get"], url_path="active")
     def active(self, request):
         """اسلایدهای فعال و معتبر در بازه زمانی، گروه‌بندی‌شده بر اساس جایگاه.

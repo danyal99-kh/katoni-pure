@@ -121,6 +121,29 @@ class TokenResponseSerializer(serializers.Serializer):
     user = UserSerializer()
 
 
+class AuthResponseSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    access = serializers.CharField()
+    refresh = serializers.CharField()
+    user = UserSerializer()
+
+
+class MeResponseSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    user = UserSerializer()
+
+
+class ChangePasswordRequestSerializer(serializers.Serializer):
+    old_password = serializers.CharField()
+    new_password = serializers.CharField()
+    confirm_password = serializers.CharField(required=False, allow_blank=True)
+
+
+class ChangePasswordResponseSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    message = serializers.CharField()
+
+
 class AddressSerializer(serializers.ModelSerializer):
     """اعتبارسنجی و سریالایز آدرس‌های مشتری."""
 
@@ -185,3 +208,13 @@ class AddressSerializer(serializers.ModelSerializer):
 
     def validate_title(self, value):
         return str(value or "").strip()
+
+
+class AddressListResponseSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    results = AddressSerializer(many=True)
+
+
+class AddressResponseSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    result = AddressSerializer()

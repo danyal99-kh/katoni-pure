@@ -3,9 +3,10 @@
 # 1. Place your certificate files in infrastructure/nginx/certs/:
 #      fullchain.pem and privkey.pem
 #    (for example issued by Let's Encrypt / Certbot for your real domain).
-# 2. Replace "katonipure.com" and "www.katonipure.com" below with your domain.
-# 3. Copy this file to infrastructure/nginx/default.conf and restart nginx:
-#      docker compose restart nginx
+# 2. Ensure "katoni-pure.ir" and "www.katoni-pure.ir" below match your real domain.
+# 3. Copy this file to infrastructure/nginx/default.conf.
+# 4. Uncomment the 443 port mapping in docker-compose.yml and recreate nginx:
+#      docker compose up -d --force-recreate nginx
 #
 # The default HTTP-only configuration remains active until you switch files.
 
@@ -19,7 +20,7 @@ upstream frontend {
 
 server {
     listen 80;
-    server_name katonipure.com www.katonipure.com;
+    server_name katoni-pure.ir www.katoni-pure.ir;
     server_tokens off;
 
     # Allow ACME HTTP-01 challenges before redirecting everything else to HTTPS.
@@ -35,7 +36,7 @@ server {
 server {
     listen 443 ssl;
     http2 on;
-    server_name katonipure.com www.katonipure.com;
+    server_name katoni-pure.ir www.katoni-pure.ir;
     server_tokens off;
 
     ssl_certificate /etc/nginx/certs/fullchain.pem;

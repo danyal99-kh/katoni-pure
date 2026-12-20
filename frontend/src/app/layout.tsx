@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://katonipure.com";
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://213.176.21.199";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

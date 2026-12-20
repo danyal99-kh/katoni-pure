@@ -71,11 +71,22 @@ export async function paymentCallback(payload: {
   return data;
 }
 
+export type PaymentTransaction = {
+  id: number;
+  order_number: string;
+  transaction_id: string;
+  amount: number;
+  status: string;
+  provider: string;
+  reference_id: string;
+  created_at: string;
+};
+
 /**
  * لیست تراکنش‌های کاربر
  */
-export async function fetchTransactions() {
-  const { data } = await api.get<{ success: boolean; transactions: any[] }>(
+export async function fetchTransactions(): Promise<PaymentTransaction[]> {
+  const { data } = await api.get<{ success: boolean; transactions: PaymentTransaction[] }>(
     "/payments/"
   );
   return data.transactions;

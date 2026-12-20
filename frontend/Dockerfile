@@ -6,7 +6,7 @@ RUN npm ci --no-audit --no-fund
 FROM node:20-alpine AS builder
 WORKDIR /app
 ARG NEXT_PUBLIC_API_URL=/api
-ARG NEXT_PUBLIC_SITE_URL=https://katonipure.com
+ARG NEXT_PUBLIC_SITE_URL=http://213.176.21.199
 ENV NEXT_TELEMETRY_DISABLED=1 \
     NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
@@ -17,7 +17,7 @@ RUN npm run build
 
 FROM node:20-alpine AS runner
 WORKDIR /app
-ARG NEXT_PUBLIC_SITE_URL=https://katonipure.com
+ARG NEXT_PUBLIC_SITE_URL=http://213.176.21.199
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     NEXT_PUBLIC_API_URL=/api \

@@ -20,7 +20,7 @@ import {
   Users,
   LayoutGrid,
 } from "lucide-react";
-import { adminLogout, getAdminUser, isAdminAuthenticated } from "@/lib/api/admin";
+import { adminLogout, getAdminUser, isAdminAuthenticated, type AdminUser } from "@/lib/api/admin";
 
 type NavItem = {
   href: string;
@@ -49,9 +49,8 @@ export default function AdminShell({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenu, setMobileMenu] = useState(false);
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<AdminUser | null>(null);
 
   useEffect(() => {
     if (pathname === "/admin/login") return;

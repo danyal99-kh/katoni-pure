@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import Image from "next/image";
 import api from "@/lib/api";
+import { parseApiError } from "@/lib/api-errors";
 
 export type Field = {
   k: string; l: string;
@@ -8,22 +10,32 @@ export type Field = {
   o?: string | [string, string][]; // لیست ثابت یا نام منبع
   hide?: boolean; // در جدول نمایش داده نشود
   labelField?: string; // فیلد منبع برای نمایش در انتخاب‌گر (پیش‌فرض: name)
-  def?: any; // مقدار پیش‌فرض هنگام ایجاد
+  def?: unknown; // مقدار پیش‌فرض هنگام ایجاد
   readOnly?: boolean; // فقط خواندنی (در ویرایش ارسال نمی‌شود)
 };
 type Props = { title: string; res: string; fields: Field[]; noCreate?: boolean; noDelete?: boolean };
 
+type CrudRow = Record<string, unknown> & { id: number };
+type CrudForm = Record<string, unknown> & { id?: number };
+
 const box = "w-full p-2 rounded bg-[#090D18] border border-[#263B61] text-sm";
 
-const formatError = (e: any): string => {
-  const data = e?.response?.data;
-  const raw = data?.error ?? data?.detail ?? data;
-  if (raw == null) return e?.message || "خطایی رخ داد.";
+const formatError = (e: unknown): string => {
+  const apiError = parseApiError(e);
+  const data = apiError.response?.data;
+  const record =
+    typeof data === "object" && data !== null
+      ? (data as Record<string, unknown>)
+      : null;
+  const raw = record ? (record.error ?? record.detail ?? record) : data;
+  if (raw == null) return apiError.message || "خطایی رخ داد.";
   if (typeof raw === "string") return raw;
   if (Array.isArray(raw)) return raw.join(" ");
   if (typeof raw === "object") {
     const parts = Object.entries(raw).flatMap(([key, value]) =>
-      Array.isArray(value) ? value.map((v) => `${key}: ${v}`) : [`${key}: ${value}`]
+      Array.isArray(value)
+        ? value.map((v) => `${key}: ${String(v)}`)
+        : [`${key}: ${String(value)}`]
     );
     return parts.join(" | ") || JSON.stringify(raw);
   }
@@ -38,41 +50,48 @@ const toLocalInput = (value: string): string => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-const toISOStringOrInput = (value: any): any => {
+const toISOStringOrInput = (value: unknown): unknown => {
   if (!value) return value ?? "";
-  const d = new Date(value);
+  const d = new Date(String(value));
   if (Number.isNaN(d.getTime())) return value;
   return d.toISOString();
 };
 
 export default function Crud({ title, res, fields, noCreate, noDelete }: Props) {
-  const [rows, setRows] = useState<any[]>([]);
+  const [rows, setRows] = useState<CrudRow[]>([]);
   const [opts, setOpts] = useState<Record<string, [string, string][]>>({});
-  const [form, setForm] = useState<any>(null);
+  const [form, setForm] = useState<CrudForm | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const fail = (e: any) => setError(formatError(e));
+  const fail = (e: unknown) => setError(formatError(e));
   const load = useCallback(async () => {
     try {
-      const { data } = await api.get(`/admin/${res}/`);
-      setRows(data.results ?? data);
+      const { data } = await api.get<{ results?: CrudRow[] } | CrudRow[]>(`/admin/${res}/`);
+      const raw = Array.isArray(data) ? data : data.results;
+      setRows(Array.isArray(raw) ? raw : []);
       for (const f of fields) {
         if (typeof f.o === "string") {
-          const { data: optData } = await api.get(`/admin/${f.o}/`);
-          const items = optData.results ?? optData;
+          const { data: optData } = await api.get<{ results?: Record<string, unknown>[] } | Record<string, unknown>[]>(`/admin/${f.o}/`);
+          const items = Array.isArray(optData) ? optData : optData.results ?? [];
           const labelField = f.labelField ?? "name";
-          setOpts((p) => ({ ...p, [f.k]: items.map((r: any) => [String(r.id), String(r[labelField] ?? r.label ?? r.name ?? r.title ?? r.code ?? "")]) }));
+          setOpts((p) => ({
+            ...p,
+            [f.k]: items.map((r) => [
+              String(r.id),
+              String(r[labelField] ?? r.label ?? r.name ?? r.title ?? r.code ?? ""),
+            ]),
+          }));
         }
       }
     } catch (e) { fail(e); }
-  }, [res]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [res, fields]);
   useEffect(() => { load(); }, [load]);
 
   const options = (f: Field) => (Array.isArray(f.o) ? f.o : opts[f.k] ?? []);
 
-  const newForm = () => {
-    const row: Record<string, any> = {};
+  const newForm = (): CrudForm => {
+    const row: CrudForm = {};
     for (const f of fields) {
       if (f.def !== undefined) row[f.k] = f.def;
       else if (f.t === "check") row[f.k] = f.k === "is_active" || f.k === "applies_to_all";
@@ -81,8 +100,9 @@ export default function Crud({ title, res, fields, noCreate, noDelete }: Props) 
   };
 
   const save = async () => {
+    if (!form) return;
     setBusy(true); setError("");
-    const body: any = {};
+    const body: Record<string, unknown> = {};
     for (const f of fields) {
       if (f.readOnly) continue;
       const v = form[f.k];
@@ -94,21 +114,23 @@ export default function Crud({ title, res, fields, noCreate, noDelete }: Props) 
         if (form.id) body[f.k] = f.t === "number" ? null : "";
       } else body[f.k] = v ?? "";
     }
-    let payload: any = body;
+    let payload: Record<string, unknown> | FormData = body;
     let config = {};
     if (Object.values(body).some((v) => v instanceof File)) {
-      payload = new FormData();
-      Object.entries(body).forEach(([k, v]: any) => {
-        if (v instanceof File) payload.append(k, v);
-        else payload.append(k, v ?? "");
+      const formData = new FormData();
+      Object.entries(body).forEach(([k, v]) => {
+        if (v instanceof File) formData.append(k, v);
+        else if (typeof v === "string" || v instanceof Blob) formData.append(k, v);
+        else formData.append(k, String(v ?? ""));
       });
+      payload = formData;
       config = { headers: { "Content-Type": "multipart/form-data" } };
     }
     try {
       if (form.id) await api.patch(`/admin/${res}/${form.id}/`, payload, config);
       else await api.post(`/admin/${res}/`, payload, config);
       setForm(null); load();
-    } catch (e: any) {
+    } catch (e: unknown) {
       fail(e);
     } finally { setBusy(false); }
   };
@@ -116,24 +138,30 @@ export default function Crud({ title, res, fields, noCreate, noDelete }: Props) 
   const remove = async (id: number) => {
     if (!confirm("حذف شود؟")) return;
     setError("");
-    try { await api.delete(`/admin/${res}/${id}/`); load(); } catch (e: any) { fail(e); }
+    try { await api.delete(`/admin/${res}/${id}/`); load(); } catch (e: unknown) { fail(e); }
   };
 
-  const open = (row: any) => {
-    const next = { ...row };
+  const open = (row: CrudRow) => {
+    const next: CrudForm = { ...row };
     fields.forEach((f) => {
-      if (f.t === "datetime" && next[f.k]) next[f.k] = toLocalInput(next[f.k]);
+      if (f.t === "datetime" && next[f.k]) next[f.k] = toLocalInput(String(next[f.k]));
     });
     setError(""); setForm(next);
   };
 
-  const cell = (row: any, f: Field) => {
+  const cell = (row: CrudRow, f: Field) => {
     const v = row[f.k];
     if (f.t === "check") return v ? "✓" : "✗";
     if (f.t === "select") return options(f).find((o) => o[0] === String(v))?.[1] ?? "—";
-    if (f.t === "file") return v ? <img src={v} alt="" className="w-12 h-12 object-cover rounded" /> : "—";
-    if (f.t === "datetime") return v ? new Date(v).toLocaleString("fa-IR") : "—";
-    return v;
+    if (f.t === "file") {
+      return typeof v === "string" && v ? (
+        <Image src={v} alt="" width={48} height={48} unoptimized className="w-12 h-12 object-cover rounded" />
+      ) : "—";
+    }
+    if (f.t === "datetime") return v ? new Date(String(v)).toLocaleString("fa-IR") : "—";
+    if (v == null) return "";
+    if (typeof v === "string" || typeof v === "number") return v;
+    return String(v);
   };
 
   const cols = fields.filter((f) => !f.hide && f.t !== "password");
@@ -151,18 +179,26 @@ export default function Crud({ title, res, fields, noCreate, noDelete }: Props) 
       {form && (
         <div className="grid md:grid-cols-2 gap-3 p-4 bg-[#101B35] rounded-xl text-right">
           {fields.map((f) => {
-            const set = (v: any) => setForm((p: any) => ({ ...p, [f.k]: v }));
-            const isFile = typeof File !== "undefined" && form[f.k] instanceof File;
-            const existingUrl = typeof form[f.k] === "string" ? form[f.k] : "";
+            const set = (v: unknown) => setForm((p) => (p ? { ...p, [f.k]: v } : p));
+            const current = form[f.k];
+            const isFile = typeof File !== "undefined" && current instanceof File;
+            const existingUrl = typeof current === "string" ? current : "";
+            const fileName = current instanceof File ? current.name : "";
+            const displayValue =
+              typeof current === "string" || typeof current === "number"
+                ? current
+                : current == null
+                  ? ""
+                  : String(current);
             return (
               <label key={f.k} className="text-xs space-y-1">
                 <span className="block">{f.l}{f.readOnly ? " (فقط خواندنی)" : ""}</span>
                 {f.readOnly ? (
-                  <input className={box} value={form[f.k] ?? "—"} disabled readOnly />
+                  <input className={box} value={displayValue || "—"} disabled readOnly />
                 ) : f.t === "textarea" ? (
-                  <textarea className={box} rows={3} value={form[f.k] ?? ""} onChange={(e) => set(e.target.value)} />
+                  <textarea className={box} rows={3} value={displayValue} onChange={(e) => set(e.target.value)} />
                 ) : f.t === "select" ? (
-                  <select className={box} value={form[f.k] ?? ""} onChange={(e) => set(e.target.value)}>
+                  <select className={box} value={displayValue} onChange={(e) => set(e.target.value)}>
                     <option value="">—</option>
                     {options(f)
                       .filter((o) => !(f.k === "parent" && form.id != null && o[0] === String(form.id)))
@@ -173,16 +209,16 @@ export default function Crud({ title, res, fields, noCreate, noDelete }: Props) 
                 ) : f.t === "file" ? (
                   <div className="space-y-2">
                     {existingUrl && !isFile && (
-                      <img src={existingUrl} alt="" className="w-20 h-20 object-cover rounded border border-[#263B61]" />
+                      <Image src={existingUrl} alt="" width={80} height={80} unoptimized className="w-20 h-20 object-cover rounded border border-[#263B61]" />
                     )}
                     <input type="file" accept="image/*" className={box}
                       onChange={(e) => set(e.target.files?.[0])} />
-                    {isFile && <span className="block text-[#4DA3FF]">{form[f.k].name}</span>}
+                    {isFile && <span className="block text-[#4DA3FF]">{fileName}</span>}
                   </div>
                 ) : (
                   <input className={box}
                     type={f.t === "datetime" ? "datetime-local" : f.t ?? "text"}
-                    value={form[f.k] ?? ""}
+                    value={displayValue}
                     onChange={(e) => set(e.target.value)} />
                 )}
               </label>

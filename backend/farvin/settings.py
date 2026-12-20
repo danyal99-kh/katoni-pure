@@ -36,6 +36,7 @@ if not SECRET_KEY:
         raise ImproperlyConfigured("SECRET_KEY must be set in production.")
 if not DEBUG and not TESTING and (
     SECRET_KEY in _INSECURE_KEYS
+    or SECRET_KEY.startswith("django-insecure-")
     or len(SECRET_KEY) < 32
     or "CHANGE_ME" in SECRET_KEY.upper()
 ):
@@ -43,7 +44,27 @@ if not DEBUG and not TESTING and (
         "SECRET_KEY must be a strong random value (at least 32 characters) in production."
     )
 
-_allowed_hosts_env = env.list("ALLOWED_HOSTS", default=[])
+
+def _clean_allowed_hosts(values):
+    cleaned = []
+    for value in values:
+        host = str(value or "").strip()
+        if not host:
+            continue
+        if "://" in host or "/" in host:
+            raise ImproperlyConfigured(
+                "ALLOWED_HOSTS entries must be hostnames/IPs only (no scheme or path)."
+            )
+        if host == "*" and not DEBUG and not TESTING:
+            raise ImproperlyConfigured(
+                "Wildcard ALLOWED_HOSTS is not allowed in production."
+            )
+        if host not in cleaned:
+            cleaned.append(host)
+    return cleaned
+
+
+_allowed_hosts_env = _clean_allowed_hosts(env.list("ALLOWED_HOSTS", default=[]))
 if not DEBUG and not TESTING and not _allowed_hosts_env:
     raise ImproperlyConfigured("ALLOWED_HOSTS must be set in production.")
 
@@ -130,6 +151,10 @@ def _build_database_config():
 
     database_url = env("DATABASE_URL", default="")
     if database_url:
+        if not DEBUG and not TESTING and "CHANGE_ME" in database_url.upper():
+            raise ImproperlyConfigured(
+                "DATABASE_URL still contains the CHANGE_ME placeholder; set real credentials in production."
+            )
         return dj_database_url.parse(
             database_url,
             conn_max_age=600,
@@ -140,6 +165,10 @@ def _build_database_config():
     pg_user = env("POSTGRES_USER", default="")
     pg_password = env("POSTGRES_PASSWORD", default="")
     if pg_db and pg_user and pg_password:
+        if not DEBUG and not TESTING and "CHANGE_ME" in pg_password.upper():
+            raise ImproperlyConfigured(
+                "POSTGRES_PASSWORD still contains the CHANGE_ME placeholder; set a strong database password in production."
+            )
         return {
             "ENGINE": "django.db.backends.postgresql",
             "NAME": pg_db,
@@ -279,10 +308,30 @@ if DEBUG or TESTING:
     ]
 else:
     _default_csrf = []
-CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=_default_csrf)
+
+
+def _clean_csrf_origins(values):
+    cleaned = []
+    for value in values:
+        origin = str(value or "").strip().rstrip("/")
+        if not origin:
+            continue
+        if not origin.startswith(("http://", "https://")):
+            raise ImproperlyConfigured(
+                "CSRF_TRUSTED_ORIGINS entries must include the scheme "
+                "(for example http://213.176.21.199 or https://katoni-pure.ir)."
+            )
+        if origin not in cleaned:
+            cleaned.append(origin)
+    return cleaned
+
+
+CSRF_TRUSTED_ORIGINS = _clean_csrf_origins(
+    env.list("CSRF_TRUSTED_ORIGINS", default=_default_csrf)
+)
 if not DEBUG and not TESTING and not CSRF_TRUSTED_ORIGINS:
     raise ImproperlyConfigured(
-        "CSRF_TRUSTED_ORIGINS must be set in production (for example https://your-domain.com)."
+        "CSRF_TRUSTED_ORIGINS must be set in production (for example http://213.176.21.199)."
     )
 
 # Spectacular (API Docs)
@@ -294,6 +343,11 @@ SPECTACULAR_SETTINGS = {
     "SWAGGER_UI_SETTINGS": {
         "deepLinking": True,
         "persistAuthorization": True,
+    },
+    "ENUM_NAME_OVERRIDES": {
+        "ProductStatusEnum": "apps.catalog.models.Product.STATUS_CHOICES",
+        "OrderStatusEnum": "apps.orders.models.Order.STATUS_CHOICES",
+        "PaymentStatusEnum": "apps.orders.models.Order.PAYMENT_STATUS_CHOICES",
     },
 }
 
@@ -330,6 +384,7 @@ SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # Internal container health checks use plain HTTP on 127.0.0.1.
 SECURE_REDIRECT_EXEMPT = [r"^api/health/$"]
@@ -339,7 +394,6 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = env.bool("CSRF_COOKIE_SECURE", default=True)
     SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=True)
     SECURE_BROWSER_XSS_FILTER = True
-    X_FRAME_OPTIONS = "DENY"
     SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=31536000)
     SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool(
         "SECURE_HSTS_INCLUDE_SUBDOMAINS", default=True
@@ -353,7 +407,6 @@ else:
     SESSION_COOKIE_SECURE = env.bool("SESSION_COOKIE_SECURE", default=False)
     CSRF_COOKIE_SECURE = env.bool("CSRF_COOKIE_SECURE", default=False)
     SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=False)
-    X_FRAME_OPTIONS = "SAMEORIGIN"
 
 # Payment gateway configuration (real gateway only; no fake success)
 PAYMENT_PROVIDER = env("PAYMENT_PROVIDER", default="")

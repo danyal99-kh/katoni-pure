@@ -86,7 +86,7 @@ class BannerModelHelperTests(TestCase):
 
     def test_safe_banner_link_blocks_unsafe_urls(self):
         self.assertEqual(safe_banner_link("/shop"), "/shop")
-        self.assertEqual(safe_banner_link("https://katonipure.com/x"), "https://katonipure.com/x")
+        self.assertEqual(safe_banner_link("https://katoni-pure.ir/x"), "https://katoni-pure.ir/x")
         self.assertEqual(safe_banner_link("javascript:alert(1)"), "")
         self.assertEqual(safe_banner_link("//evil.example"), "")
         self.assertEqual(safe_banner_link("یبیب"), "")

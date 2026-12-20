@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { getResponseErrorMessage } from "@/lib/api-errors";
 import {
   fetchAdminCustomers,
   fetchAdminCustomerDetail,
@@ -61,20 +62,8 @@ const formatDate = (value?: string | null) => {
   });
 };
 
-const errorMessage = (err: any, fallback: string): string => {
-  const raw = err?.response?.data?.error ?? err?.response?.data?.detail ?? err?.response?.data;
-  const pick = (v: any): string => {
-    if (v == null) return "";
-    if (typeof v === "string") return v;
-    if (Array.isArray(v)) return pick(v[0]);
-    if (typeof v === "object") {
-      if ("error" in v) return pick(v.error);
-      return pick(Object.values(v)[0]);
-    }
-    return String(v);
-  };
-  return pick(raw) || fallback;
-};
+const errorMessage = (err: unknown, fallback: string): string =>
+  getResponseErrorMessage(err) || fallback;
 
 const inputCls =
   "w-full px-3 py-2.5 rounded-lg bg-[#090D18] border border-[#263B61] text-sm text-[#FFFFFF] placeholder:text-[#777] focus:border-[#4DA3FF] focus:outline-none";
@@ -109,7 +98,7 @@ export default function AdminCustomersPage() {
       });
       setCustomers(res.results || []);
       setCount(res.count || 0);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(errorMessage(err, "بارگذاری فهرست مشتریان انجام نشد."));
     } finally {
       setLoading(false);
@@ -145,7 +134,7 @@ export default function AdminCustomersPage() {
         last_name: detail.last_name || "",
         email: detail.email || "",
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setDetailError(errorMessage(err, "دریافت اطلاعات مشتری انجام نشد."));
     } finally {
       setDetailLoading(false);
@@ -166,7 +155,7 @@ export default function AdminCustomersPage() {
       setSelected(updated);
       setCustomers((list) => list.map((c) => (c.id === updated.id ? { ...c, is_active: updated.is_active } : c)));
       setSuccess(next ? "حساب مشتری فعال شد." : "حساب مشتری غیرفعال شد.");
-    } catch (err: any) {
+    } catch (err: unknown) {
       setDetailError(errorMessage(err, "تغییر وضعیت حساب انجام نشد."));
     } finally {
       setActionBusy(false);
@@ -199,7 +188,7 @@ export default function AdminCustomersPage() {
         )
       );
       setSuccess("اطلاعات مشتری ذخیره شد.");
-    } catch (err: any) {
+    } catch (err: unknown) {
       setDetailError(errorMessage(err, "ذخیره اطلاعات مشتری انجام نشد."));
     } finally {
       setActionBusy(false);

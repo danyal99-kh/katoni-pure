@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import Image from "next/image";
 import {
   fetchAdminProducts,
   fetchAdminProductDetail,
@@ -8,7 +9,10 @@ import {
   deleteAdminProduct,
   fetchAdminCategories,
   fetchAdminBrands,
+  type AdminProduct,
+  type AdminProductVariant,
 } from "@/lib/api/admin";
+import { parseApiError } from "@/lib/api-errors";
 
 type Variant = {
   id?: number;
@@ -133,7 +137,7 @@ const STATUS_OPTS: [string, string][] = [
 ];
 
 export default function AdminProducts() {
-  const [rows, setRows] = useState<any[]>([]);
+  const [rows, setRows] = useState<AdminProduct[]>([]);
   const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
   const [brands, setBrands] = useState<{ id: number; name: string }[]>([]);
   const [form, setForm] = useState<ProductForm | null>(null);
@@ -141,8 +145,15 @@ export default function AdminProducts() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const fail = (e: any) =>
-    setError(JSON.stringify(e?.response?.data?.error ?? e?.response?.data?.detail ?? e.message));
+  const fail = (e: unknown) => {
+    const apiError = parseApiError(e);
+    const data = apiError.response?.data;
+    const record =
+      typeof data === "object" && data !== null
+        ? (data as Record<string, unknown>)
+        : null;
+    setError(JSON.stringify(record?.error ?? record?.detail ?? apiError.message));
+  };
 
   const load = useCallback(async () => {
     try {
@@ -216,7 +227,7 @@ export default function AdminProducts() {
                 ...(p.is_bestseller ? [{ section: "bestsellers", sort_order: 0 }] : []),
                 ...(p.is_new ? [{ section: "newest", sort_order: 0 }] : []),
               ],
-        variants: (p.variants?.length ? p.variants : [null]).map((v: any) => {
+        variants: (p.variants?.length ? p.variants : [null]).map((v: AdminProductVariant | null) => {
           if (!v) return { ...EMPTY_VARIANT, image: undefined };
           const imageUrl = v.images?.[0]?.image_url || v.images?.[0]?.image || undefined;
           return {
@@ -251,7 +262,7 @@ export default function AdminProducts() {
     setForm({ ...form, variants: next });
   };
 
-  const setField = (k: keyof ProductForm, v: any) => {
+  const setField = <K extends keyof ProductForm>(k: K, v: ProductForm[K]) => {
     if (!form) return;
     setForm({ ...form, [k]: v });
   };
@@ -284,7 +295,7 @@ export default function AdminProducts() {
     });
   };
 
-  const setVariantField = (idx: number, k: keyof Variant, v: any) => {
+  const setVariantField = <K extends keyof Variant>(idx: number, k: K, v: Variant[K]) => {
     if (!form) return;
     const next = [...form.variants];
     next[idx] = { ...next[idx], [k]: v };
@@ -460,7 +471,7 @@ export default function AdminProducts() {
             <label className="text-xs font-medium block mb-1">دسته‌بندی</label>
             <select
               className="w-full p-2 rounded bg-[#090D18] border border-[#263B61] text-sm"
-              value={form.category} onChange={(e) => setField("category", e.target.value)}
+              value={form.category} onChange={(e) => setField("category", e.target.value ? Number(e.target.value) : "")}
             >
               <option value="">— انتخاب کنید —</option>
               {categories.map((c) => (
@@ -471,7 +482,7 @@ export default function AdminProducts() {
             <label className="text-xs font-medium block mb-1">برند</label>
             <select
               className="w-full p-2 rounded bg-[#090D18] border border-[#263B61] text-sm"
-              value={form.brand} onChange={(e) => setField("brand", e.target.value)}
+              value={form.brand} onChange={(e) => setField("brand", e.target.value ? Number(e.target.value) : "")}
             >
               <option value="">— انتخاب کنید —</option>
               {brands.map((b) => (
@@ -697,9 +708,12 @@ export default function AdminProducts() {
                         <div className="flex flex-col items-center gap-1">
                           {v.imagePreview ? (
                             <>
-                              <img
+                              <Image
                                 src={v.imagePreview}
                                 alt="preview"
+                                width={64}
+                                height={64}
+                                unoptimized
                                 className="w-16 h-16 rounded object-cover border border-[#263B61]"
                               />
                               <button
@@ -770,7 +784,14 @@ export default function AdminProducts() {
                 <tr key={r.id} className="border-t border-[#1B2944]">
                   <td className="p-2">
                     {primaryImage ? (
-                      <img src={primaryImage} alt="" className="w-10 h-10 rounded object-cover" />
+                      <Image
+                        src={primaryImage}
+                        alt=""
+                        width={40}
+                        height={40}
+                        unoptimized
+                        className="w-10 h-10 rounded object-cover"
+                      />
                     ) : (
                       <div className="w-10 h-10 rounded bg-[#1B2944] text-xs flex items-center justify-center">—</div>
                     )}

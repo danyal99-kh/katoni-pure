@@ -1,6 +1,7 @@
 from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from PIL import Image
 
@@ -78,6 +79,10 @@ class CategorySerializer(serializers.ModelSerializer):
     def validate_image(self, value):
         return validate_uploaded_image(value, "تصویر دسته‌بندی")
 
+    @extend_schema_field({
+        "type": "array",
+        "items": {"$ref": "#/components/schemas/Category"},
+    })
     def get_children(self, obj):
         request = self.context.get("request")
         is_staff = bool(
@@ -136,6 +141,7 @@ class ProductImageSerializer(serializers.ModelSerializer):
     def validate_image(self, value):
         return validate_uploaded_image(value, "تصویر محصول")
 
+    @extend_schema_field(serializers.CharField(allow_null=True))
     def get_image_url(self, obj):
         if not obj.image:
             return None
@@ -163,6 +169,7 @@ class PublicProductVariantSerializer(serializers.ModelSerializer):
             "original_price", "is_active", "images",
         ]
 
+    @extend_schema_field(ProductImageSerializer(many=True))
     def get_images(self, obj):
         return _serialize_images(obj)
 
@@ -308,33 +315,42 @@ class ProductListSerializer(serializers.ModelSerializer):
         cache[cache_key] = stats
         return stats
 
+    @extend_schema_field(serializers.IntegerField())
     def get_final_price(self, obj):
         return self._price_stats(obj)["final_price"]
 
+    @extend_schema_field(serializers.IntegerField())
     def get_original_price(self, obj):
         return self._price_stats(obj)["original_price"]
 
+    @extend_schema_field(serializers.IntegerField())
     def get_discount_percent(self, obj):
         return self._price_stats(obj)["discount_percent"]
 
+    @extend_schema_field(serializers.BooleanField())
     def get_is_discounted(self, obj):
         return self._price_stats(obj)["is_discounted"]
 
+    @extend_schema_field(serializers.BooleanField())
     def get_in_stock(self, obj):
         return self._price_stats(obj)["in_stock"]
 
+    @extend_schema_field(serializers.BooleanField())
     def get_is_purchasable(self, obj):
         return self._price_stats(obj)["is_purchasable"]
 
+    @extend_schema_field(serializers.IntegerField())
     def get_available_stock(self, obj):
         return self._price_stats(obj)["available_stock"]
 
+    @extend_schema_field(serializers.IntegerField())
     def get_favorite_count(self, obj):
         value = getattr(obj, "favorite_count", None)
         if value is not None:
             return int(value)
         return obj.favorites.count()
 
+    @extend_schema_field(serializers.IntegerField())
     def get_sales_count(self, obj):
         value = getattr(obj, "sales_count", None)
         if value is not None:
@@ -352,6 +368,15 @@ class ProductListSerializer(serializers.ModelSerializer):
             or 0
         )
 
+    @extend_schema_field({
+        "type": "array",
+        "items": {
+            "oneOf": [
+                {"$ref": "#/components/schemas/PublicProductVariant"},
+                {"$ref": "#/components/schemas/ProductVariant"},
+            ]
+        },
+    })
     def get_variants(self, obj):
         variants = self._variants(obj)
         request = self.context.get("request")
@@ -362,6 +387,7 @@ class ProductListSerializer(serializers.ModelSerializer):
         )
         return serializer_cls(variants, many=True, context=self.context).data
 
+    @extend_schema_field(serializers.CharField(allow_null=True))
     def get_primary_image(self, obj):
         return _primary_image_url(obj, self.context.get("request"))
 
@@ -608,3 +634,49 @@ class ProductCreateUpdateSerializer(serializers.ModelSerializer):
                     variant.save(update_fields=["is_active"])
             else:
                 variant.delete()
+
+
+class ProductFavoriteRequestSerializer(serializers.Serializer):
+    visitor_key = serializers.CharField(required=False, allow_blank=True)
+    visitor = serializers.CharField(required=False, allow_blank=True)
+    action = serializers.ChoiceField(
+        choices=["toggle", "add", "like", "remove", "unlike"],
+        required=False,
+        default="toggle",
+    )
+
+
+class ProductFavoriteResponseSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    favorited = serializers.BooleanField()
+    favorite_count = serializers.IntegerField()
+
+
+class HomeSectionPayloadSerializer(serializers.Serializer):
+    key = serializers.CharField()
+    title = serializers.CharField()
+    subtitle = serializers.CharField(allow_blank=True)
+    is_active = serializers.BooleanField()
+    is_manual = serializers.BooleanField()
+    display_limit = serializers.IntegerField()
+    sort_order = serializers.IntegerField()
+    show_view_all = serializers.BooleanField()
+    total_count = serializers.IntegerField()
+    products = ProductListSerializer(many=True)
+
+
+class HomeSectionListResponseSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    sections = HomeSectionPayloadSerializer(many=True)
+
+
+class HomeSectionDetailResponseSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    section = HomeSectionPayloadSerializer()
+
+
+class PaginatedProductListResponseSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = ProductListSerializer(many=True)

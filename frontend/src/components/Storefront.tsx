@@ -112,11 +112,19 @@ import {
   toggleProductFavorite,
   type Banner,
   type BannerSlide,
+  type Brand,
   type Category,
   type ProductListItem,
   type ProductDetail,
   type HomeSection,
 } from "@/lib/api/catalog";
+import {
+  firstErrorMessage,
+  getErrorMessage,
+  getErrorStatus,
+  getResponseString,
+  parseApiError,
+} from "@/lib/api-errors";
 import {
   login as loginUser,
   register as registerUser,
@@ -133,7 +141,7 @@ import {
   type Address,
   type User as AuthUser,
 } from "@/lib/api/auth";
-import { getAdminUser, isAdminAuthenticated, adminLogout } from "@/lib/api/admin";
+import { getAdminUser, isAdminAuthenticated, adminLogout, type AdminUser } from "@/lib/api/admin";
 import {
   createGuestOrder,
   fetchMyOrders,
@@ -199,25 +207,6 @@ const normalizeDigits = (value: string) =>
     .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
     .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
     .replace(/[\s-]/g, "");
-
-const firstErrorMessage = (value: any): string => {
-  if (value == null) return "";
-  if (typeof value === "string") return value;
-  if (Array.isArray(value)) return firstErrorMessage(value[0]);
-  if (typeof value === "object") {
-    const preferred = value.error ?? value.detail ?? value;
-    if (preferred !== value) return firstErrorMessage(preferred);
-    const first = Object.values(value)[0];
-    return firstErrorMessage(first);
-  }
-  return String(value);
-};
-
-const getErrorMessage = (err: any, fallback: string): string => {
-  const resp = err?.response;
-  const message = firstErrorMessage(resp?.data?.error ?? resp?.data?.detail ?? resp?.data);
-  return message || (err?.message ? String(err.message) : "") || fallback;
-};
 
 const statusTone = (status: string) => {
   if (status === "delivered") return "status-pill status-success";
@@ -291,11 +280,11 @@ const toProductItem = (p: ProductListItem): Product => {
 const toProductDetailItem = (d: ProductDetail): Product => {
   const categoryName =
     d.category_name ||
-    (typeof d.category === "object" && d.category ? (d.category as any).name : "") ||
+    (typeof d.category === "object" && d.category ? d.category.name : "") ||
     "";
   const brandName =
     d.brand_name ||
-    (typeof d.brand === "object" && d.brand ? (d.brand as any).name : "") ||
+    (typeof d.brand === "object" && d.brand ? d.brand.name : "") ||
     "";
   const price = d.final_price ?? d.base_price ?? 0;
   const original = d.original_price ?? d.base_price ?? 0;
@@ -313,10 +302,10 @@ const toProductDetailItem = (d: ProductDetail): Product => {
     category: categoryName,
     category_name: categoryName,
     category_slug:
-      typeof d.category === "object" && d.category ? (d.category as any).slug : undefined,
+      typeof d.category === "object" && d.category ? d.category.slug : undefined,
     brand_name: brandName,
     brand_slug:
-      typeof d.brand === "object" && d.brand ? (d.brand as any).slug : (d as any).brand_slug,
+      typeof d.brand === "object" && d.brand ? d.brand.slug : d.brand_slug,
     gender: d.gender,
     short_description: d.short_description,
     description: d.description,
@@ -415,7 +404,6 @@ function BrandLockup({ compact = false }: { compact?: boolean }) {
 }
 
 /* ==================== BRAND HELPERS ==================== */
-const BRAND_NAME = "KATONI PURE";
 const BRAND_SLOGAN = "MOVE BEYOND LIMITS";
 
 const brandify = (value?: string | null): string => {
@@ -1666,9 +1654,12 @@ function CategoryMedia({ image, name }: { image?: string; name: string }) {
     );
   }
   return (
-    <img
+    <Image
       src={image}
       alt={name}
+      width={84}
+      height={66}
+      unoptimized
       loading="lazy"
       decoding="async"
       onError={() => setFailed(true)}
@@ -1727,8 +1718,8 @@ function Home({
         ] = await Promise.all([
           fetchActiveBanners().catch(() => [] as Banner[]),
           fetchHomeSections().catch(() => [] as HomeSection[]),
-          fetchCategories().catch(() => [] as any[]),
-          fetchBrands().catch(() => [] as any[]),
+          fetchCategories().catch(() => [] as Category[]),
+          fetchBrands().catch(() => [] as Brand[]),
           fetchProducts({ search: "بسکتبال", page_size: 8 }).catch(() => null),
           fetchProducts({ discount: "true", ordering: "newest", page_size: 8 }).catch(() => null),
         ]);
@@ -1753,15 +1744,15 @@ function Home({
         );
         setBrands(
           (brandsRes || [])
-            .filter((brand: any) => brand?.slug && brand?.name)
-            .map((brand: any) => ({
+            .filter((brand) => Boolean(brand?.slug && brand?.name))
+            .map((brand) => ({
               id: brand.id,
               name: brand.name,
               slug: brand.slug,
               logo: brand.logo || undefined,
             }))
         );
-        setRawCategories((categoriesRes || []) as Category[]);
+        setRawCategories(categoriesRes || []);
       } catch (e) {
         console.error("Home load error", e);
       } finally {
@@ -1782,12 +1773,6 @@ function Home({
     });
     return map;
   }, [banners]);
-
-  // فقط دسته‌بندی‌های والد فعال؛ زیرمجموعه‌ها در کارت‌های اصلی تکرار نمی‌شوند.
-  const categories = useMemo(
-    () => buildCategoryTree(rawCategories),
-    [rawCategories]
-  );
 
   if (loading) {
     return (
@@ -2049,7 +2034,7 @@ function Home({
               aria-label={`خرید محصولات ${brand.name}`}
               onClick={() => router.push(resolveBrandHref(brand.name, brand.slug))}
             >
-              <img src={brand.logo} alt={`لوگوی ${brand.name}`} loading="lazy" decoding="async" />
+              <Image src={brand.logo} alt={`لوگوی ${brand.name}`} width={110} height={38} loading="lazy" decoding="async" />
             </button>
           ))}
         </div>
@@ -2091,7 +2076,7 @@ function Home({
               prefetch={false}
               aria-label={`مشاهده ${item.title}`}
             >
-              <img src={item.image} alt={item.title} loading="lazy" decoding="async" />
+              <Image src={item.image} alt={item.title} width={600} height={800} loading="lazy" decoding="async" />
               <span className="specialty-copy">
                 <small>{item.en}</small>
                 <strong>{item.title}</strong>
@@ -2109,9 +2094,11 @@ function Home({
       <section className="home-section basketball-section" aria-labelledby="home-basketball-title">
         <div className="basketball-showcase">
           <div className="basketball-visual">
-            <img
+            <Image
               src="/assets/collections/basketball-collection.jpg"
               alt="کالکشن کفش بسکتبال KATONI PURE"
+              width={1200}
+              height={800}
               loading="lazy"
               decoding="async"
             />
@@ -2194,7 +2181,7 @@ function Home({
               className="kp-promo-card"
               prefetch={false}
             >
-              <img src={promo.image} alt={promo.title} loading="lazy" decoding="async" />
+              <Image src={promo.image} alt={promo.title} width={800} height={600} loading="lazy" decoding="async" />
               <span className="kp-promo-copy">
                 <small>{promo.eyebrow}</small>
                 <strong>{promo.title}</strong>
@@ -2263,7 +2250,7 @@ function Home({
               aria-label={`مشاهده محصولات ${brand.name}`}
               onClick={() => router.push(resolveBrandHref(brand.name, brand.slug))}
             >
-              <img src={brand.logo} alt={`لوگوی ${brand.name}`} loading="lazy" decoding="async" />
+              <Image src={brand.logo} alt={`لوگوی ${brand.name}`} width={112} height={44} loading="lazy" decoding="async" />
               <strong>{brand.name}</strong>
               <small>{brand.slug.toUpperCase()}</small>
               <span>
@@ -2401,21 +2388,17 @@ function CategoriesIndex({ go }: { go: (p: Page) => void }) {
 
 /* ==================== SHOP ==================== */
 function Shop({
-  go,
   openProduct,
   addToCart,
   toggleWish,
   categorySlug,
   wishlistIds,
-  goCategory,
 }: {
-  go: (p: Page) => void;
   openProduct: (p: Product) => void;
   addToCart: (p: Product) => void;
   toggleWish: (p: Product) => void;
   categorySlug?: string;
   wishlistIds: number[];
-  goCategory: (slug?: string) => void;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -2459,11 +2442,11 @@ function Shop({
 
   useEffect(() => {
     Promise.all([
-      fetchCategories().catch(() => []),
-      fetchBrands().catch(() => []),
+      fetchCategories().catch(() => [] as Category[]),
+      fetchBrands().catch(() => [] as Brand[]),
     ]).then(([cats, brs]) => {
-      setCategories((cats || []).map((c: any) => ({ id: c.id, name: c.name, slug: c.slug })));
-      setBrands((brs || []).map((b: any) => ({ id: b.id, name: b.name, slug: b.slug })));
+      setCategories((cats || []).map((c) => ({ id: c.id, name: c.name, slug: c.slug })));
+      setBrands((brs || []).map((b) => ({ id: b.id, name: b.name, slug: b.slug })));
     });
   }, []);
 
@@ -2492,10 +2475,10 @@ function Shop({
         setProducts((res.results || []).map(toProductItem));
         setTotal(res.count || 0);
       })
-      .catch((e: any) => {
+      .catch((e: unknown) => {
         if (cancelled) return;
-        const msg = e?.response?.data?.error;
-        setError(typeof msg === "string" ? msg : "بارگذاری محصولات انجام نشد. لطفاً دوباره تلاش کنید.");
+        const msg = getResponseString(e, "error");
+        setError(msg || "بارگذاری محصولات انجام نشد. لطفاً دوباره تلاش کنید.");
         setProducts([]);
         setTotal(0);
       })
@@ -2505,7 +2488,24 @@ function Shop({
     return () => {
       cancelled = true;
     };
-  }, [qs, categorySlug, reload]);
+  }, [
+    qs,
+    categorySlug,
+    reload,
+    search,
+    selectedCategory,
+    selectedCategoryId,
+    selectedBrand,
+    selectedGender,
+    selectedSize,
+    priceMin,
+    priceMax,
+    inStock,
+    selectedDiscount,
+    selectedSection,
+    explicitOrdering,
+    page,
+  ]);
 
   const pathname = usePathname();
   const basePath = pathname?.startsWith("/categories/") ? pathname : "/shop";
@@ -2849,9 +2849,9 @@ function ProductPage({
       .then((res) => {
         if (!cancelled) setCurrent(toProductDetailItem(res));
       })
-      .catch((e: any) => {
+      .catch((e: unknown) => {
         if (!cancelled) {
-          const status = e?.response?.status;
+          const status = getErrorStatus(e);
           setError(status === 404 ? "این محصول یافت نشد یا در حال حاضر منتشر نشده است." : "بارگذاری اطلاعات محصول انجام نشد.");
         }
       })
@@ -3218,12 +3218,11 @@ function Cart({
           setCouponError("");
         }
       })
-      .catch((e: any) => {
+      .catch((e: unknown) => {
         if (!cancelled) {
-          const error = e?.response?.data?.error;
           setDiscountAmount(0);
           setCouponMessage("");
-          setCouponError(typeof error === "string" ? error : "کد تخفیف نامعتبر است.");
+          setCouponError(getResponseString(e, "error") || "کد تخفیف نامعتبر است.");
           setAppliedCode("");
           onCouponChange?.("");
         }
@@ -3249,9 +3248,8 @@ function Cart({
       setDiscountAmount(res.discount_amount || 0);
       setCouponMessage(`کد تخفیف اعمال شد؛ تخفیف: ${formatPrice(res.discount_amount || 0)}`);
       onCouponChange?.(code);
-    } catch (e: any) {
-      const error = e?.response?.data?.error;
-      setCouponError(typeof error === "string" ? error : "کد تخفیف نامعتبر است.");
+    } catch (e: unknown) {
+      setCouponError(getResponseString(e, "error") || "کد تخفیف نامعتبر است.");
       setDiscountAmount(0);
       setAppliedCode("");
       onCouponChange?.("");
@@ -3705,11 +3703,10 @@ function Checkout({
           setCouponError("");
         }
       })
-      .catch((e: any) => {
+      .catch((e: unknown) => {
         if (!cancelled) {
           setDiscount(0);
-          const err = e?.response?.data?.error;
-          setCouponError(typeof err === "string" ? err : "کد تخفیف نامعتبر است.");
+          setCouponError(getResponseString(e, "error") || "کد تخفیف نامعتبر است.");
         }
       });
     return () => {
@@ -3869,21 +3866,15 @@ function Checkout({
       // انتقال به درگاه پرداخت؛ سبد خرید فقط پس از ایجاد موفق تراکنش خالی می‌شود.
       onPaymentRedirect?.();
       window.location.href = payment.payment_url;
-    } catch (e: any) {
+    } catch (e: unknown) {
       idempotencyRef.current = newIdempotencyKey();
-      const data = e?.response?.data;
-      const firstError = (value: any): string => {
-        if (!value) return "";
-        if (typeof value === "string") return value;
-        if (Array.isArray(value)) return String(value[0] ?? "");
-        if (typeof value === "object") {
-          const first = Object.values(value)[0];
-          return firstError(first);
-        }
-        return String(value);
-      };
-      const status = e?.response?.status;
-      let message = firstError(data?.error) || firstError(data);
+      const data = parseApiError(e).response?.data;
+      const record =
+        typeof data === "object" && data !== null
+          ? (data as Record<string, unknown>)
+          : null;
+      const status = getErrorStatus(e);
+      let message = firstErrorMessage(record?.error) || firstErrorMessage(data);
       if (!message) {
         message =
           status === 503
@@ -4093,9 +4084,8 @@ function OrderTrack({ settings }: { settings: PublicStoreSettings | null }) {
     try {
       const res = await trackOrder({ order_number: orderNumber.trim(), mobile: mobile.trim() });
       setOrder(res);
-    } catch (e: any) {
-      const msg = e?.response?.data?.error;
-      setError(typeof msg === "string" ? msg : "سفارش با این مشخصات یافت نشد.");
+    } catch (e: unknown) {
+      setError(getResponseString(e, "error") || "سفارش با این مشخصات یافت نشد.");
     } finally {
       setLoading(false);
     }
@@ -4199,13 +4189,11 @@ function PaymentResult({ go }: { go: (p: Page) => void }) {
       .then((res) => {
         if (!cancelled) setServer(res);
       })
-      .catch((e: any) => {
+      .catch((e: unknown) => {
         if (cancelled) return;
-        const msg = e?.response?.data?.error;
         setVerifyError(
-          typeof msg === "string"
-            ? msg
-            : "استعلام وضعیت پرداخت از سرور انجام نشد؛ لطفاً از صفحه پیگیری سفارش استفاده کنید."
+          getResponseString(e, "error") ||
+            "استعلام وضعیت پرداخت از سرور انجام نشد؛ لطفاً از صفحه پیگیری سفارش استفاده کنید."
         );
       })
       .finally(() => {
@@ -4510,7 +4498,7 @@ function Account({
 }) {
   const [isLogin, setIsLogin] = useState(true);
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [adminUser, setAdminUser] = useState<any>(null);
+  const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [formData, setFormData] = useState({ fullName: "", mobile: "", password: "" });
@@ -4574,8 +4562,8 @@ function Account({
       } else {
         setAddresses([]);
       }
-    } catch (err: any) {
-      if (err?.response?.status === 401) {
+    } catch (err: unknown) {
+      if (getErrorStatus(err) === 401) {
         await logout();
         setUser(null);
       } else {
@@ -4591,7 +4579,7 @@ function Account({
     try {
       const res = await fetchMyOrders({ page_size: 100 });
       setOrders(res.results || []);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setOrderActionError(getErrorMessage(err, "به‌روزرسانی سفارش‌ها انجام نشد."));
     } finally {
       setOrdersRefreshing(false);
@@ -4610,7 +4598,18 @@ function Account({
 
   useEffect(() => {
     if (isAdminAuthenticated()) {
-      setAdminUser(getAdminUser() || { mobile: "", is_staff: true });
+      setAdminUser(
+        getAdminUser() || {
+          id: 0,
+          mobile: "",
+          email: "",
+          first_name: "",
+          last_name: "",
+          is_staff: true,
+          is_superuser: false,
+          date_joined: "",
+        }
+      );
     }
     if (getAccessToken()) {
       loadAccount();
@@ -4652,7 +4651,7 @@ function Account({
           last_name: rest.join(" "),
         });
       }
-      const res: any = await loginUser({
+      const res = await loginUser({
         mobile: formData.mobile,
         password: formData.password,
       });
@@ -4668,11 +4667,11 @@ function Account({
       setUser(res.user);
       setTab("overview");
       await loadAccount();
-    } catch (err: any) {
-      const resp = err?.response;
+    } catch (err: unknown) {
+      const status = getErrorStatus(err);
       let message = getErrorMessage(err, "");
       if (!message) {
-        message = resp ? `خطای سرور (کد ${resp.status})` : "ارتباط با سرور برقرار نشد.";
+        message = status != null ? `خطای سرور (کد ${status})` : "ارتباط با سرور برقرار نشد.";
       }
       setError(message);
     } finally {
@@ -4707,7 +4706,7 @@ function Account({
       });
       setUser(updated);
       setProfileSuccess("اطلاعات حساب با موفقیت ذخیره شد.");
-    } catch (err: any) {
+    } catch (err: unknown) {
       setProfileError(getErrorMessage(err, "ذخیره اطلاعات انجام نشد."));
     } finally {
       setProfileSaving(false);
@@ -4788,7 +4787,7 @@ function Account({
       setEditingAddressId(null);
       setAddressSuccess(editingAddressId != null ? "آدرس با موفقیت ویرایش شد." : "آدرس جدید ذخیره شد.");
       await refreshAddresses();
-    } catch (err: any) {
+    } catch (err: unknown) {
       setAddressError(getErrorMessage(err, "ذخیره آدرس انجام نشد."));
     } finally {
       setAddressSaving(false);
@@ -4803,7 +4802,7 @@ function Account({
       await setDefaultAddress(id);
       await refreshAddresses();
       setAddressSuccess("آدرس پیش‌فرض تغییر کرد.");
-    } catch (err: any) {
+    } catch (err: unknown) {
       setAddressError(getErrorMessage(err, "تغییر آدرس پیش‌فرض انجام نشد."));
     } finally {
       setAddressActionId(null);
@@ -4819,7 +4818,7 @@ function Account({
       await deleteAddress(id);
       await refreshAddresses();
       setAddressSuccess("آدرس حذف شد.");
-    } catch (err: any) {
+    } catch (err: unknown) {
       setAddressError(getErrorMessage(err, "حذف آدرس انجام نشد."));
     } finally {
       setAddressActionId(null);
@@ -4832,7 +4831,7 @@ function Account({
     try {
       const detail = await fetchOrderDetail(orderNumber);
       setSelectedOrder(detail);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setOrderActionError(getErrorMessage(err, "دریافت جزئیات سفارش انجام نشد."));
     } finally {
       setOrderLoading(false);
@@ -4848,7 +4847,7 @@ function Account({
       const updated = await cancelMyOrder(selectedOrder.order_number, "لغو توسط کاربر");
       setSelectedOrder(updated);
       await refreshOrders();
-    } catch (err: any) {
+    } catch (err: unknown) {
       setOrderActionError(getErrorMessage(err, "لغو سفارش انجام نشد."));
     } finally {
       setOrderActionLoading(false);
@@ -4875,7 +4874,7 @@ function Account({
       const result = await changePassword(passwordForm);
       setPasswordSuccess(result.message || "رمز عبور با موفقیت تغییر کرد.");
       setPasswordForm({ old_password: "", new_password: "", confirm_password: "" });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setPasswordError(getErrorMessage(err, "تغییر رمز عبور انجام نشد."));
     } finally {
       setPasswordSaving(false);
@@ -5009,7 +5008,7 @@ function Account({
     (o) => o.payment_status === "successful" || o.status === "delivered"
   );
 
-  const tabs: { key: AccountTab; label: string; icon: any }[] = [
+  const tabs: { key: AccountTab; label: string; icon: React.ElementType }[] = [
     { key: "overview", label: "پیشخوان", icon: Package },
     { key: "orders", label: "سفارش‌های من", icon: Truck },
     { key: "history", label: "سابقه خرید", icon: History },
@@ -5638,7 +5637,13 @@ function Account({
                       {wishlist.map((p) => (
                         <article key={p.id} className="wishlist-item account-card">
                           <button type="button" className="wishlist-thumb" onClick={() => openProduct(p)}>
-                            <img src={p.image || FALLBACK_PRODUCT_IMAGE} alt={p.name} />
+                            <Image
+                              src={p.image || FALLBACK_PRODUCT_IMAGE}
+                              alt={p.name}
+                              width={92}
+                              height={92}
+                              unoptimized
+                            />
                           </button>
                           <div className="wishlist-info">
                             <b>{p.name}</b>
@@ -5778,11 +5783,13 @@ function Newsletter() {
       setStatus("success");
       setMessage(response.message || "عضویت شما در خبرنامه ثبت شد.");
       setEmail("");
-    } catch (error: any) {
-      const raw =
-        error?.response?.data?.error ??
-        error?.response?.data?.detail ??
-        error?.response?.data;
+    } catch (error: unknown) {
+      const data = parseApiError(error).response?.data;
+      const record =
+        typeof data === "object" && data !== null
+          ? (data as Record<string, unknown>)
+          : null;
+      const raw = record ? (record.error ?? record.detail ?? record) : data;
       setStatus("error");
       setMessage(
         typeof raw === "string" && raw.trim()
@@ -6092,10 +6099,6 @@ function StorefrontInner() {
     else router.push("/shop");
   };
 
-  const goCategory = (slug?: string) => {
-    router.push(slug ? `/categories/${encodeURIComponent(slug)}` : "/shop");
-  };
-
   const addToCart = (product: Product) => {
     const variant =
       product.variantId != null
@@ -6217,13 +6220,11 @@ function StorefrontInner() {
     if (page === "shop") {
       return (
         <Shop
-          go={go}
           openProduct={openProduct}
           addToCart={addToCart}
           toggleWish={toggleWish}
           categorySlug={categorySlug}
           wishlistIds={wishlistIds}
-          goCategory={goCategory}
         />
       );
     }

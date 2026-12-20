@@ -7,7 +7,9 @@ import {
   fetchAdminOrderDetail,
   updateAdminOrder,
   type AdminOrder,
+  type AdminOrderUpdatePayload,
 } from "@/lib/api/admin";
+import { getResponseErrorMessage } from "@/lib/api-errors";
 import {
   ArrowRight,
   Check,
@@ -77,20 +79,8 @@ const toLocalInput = (value?: string | null) => {
 const inputCls =
   "w-full px-3 py-2.5 rounded-lg bg-[#090D18] border border-[#263B61] text-sm text-[#FFFFFF] placeholder:text-[#777] focus:border-[#4DA3FF] focus:outline-none";
 
-const errorMessage = (err: any, fallback: string): string => {
-  const raw = err?.response?.data?.error ?? err?.response?.data?.detail ?? err?.response?.data;
-  const pick = (v: any): string => {
-    if (v == null) return "";
-    if (typeof v === "string") return v;
-    if (Array.isArray(v)) return pick(v[0]);
-    if (typeof v === "object") {
-      if ("error" in v) return pick(v.error);
-      return pick(Object.values(v)[0]);
-    }
-    return String(v);
-  };
-  return pick(raw) || fallback;
-};
+const errorMessage = (err: unknown, fallback: string): string =>
+  getResponseErrorMessage(err) || fallback;
 
 export default function AdminOrderDetailPage() {
   const params = useParams();
@@ -141,7 +131,7 @@ export default function AdminOrderDetailPage() {
     try {
       const o = await fetchAdminOrderDetail(orderId);
       applyOrder(o);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setLoadError(errorMessage(err, "دریافت جزئیات سفارش انجام نشد."));
     } finally {
       setLoading(false);
@@ -164,7 +154,7 @@ export default function AdminOrderDetailPage() {
     setError("");
     setSuccess("");
     try {
-      const payload: any = {
+      const payload: AdminOrderUpdatePayload = {
         status: statusForm.status,
         status_note: statusForm.status_note.trim(),
       };
@@ -174,7 +164,7 @@ export default function AdminOrderDetailPage() {
       const updated = await updateAdminOrder(order.id, payload);
       applyOrder(updated);
       flash("وضعیت سفارش با موفقیت به‌روزرسانی و در تاریخچه ثبت شد.");
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(errorMessage(err, "تغییر وضعیت سفارش انجام نشد."));
     } finally {
       setSavingStatus(false);
@@ -198,7 +188,7 @@ export default function AdminOrderDetailPage() {
       });
       applyOrder(updated);
       flash("اطلاعات ارسال و رهگیری با موفقیت ذخیره شد.");
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(errorMessage(err, "ذخیره اطلاعات ارسال انجام نشد."));
     } finally {
       setSavingShipment(false);
@@ -215,7 +205,7 @@ export default function AdminOrderDetailPage() {
       setOrder(updated);
       setAdminNote(updated.admin_note || "");
       flash("توضیحات داخلی سفارش ذخیره شد.");
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(errorMessage(err, "ذخیره توضیحات انجام نشد."));
     } finally {
       setSavingNote(false);

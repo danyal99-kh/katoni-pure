@@ -7,6 +7,7 @@ import {
   type AdminOrder,
   type AdminOrderFilters,
 } from "@/lib/api/admin";
+import { getErrorMessage } from "@/lib/api-errors";
 import { Search, RefreshCw, Eye, Truck, ChevronRight, ChevronLeft } from "lucide-react";
 
 const STATUS_OPTIONS: [string, string][] = [
@@ -107,11 +108,8 @@ export default function AdminOrdersPage() {
       const res = await fetchAdminOrders(params);
       setOrders(res.results || []);
       setCount(res.count || 0);
-    } catch (err: any) {
-      const raw = err?.response?.data?.error ?? err?.response?.data?.detail ?? err?.message;
-      setError(
-        typeof raw === "string" ? raw : "بارگذاری فهرست سفارش‌ها انجام نشد."
-      );
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "بارگذاری فهرست سفارش‌ها انجام نشد."));
     } finally {
       setLoading(false);
     }

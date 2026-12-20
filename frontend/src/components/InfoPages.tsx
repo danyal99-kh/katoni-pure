@@ -320,7 +320,6 @@ export function ContactPage({ settings }: { settings: PublicStoreSettings | null
     },
   ];
   const missingFields = cards.filter((card) => !card.value).map((card) => card.title);
-  const hasMissingSocials = socials.length === 0;
 
   return (
     <InfoShell
