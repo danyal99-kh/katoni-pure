@@ -1,0 +1,163 @@
+"""
+مدل بنرهای صفحه اصلی FARVIN.
+
+هر رکورد Banner یک اسلاید است. اسلایدهای فعال و در بازه زمانیِ هر جایگاه
+به ترتیب sort_order به صورت خودکار در همان جایگاه چرخانده می‌شوند:
+- HERO: بنر اصلی تمام‌عرض
+- PROMO_LEFT / PROMO_RIGHT: دو بنر تبلیغاتی مستقل کنار هم در دسکتاپ و زیر هم در موبایل
+- EDITORIAL: بنر تحریریه با تصویر واقعی
+
+مقادیر قدیمی home_hero و home_side برای سازگاری با داده‌ها و APIهای قبلی
+پشتیبانی و به جایگاه‌های جدید نگاشت می‌شوند.
+"""
+
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+from django.utils import timezone
+
+PLACEMENT_HERO = "HERO"
+PLACEMENT_PROMO_LEFT = "PROMO_LEFT"
+PLACEMENT_PROMO_RIGHT = "PROMO_RIGHT"
+PLACEMENT_EDITORIAL = "EDITORIAL"
+
+PLACEMENT_CHOICES = [
+    (PLACEMENT_HERO, "بنر اصلی (HERO)"),
+    (PLACEMENT_PROMO_LEFT, "بنر تبلیغاتی چپ (PROMO_LEFT)"),
+    (PLACEMENT_PROMO_RIGHT, "بنر تبلیغاتی راست (PROMO_RIGHT)"),
+    (PLACEMENT_EDITORIAL, "بنر تحریریه (EDITORIAL)"),
+]
+
+LEGACY_PLACEMENT_CHOICES = [
+    ("home_hero", "بنر اصلی — سازگاری قدیمی"),
+    ("home_side", "بنر کنار — سازگاری قدیمی"),
+]
+
+ALL_PLACEMENT_CHOICES = PLACEMENT_CHOICES + LEGACY_PLACEMENT_CHOICES
+
+LEGACY_PLACEMENT_MAP = {
+    "home_hero": PLACEMENT_HERO,
+    "hero": PLACEMENT_HERO,
+    "home_side": PLACEMENT_PROMO_LEFT,
+    "promo_left": PLACEMENT_PROMO_LEFT,
+    "promo_right": PLACEMENT_PROMO_RIGHT,
+    "editorial": PLACEMENT_EDITORIAL,
+}
+
+CANONICAL_PLACEMENTS = {key for key, _ in PLACEMENT_CHOICES}
+
+DEFAULT_SLIDE_INTERVAL_MS = 5000
+MIN_SLIDE_INTERVAL_MS = 1000
+MAX_SLIDE_INTERVAL_MS = 60000
+
+# ترتیب اسلات‌های صفحه اصلی (هر جایگاه حداکثر یک بنر فعال نمایش می‌دهد)
+PLACEMENT_SLOT_ORDER = [
+    PLACEMENT_HERO,
+    PLACEMENT_PROMO_LEFT,
+    PLACEMENT_PROMO_RIGHT,
+    PLACEMENT_EDITORIAL,
+]
+
+
+def normalize_placement(value):
+    """تبدیل جایگاه (شامل مقادیر قدیمی/حروف کوچک) به مقدار کانونیکال."""
+    raw = str(value or "").strip()
+    if not raw:
+        return PLACEMENT_HERO
+    if raw in CANONICAL_PLACEMENTS:
+        return raw
+    mapped = LEGACY_PLACEMENT_MAP.get(raw.lower())
+    if mapped:
+        return mapped
+    raise ValueError("مکان نمایش بنر نامعتبر است.")
+
+
+def safe_banner_link(value):
+    """لینک امن برای دکمه بنر؛ لینک‌های نامعتبر خالی برگردانده می‌شوند."""
+    url = str(value or "").strip()
+    if not url:
+        return ""
+    if url.startswith("//") or url.startswith("/\\"):
+        return ""
+    if url.startswith("/") or url.startswith("https://") or url.startswith("http://"):
+        return url
+    return ""
+
+
+class Banner(models.Model):
+    PLACEMENT_CHOICES = PLACEMENT_CHOICES
+    ALL_PLACEMENT_CHOICES = ALL_PLACEMENT_CHOICES
+
+    title = models.CharField(max_length=200, verbose_name="عنوان داخلی بنر")
+    display_title = models.CharField(
+        max_length=200, blank=True, default="", verbose_name="عنوان نمایشی"
+    )
+    description = models.TextField(blank=True, default="", verbose_name="توضیح نمایشی")
+    button_text = models.CharField(
+        max_length=60, blank=True, default="", verbose_name="متن دکمه"
+    )
+    image_desktop = models.ImageField(upload_to="banners/", verbose_name="تصویر دسکتاپ")
+    image_mobile = models.ImageField(
+        upload_to="banners/", blank=True, null=True, verbose_name="تصویر موبایل"
+    )
+    link_url = models.CharField(
+        max_length=255, blank=True, default="", verbose_name="لینک دکمه"
+    )
+    placement = models.CharField(
+        max_length=30,
+        choices=ALL_PLACEMENT_CHOICES,
+        default=PLACEMENT_HERO,
+        verbose_name="مکان نمایش",
+    )
+    start_date = models.DateTimeField(verbose_name="تاریخ شروع نمایش")
+    end_date = models.DateTimeField(verbose_name="تاریخ پایان نمایش")
+    is_active = models.BooleanField(default=True, verbose_name="فعال")
+    sort_order = models.PositiveIntegerField(
+        default=0, verbose_name="ترتیب نمایش اسلاید (عدد کوچک‌تر = زودتر)"
+    )
+    slide_interval_ms = models.PositiveIntegerField(
+        default=DEFAULT_SLIDE_INTERVAL_MS,
+        validators=[
+            MinValueValidator(MIN_SLIDE_INTERVAL_MS),
+            MaxValueValidator(MAX_SLIDE_INTERVAL_MS),
+        ],
+        verbose_name="فاصله چرخش اسلایدها (میلی‌ثانیه)",
+    )
+
+    class Meta:
+        verbose_name = "بنر"
+        verbose_name_plural = "بنرها"
+        ordering = ["sort_order", "-start_date"]
+        indexes = [
+            models.Index(fields=["placement", "is_active", "sort_order"]),
+        ]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def canonical_placement(self):
+        try:
+            return normalize_placement(self.placement)
+        except ValueError:
+            return self.placement
+
+    def save(self, *args, **kwargs):
+        # ذخیره رکوردهای قدیمی به مقدار کانونیکال نگاشت می‌شود.
+        try:
+            self.placement = normalize_placement(self.placement)
+        except ValueError:
+            pass
+        super().save(*args, **kwargs)
+
+    def is_visible(self):
+        now = timezone.now()
+        return bool(self.is_active and self.start_date <= now <= self.end_date)
+
+
+def deactivate_other_active_heroes(banner):
+    """سازگاری با کدهای قبلی؛ اکنون چند اسلاید فعال در HERO مجاز است.
+
+    اسلایدهای فعال یک جایگاه با هم اسلایدر همان جایگاه را می‌سازند و
+    غیرفعال‌سازی خودکار اسلایدهای دیگر انجام نمی‌شود.
+    """
+    return 0

@@ -1,0 +1,108 @@
+from django.db import transaction
+from rest_framework import serializers
+
+from .models import (
+    DEFAULT_SLIDE_INTERVAL_MS,
+    MAX_SLIDE_INTERVAL_MS,
+    MIN_SLIDE_INTERVAL_MS,
+    Banner,
+    normalize_placement,
+    safe_banner_link,
+)
+from apps.catalog.serializers import validate_uploaded_image
+
+
+class BannerSerializer(serializers.ModelSerializer):
+    priority = serializers.SerializerMethodField()
+    is_visible = serializers.SerializerMethodField(read_only=True)
+
+    class Meta:
+        model = Banner
+        fields = [
+            "id", "title", "display_title", "description", "button_text",
+            "image_desktop", "image_mobile", "link_url", "placement",
+            "start_date", "end_date", "is_active", "sort_order", "priority",
+            "slide_interval_ms", "is_visible",
+        ]
+        read_only_fields = ["priority", "is_visible"]
+
+    def get_priority(self, obj):
+        return obj.sort_order
+
+    def get_is_visible(self, obj):
+        return obj.is_visible()
+
+    def validate_title(self, value):
+        value = str(value or "").strip()
+        if not value:
+            raise serializers.ValidationError("عنوان داخلی بنر الزامی است.")
+        return value
+
+    def validate_display_title(self, value):
+        return str(value or "").strip()
+
+    def validate_description(self, value):
+        return str(value or "").strip()
+
+    def validate_button_text(self, value):
+        return str(value or "").strip()
+
+    def validate_image_desktop(self, value):
+        return validate_uploaded_image(value, "تصویر دسکتاپ بنر")
+
+    def validate_image_mobile(self, value):
+        return validate_uploaded_image(value, "تصویر موبایل بنر")
+
+    def validate_link_url(self, value):
+        value = str(value or "").strip()
+        if not value:
+            return ""
+        if safe_banner_link(value) != value:
+            raise serializers.ValidationError(
+                "لینک دکمه باید با / یا http(s):// شروع شود."
+            )
+        return value
+
+    def validate_slide_interval_ms(self, value):
+        if value in (None, ""):
+            return DEFAULT_SLIDE_INTERVAL_MS
+        try:
+            value = int(value)
+        except (TypeError, ValueError):
+            raise serializers.ValidationError("فاصله چرخش اسلایدها باید عدد باشد.")
+        if value < MIN_SLIDE_INTERVAL_MS or value > MAX_SLIDE_INTERVAL_MS:
+            raise serializers.ValidationError(
+                f"فاصله چرخش اسلایدها باید بین {MIN_SLIDE_INTERVAL_MS} تا {MAX_SLIDE_INTERVAL_MS} میلی‌ثانیه باشد."
+            )
+        return value
+
+    def validate_placement(self, value):
+        try:
+            return normalize_placement(value)
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc))
+
+    def validate(self, attrs):
+        starts = attrs.get("start_date", self.instance.start_date if self.instance else None)
+        ends = attrs.get("end_date", self.instance.end_date if self.instance else None)
+        if starts and ends and ends <= starts:
+            raise serializers.ValidationError(
+                {"end_date": "تاریخ پایان باید بعد از تاریخ شروع باشد."}
+            )
+        placement = attrs.get(
+            "placement",
+            self.instance.canonical_placement if self.instance else "HERO",
+        )
+        try:
+            normalize_placement(placement)
+        except ValueError:
+            raise serializers.ValidationError({"placement": "مکان نمایش بنر نامعتبر است."})
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated_data):
+        return super().create(validated_data)
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        return super().update(instance, validated_data)

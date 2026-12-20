@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1125" viewBox="0 0 900 1125">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#101B35"/>
+      <stop offset="1" stop-color="#090D18"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".42" r=".5">
+      <stop offset="0" stop-color="#4DA3FF" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#4DA3FF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="900" height="1125" fill="url(#bg)"/>
+  <rect width="900" height="1125" fill="url(#glow)"/>
+  <g fill="none" stroke="#4DA3FF" stroke-width="3" opacity="0.18">
+    <path d="M0 760 H900 M0 860 H900 M0 960 H900"/>
+    <circle cx="450" cy="820" r="160"/>
+    <path d="M450 640 V1000"/>
+  </g>
+  <g fill="none" stroke="#EAF3FF" stroke-width="8" opacity="0.55" stroke-linejoin="round">
+    <path d="M220 650 C280 560 360 500 470 500 C560 500 640 548 680 620 C700 660 676 700 616 706 L270 706 C214 706 196 680 220 650 Z"/>
+    <path d="M270 706 C350 686 520 686 620 706"/>
+  </g>
+  <text x="450" y="860" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="44" font-weight="800" fill="#FFFFFF" letter-spacing="8">KATONI PURE</text>
+  <text x="450" y="914" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="600" fill="#4DA3FF" letter-spacing="6">MOVE BEYOND LIMITS</text>
+</svg>

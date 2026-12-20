@@ -1,0 +1,13 @@
+User-Agent: *
+Allow: /
+Disallow: /cart
+Disallow: /checkout
+Disallow: /account
+Disallow: /wishlist
+Disallow: /compare
+Disallow: /payment/
+Disallow: /api/
+Disallow: /admin/
+Disallow: /django-admin/
+
+Sitemap: https://farvin.shop/sitemap.xml

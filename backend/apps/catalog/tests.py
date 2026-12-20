@@ -1,0 +1,1084 @@
+"""تست‌های کاتالوگ و موجودی FARVIN."""
+
+import json
+
+from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase
+from django.urls import reverse
+from rest_framework import status
+from rest_framework.test import APIClient
+
+from apps.accounts.models import User
+from .models import Brand, Category, Product, ProductVariant
+
+
+class CatalogTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.category = Category.objects.create(
+            name="مردانه", slug="men", is_active=True
+        )
+        self.brand = Brand.objects.create(name="نایکی", slug="nike", is_active=True)
+        self.product = Product.objects.create(
+            name="کتانی تست",
+            slug="test-shoe",
+            description="توضیحات تست",
+            category=self.category,
+            brand=self.brand,
+            gender="male",
+            base_price=1_000_000,
+            status="published",
+        )
+        self.variant = ProductVariant.objects.create(
+            product=self.product,
+            color="سفید",
+            size="41",
+            sku="NIKE-WHT-41",
+            stock=10,
+            is_active=True,
+        )
+        self.staff = User.objects.create_user(
+            mobile="09120000010",
+            password="Kx9!mPq2#Lm7",
+            is_staff=True,
+            is_superuser=True,
+        )
+        self.regular = User.objects.create_user(
+            mobile="09120000011",
+            password="Kx9!mPq2#Lm7",
+        )
+
+    def _make_product(self, **kwargs):
+        defaults = dict(
+            name="محصول دوم",
+            slug="second-shoe",
+            description="توضیح",
+            category=self.category,
+            brand=self.brand,
+            gender="male",
+            base_price=800_000,
+            status="published",
+        )
+        defaults.update(kwargs)
+        return Product.objects.create(**defaults)
+
+    def test_public_list_only_published_active(self):
+        draft = self._make_product(name="پیش‌نویس", slug="draft", status="draft")
+        inactive_cat = Category.objects.create(name="غیرفعال", slug="hidden", is_active=False)
+        hidden = self._make_product(
+            name="مخفی", slug="hidden-product", category=inactive_cat
+        )
+        response = self.client.get(reverse("product-list"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        ids = [p["id"] for p in response.data["results"]]
+        self.assertIn(self.product.id, ids)
+        self.assertNotIn(draft.id, ids)
+        self.assertNotIn(hidden.id, ids)
+
+    def test_product_detail_and_public_variant_fields(self):
+        response = self.client.get(
+            reverse("product-detail", kwargs={"slug": self.product.slug})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["name"], self.product.name)
+        variant = response.data["variants"][0]
+        self.assertIn("available_stock", variant)
+        self.assertNotIn("stock", variant)
+        self.assertNotIn("reserved_stock", variant)
+
+    def test_draft_detail_hidden_public(self):
+        draft = self._make_product(name="پیش‌نویس", slug="draft-detail", status="draft")
+        response = self.client.get(
+            reverse("product-detail", kwargs={"slug": draft.slug})
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_filters_search_price_size_color_stock_order(self):
+        cheap_brand = Brand.objects.create(name="آدیداس", slug="adidas", is_active=True)
+        women_cat = Category.objects.create(name="زنانه", slug="women", is_active=True)
+        p2 = self._make_product(
+            name="کتانی زنانه",
+            slug="female-shoe",
+            gender="female",
+            brand=cheap_brand,
+            category=women_cat,
+            base_price=500_000,
+        )
+        v2 = ProductVariant.objects.create(
+            product=p2, color="مشکی", size="38", sku="ADI-BLK-38", stock=3
+        )
+        self.variant.stock = 2
+        self.variant.reserved_stock = 2
+        self.variant.save()
+
+        r = self.client.get(reverse("product-list"), {"category": "men"})
+        self.assertEqual([p["id"] for p in r.data["results"]], [self.product.id])
+
+        r = self.client.get(reverse("product-list"), {"brand": "adidas"})
+        self.assertEqual([p["id"] for p in r.data["results"]], [p2.id])
+
+        r = self.client.get(reverse("product-list"), {"gender": "female"})
+        self.assertEqual([p["id"] for p in r.data["results"]], [p2.id])
+
+        r = self.client.get(reverse("product-list"), {"search": "زنانه"})
+        self.assertEqual([p["id"] for p in r.data["results"]], [p2.id])
+
+        r = self.client.get(reverse("product-list"), {"price_max": 600000})
+        self.assertEqual([p["id"] for p in r.data["results"]], [p2.id])
+
+        r = self.client.get(reverse("product-list"), {"size": "38", "color": "مشکی"})
+        self.assertEqual([p["id"] for p in r.data["results"]], [p2.id])
+
+        r = self.client.get(reverse("product-list"), {"in_stock": "true"})
+        self.assertEqual([p["id"] for p in r.data["results"]], [p2.id])
+
+        r = self.client.get(reverse("product-list"), {"ordering": "price"})
+        self.assertEqual([p["id"] for p in r.data["results"]], [p2.id, self.product.id])
+
+        r = self.client.get(reverse("product-list"), {"page_size": 1})
+        self.assertEqual(len(r.data["results"]), 1)
+        self.assertEqual(r.data["count"], 2)
+
+    def test_category_filter_includes_all_descendant_categories(self):
+        parent = Category.objects.create(name="والد", slug="parent-cat", is_active=True)
+        child = Category.objects.create(
+            name="فرزند", slug="child-cat", parent=parent, is_active=True
+        )
+        grandchild = Category.objects.create(
+            name="نوه", slug="grandchild-cat", parent=child, is_active=True
+        )
+        child_product = self._make_product(
+            name="محصول فرزند", slug="child-product", category=child
+        )
+        grandchild_product = self._make_product(
+            name="محصول نوه", slug="grandchild-product", category=grandchild
+        )
+        sibling = Category.objects.create(name="دیگر", slug="other-cat", is_active=True)
+        other_product = self._make_product(
+            name="محصول دیگر", slug="other-product", category=sibling
+        )
+
+        by_slug = self.client.get(reverse("product-list"), {"category": "parent-cat"})
+        ids = {p["id"] for p in by_slug.data["results"]}
+        self.assertEqual(ids, {child_product.id, grandchild_product.id})
+        self.assertNotIn(other_product.id, ids)
+
+        by_id = self.client.get(reverse("product-list"), {"category_id": parent.id})
+        self.assertEqual(
+            {p["id"] for p in by_id.data["results"]},
+            {child_product.id, grandchild_product.id},
+        )
+
+        child_only = self.client.get(reverse("product-list"), {"category": "child-cat"})
+        self.assertEqual(
+            {p["id"] for p in child_only.data["results"]},
+            {child_product.id, grandchild_product.id},
+        )
+
+        missing = self.client.get(reverse("product-list"), {"category": "missing-cat"})
+        self.assertEqual(missing.data["results"], [])
+
+    def test_shop_listing_excludes_non_published_products(self):
+        inactive_status = self._make_product(
+            name="غیرفعال", slug="inactive-status-shoe", status="inactive"
+        )
+        draft = self._make_product(
+            name="پیش‌نویس دوم", slug="draft-second-shoe", status="draft"
+        )
+        published = self._make_product(
+            name="منتشرشده دوم", slug="published-second-shoe"
+        )
+        response = self.client.get(reverse("product-list"), {"page_size": 50})
+        ids = {p["id"] for p in response.data["results"]}
+        self.assertIn(self.product.id, ids)
+        self.assertIn(published.id, ids)
+        self.assertNotIn(inactive_status.id, ids)
+        self.assertNotIn(draft.id, ids)
+
+    def test_gender_filter_only_returns_exact_group(self):
+        female = self._make_product(
+            name="زنانه تست", slug="female-group-shoe", gender="female"
+        )
+        unisex = self._make_product(
+            name="یونیسکس تست", slug="unisex-group-shoe", gender="unisex"
+        )
+        r_female = self.client.get(reverse("product-list"), {"gender": "female"})
+        self.assertEqual([p["id"] for p in r_female.data["results"]], [female.id])
+        r_male = self.client.get(reverse("product-list"), {"gender": "male"})
+        self.assertEqual([p["id"] for p in r_male.data["results"]], [self.product.id])
+        r_unisex = self.client.get(reverse("product-list"), {"gender": "unisex"})
+        self.assertEqual([p["id"] for p in r_unisex.data["results"]], [unisex.id])
+        r_unknown = self.client.get(reverse("product-list"), {"gender": "unknown"})
+        self.assertEqual(r_unknown.data["results"], [])
+
+    def test_shop_discount_filter_returns_only_real_active_discounts(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        now = timezone.now()
+
+        active = self._make_product(
+            name="کتانی تخفیف فعال", slug="active-shop-discount",
+            base_price=1_000_000,
+        )
+        active.discount_percent = 50
+        active.discount_starts_at = now - timedelta(hours=2)
+        active.discount_ends_at = now + timedelta(hours=2)
+        active.save()
+
+        female_active = self._make_product(
+            name="کتانی زنانه تخفیف", slug="female-shop-discount",
+            gender="female", base_price=600_000,
+        )
+        female_active.discount_percent = 40
+        female_active.discount_starts_at = now - timedelta(days=1)
+        female_active.discount_ends_at = now + timedelta(days=1)
+        female_active.save()
+
+        expired = self._make_product(
+            name="تخفیف منقضی", slug="expired-shop-discount",
+            base_price=300_000,
+        )
+        expired.discount_percent = 60
+        expired.discount_starts_at = now - timedelta(days=3)
+        expired.discount_ends_at = now - timedelta(days=1)
+        expired.save()
+
+        future = self._make_product(
+            name="تخفیف آینده", slug="future-shop-discount",
+            base_price=200_000,
+        )
+        future.discount_percent = 80
+        future.discount_starts_at = now + timedelta(days=1)
+        future.discount_ends_at = now + timedelta(days=3)
+        future.save()
+
+        zero_price = self._make_product(
+            name="تخفیف قیمت صفر", slug="zero-shop-discount", base_price=0
+        )
+        zero_price.discount_percent = 50
+        zero_price.save()
+
+        self._make_product(
+            name="بدون تخفیف", slug="no-shop-discount", base_price=450_000
+        )
+        draft_discount = self._make_product(
+            name="تخفیف پیش‌نویس", slug="draft-shop-discount",
+            base_price=800_000, status="draft",
+        )
+        draft_discount.discount_percent = 50
+        draft_discount.save()
+
+        response = self.client.get(
+            reverse("product-list"), {"discount": "true", "page_size": 50}
+        )
+        ids = [p["id"] for p in response.data["results"]]
+        # مرتب‌سازی پیش‌فرض تخفیف‌دارها بر اساس بیشترین درصد تخفیف فعال است
+        self.assertEqual(ids, [active.id, female_active.id])
+
+        by_id = {p["id"]: p for p in response.data["results"]}
+        self.assertEqual(by_id[active.id]["final_price"], 500_000)
+        self.assertEqual(by_id[active.id]["original_price"], 1_000_000)
+        self.assertEqual(by_id[active.id]["discount_percent"], 50)
+        self.assertTrue(by_id[active.id]["is_discounted"])
+        self.assertEqual(by_id[female_active.id]["final_price"], 360_000)
+        self.assertEqual(by_id[female_active.id]["discount_percent"], 40)
+        self.assertNotIn(expired.id, by_id)
+        self.assertNotIn(future.id, by_id)
+        self.assertNotIn(zero_price.id, by_id)
+        self.assertNotIn(draft_discount.id, by_id)
+
+        # سازگاری با لینک قدیمی shop?section=discounted و اکشن API
+        r_section = self.client.get(
+            reverse("product-list"), {"section": "discounted", "page_size": 50}
+        )
+        self.assertEqual(
+            [p["id"] for p in r_section.data["results"]],
+            [active.id, female_active.id],
+        )
+        r_action = self.client.get("/api/catalog/products/discounted/")
+        self.assertEqual(
+            [p["id"] for p in r_action.data["results"]],
+            [active.id, female_active.id],
+        )
+
+        # ترکیب با جنسیت، جست‌وجو، مرتب‌سازی و صفحه‌بندی
+        r_gender = self.client.get(
+            reverse("product-list"), {"discount": "true", "gender": "female"}
+        )
+        self.assertEqual(
+            [p["id"] for p in r_gender.data["results"]], [female_active.id]
+        )
+        r_search = self.client.get(
+            reverse("product-list"), {"discount": "true", "search": "زنانه"}
+        )
+        self.assertEqual(
+            [p["id"] for p in r_search.data["results"]], [female_active.id]
+        )
+        r_price = self.client.get(
+            reverse("product-list"), {"discount": "true", "ordering": "price"}
+        )
+        self.assertEqual(
+            [p["id"] for p in r_price.data["results"]],
+            [female_active.id, active.id],
+        )
+        r_page = self.client.get(
+            reverse("product-list"),
+            {"discount": "true", "page_size": 1, "page": 2},
+        )
+        self.assertEqual(r_page.data["count"], 2)
+        self.assertEqual(
+            [p["id"] for p in r_page.data["results"]], [female_active.id]
+        )
+
+    def test_inactive_category_and_brand_hidden(self):
+        inactive = Category.objects.create(name="غیرفعال", slug="off", is_active=False)
+        response = self.client.get(reverse("category-list"))
+        ids = [c["id"] for c in response.data["results"]]
+        self.assertNotIn(inactive.id, ids)
+
+    def test_variant_stock_operations(self):
+        self.assertTrue(self.variant.reserve(4))
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.available_stock, 6)
+        self.assertFalse(self.variant.reserve(7))
+        self.assertTrue(self.variant.confirm_sale(4))
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.stock, 6)
+        self.assertEqual(self.variant.reserved_stock, 0)
+
+        self.assertTrue(self.variant.reserve(3))
+        self.assertTrue(self.variant.release_reservation(2))
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.reserved_stock, 1)
+
+        # آزادسازی بیشتر از رزرو نباید منفی شود
+        self.variant.release_reservation(10)
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.reserved_stock, 0)
+
+    def test_variant_clean_rejects_stock_below_reserved(self):
+        self.variant.reserved_stock = 5
+        self.variant.stock = 4
+        with self.assertRaises(ValidationError):
+            self.variant.clean()
+
+    def test_confirm_sale_without_reservation_fails(self):
+        self.assertFalse(self.variant.confirm_sale(1))
+
+    def test_public_cannot_write_products(self):
+        payload = {
+            "name": "جدید",
+            "description": "توضیح",
+            "category": self.category.id,
+            "brand": self.brand.id,
+            "gender": "male",
+            "base_price": 100000,
+            "status": "draft",
+        }
+        self.assertEqual(
+            self.client.post(reverse("product-list"), payload, format="json").status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+        self.client.force_authenticate(self.regular)
+        self.assertEqual(
+            self.client.post(reverse("product-list"), payload, format="json").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_staff_create_product_with_variants(self):
+        self.client.force_authenticate(self.staff)
+        payload = {
+            "name": "محصول ادمین",
+            "description": "توضیح کامل",
+            "category": self.category.id,
+            "brand": self.brand.id,
+            "gender": "unisex",
+            "base_price": 900_000,
+            "status": "published",
+            "variants": [
+                {"color": "قرمز", "size": "42", "sku": "ADM-RED-42", "stock": 5, "is_active": True}
+            ],
+        }
+        response = self.client.post(reverse("product-list"), payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        product = Product.objects.get(slug=response.data["slug"])
+        self.assertEqual(product.variants.count(), 1)
+        self.assertEqual(product.variants.first().stock, 5)
+
+    def test_published_product_requires_active_variant(self):
+        self.client.force_authenticate(self.staff)
+        payload = {
+            "name": "بدون واریانت",
+            "description": "توضیح",
+            "category": self.category.id,
+            "brand": self.brand.id,
+            "gender": "unisex",
+            "base_price": 100_000,
+            "status": "published",
+            "variants": [],
+        }
+        response = self.client.post(reverse("product-list"), payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_invalid_category_image_rejected(self):
+        self.client.force_authenticate(self.staff)
+        bad = SimpleUploadedFile("bad.jpg", b"not-an-image", content_type="image/jpeg")
+        response = self.client.post(
+            reverse("category-list"),
+            {"name": "دسته جدید", "image": bad},
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class HomePlacementTests(TestCase):
+    """تست‌های کامل سیستم نمایش داینامیک محصولات در صفحه اصلی."""
+
+    def setUp(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.orders.models import Order, OrderItem
+        from .models import HomeSection, ProductPlacement, ProductFavorite
+
+        self.Order = Order
+        self.OrderItem = OrderItem
+        self.HomeSection = HomeSection
+        self.ProductPlacement = ProductPlacement
+        self.ProductFavorite = ProductFavorite
+        self.timezone = timezone
+        self.timedelta = timedelta
+
+        self.client = APIClient()
+        self.admin_client = APIClient()
+        self.category = Category.objects.create(name="مردانه", slug="men-home", is_active=True)
+        self.brand = Brand.objects.create(name="نایکی", slug="nike-home", is_active=True)
+        self.staff = User.objects.create_user(
+            mobile="09120000031",
+            password="SI_SECRET_PASSWORD_HOME_ADMIN_1",
+            is_staff=True,
+            is_superuser=True,
+        )
+        self.regular = User.objects.create_user(
+            mobile="09120000032",
+            password="SI_SECRET_PASSWORD_HOME_USER_1",
+        )
+        self.admin_client.force_authenticate(self.staff)
+
+    def _make_product(self, name, slug, base_price=1_000_000, stock=10, **kwargs):
+        defaults = dict(
+            name=name,
+            slug=slug,
+            description="توضیح تست",
+            short_description="توضیح کوتاه",
+            category=self.category,
+            brand=self.brand,
+            gender="unisex",
+            base_price=base_price,
+            status="published",
+        )
+        defaults.update(kwargs)
+        product = Product.objects.create(**defaults)
+        variant = ProductVariant.objects.create(
+            product=product,
+            color="سفید",
+            size="42",
+            sku=f"SKU-{slug}",
+            stock=stock,
+            is_active=True,
+        )
+        return product, variant
+
+    def _place(self, product, section, sort_order=0):
+        return self.ProductPlacement.objects.update_or_create(
+            product=product, section=section, defaults={"sort_order": sort_order}
+        )[0]
+
+    def _admin_create_payload(self, **overrides):
+        payload = {
+            "name": "محصول چندجایگاهی",
+            "slug": "multi-placement-shoe",
+            "description": "توضیح کامل",
+            "short_description": "کوتاه",
+            "category": self.category.id,
+            "brand": self.brand.id,
+            "gender": "unisex",
+            "base_price": 800_000,
+            "status": "published",
+            "variants": [
+                {
+                    "color": "مشکی",
+                    "size": "42",
+                    "sku": "MULTI-BLK-42",
+                    "stock": 7,
+                    "is_active": True,
+                }
+            ],
+        }
+        payload.update(overrides)
+        return payload
+
+    def _public_section(self, key):
+        response = self.client.get(f"/api/catalog/home/{key}/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return response.data["section"]
+
+    def test_admin_creates_product_with_multiple_placements_and_appears_in_all(self):
+        payload = self._admin_create_payload(
+            placements=[
+                {"section": "editor_pick", "sort_order": 1},
+                {"section": "special", "sort_order": 2},
+                {"section": "newest", "sort_order": 0},
+            ]
+        )
+        multipart_payload = dict(payload)
+        multipart_payload["placements"] = json.dumps(payload["placements"])
+        multipart_payload["variants"] = json.dumps(payload["variants"])
+        response = self.admin_client.post(
+            "/api/admin/products/", multipart_payload, format="multipart"
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        result = response.data["result"]
+        product_id = result["id"]
+        product = Product.objects.get(pk=product_id)
+        self.assertEqual(
+            set(product.placements.values_list("section", flat=True)),
+            {"editor_pick", "special", "newest"},
+        )
+        self.assertTrue(product.is_featured)
+        self.assertTrue(product.is_new)
+        self.assertFalse(product.is_bestseller)
+
+        home = self.client.get("/api/catalog/home/")
+        self.assertEqual(home.status_code, status.HTTP_200_OK)
+        sections = {s["key"]: s for s in home.data["sections"]}
+        for key in ("editor_pick", "special", "newest"):
+            self.assertIn(key, sections)
+            self.assertIn(product_id, [p["id"] for p in sections[key]["products"]])
+
+    def test_edit_placements_and_remove_from_one_section_only(self):
+        product, _variant = self._make_product("محصول جایگاه", "placement-edit-shoe")
+        self._place(product, "editor_pick", 1)
+        self._place(product, "special", 2)
+        self._place(product, "newest", 0)
+
+        # ویرایش جایگاه‌ها از فرم محصول: حذف special و افزودن discounted
+        patch = self.admin_client.patch(
+            f"/api/admin/products/{product.id}/",
+            {
+                "placements": [
+                    {"section": "editor_pick", "sort_order": 5},
+                    {"section": "newest", "sort_order": 0},
+                    {"section": "discounted", "sort_order": 0},
+                ]
+            },
+            format="json",
+        )
+        self.assertEqual(patch.status_code, status.HTTP_200_OK, patch.data)
+        self.assertEqual(
+            set(product.placements.values_list("section", flat=True)),
+            {"editor_pick", "newest", "discounted"},
+        )
+        self.assertEqual(
+            product.placements.get(section="editor_pick").sort_order, 5
+        )
+
+        # حذف از یک بخش از طریق API مدیریت صفحه اصلی
+        delete_res = self.admin_client.delete(
+            f"/api/admin/homepage/sections/editor_pick/products/{product.id}/"
+        )
+        self.assertEqual(delete_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(Product.objects.filter(pk=product.id).exists())
+        self.assertEqual(
+            set(product.placements.values_list("section", flat=True)),
+            {"newest", "discounted"},
+        )
+        self.assertNotIn(
+            product.id,
+            [p["id"] for p in self._public_section("editor_pick")["products"]],
+        )
+        self.assertIn(
+            product.id,
+            [p["id"] for p in self._public_section("newest")["products"]],
+        )
+        product.refresh_from_db()
+        self.assertFalse(product.is_featured)
+        legacy_featured = self.client.get("/api/catalog/products/featured/")
+        self.assertNotIn(
+            product.id, [p["id"] for p in legacy_featured.data["results"]]
+        )
+
+        # افزودن مستقیم از API مدیریت صفحه اصلی هم پرچم قدیمی را همگام می‌کند
+        add_res = self.admin_client.post(
+            "/api/admin/homepage/sections/bestsellers/products/",
+            {"product_id": product.id, "sort_order": 0},
+            format="json",
+        )
+        self.assertEqual(add_res.status_code, status.HTTP_201_CREATED, add_res.data)
+        product.refresh_from_db()
+        self.assertTrue(product.is_bestseller)
+        self.assertIn(
+            product.id,
+            [p["id"] for p in self.client.get("/api/catalog/products/bestsellers/").data["results"]],
+        )
+
+    def test_newest_and_cheapest_real_ordering(self):
+        now = self.timezone.now()
+        older, _ = self._make_product("قدیمی", "older-shoe", base_price=900_000)
+        newer, _ = self._make_product("جدید", "newer-shoe", base_price=700_000)
+        cheap, _ = self._make_product("ارزان با تخفیف", "cheap-discount-shoe", base_price=600_000)
+        mid, _ = self._make_product("گران‌تر", "mid-shoe", base_price=500_000)
+
+        for p in (older, newer, cheap, mid):
+            self._place(p, "newest")
+            self._place(p, "cheapest")
+
+        # قیمت نهایی cheap با تخفیف فعال 50 درصدی برابر 300,000 و از همه کمتر می‌شود
+        cheap.discount_percent = 50
+        cheap.discount_starts_at = now - self.timedelta(days=1)
+        cheap.discount_ends_at = now + self.timedelta(days=1)
+        cheap.save()
+
+        # پس از ذخیره محصول، تاریخ ایجاد را برای تست مرتب‌سازی جدیدترین‌ها تنظیم می‌کنیم
+        Product.objects.filter(pk=older.pk).update(created_at=now - self.timedelta(days=5))
+        Product.objects.filter(pk=newer.pk).update(created_at=now - self.timedelta(days=1))
+        Product.objects.filter(pk=cheap.pk).update(created_at=now - self.timedelta(days=3))
+        Product.objects.filter(pk=mid.pk).update(created_at=now - self.timedelta(days=2))
+
+        newest = self._public_section("newest")
+        self.assertEqual(
+            [p["id"] for p in newest["products"]],
+            [newer.id, mid.id, cheap.id, older.id],
+        )
+
+        cheapest = self._public_section("cheapest")
+        ids = [p["id"] for p in cheapest["products"]]
+        self.assertEqual(ids[0], cheap.id)
+        cheap_item = cheapest["products"][0]
+        self.assertEqual(cheap_item["final_price"], 300_000)
+        self.assertEqual(cheap_item["original_price"], 600_000)
+        self.assertTrue(cheap_item["is_discounted"])
+        self.assertEqual(cheap_item["discount_percent"], 50)
+        self.assertLess(
+            ids.index(mid.id) if mid.id in ids else len(ids),
+            len(ids),
+        )
+        # قیمت‌های نهایی باقی محصولات به ترتیب صعودی هستند
+        finals = [p["final_price"] for p in cheapest["products"]]
+        self.assertEqual(finals, sorted(finals))
+
+    def test_bestsellers_uses_real_paid_sales_not_cancelled(self):
+        p1, v1 = self._make_product("پرفروش واقعی", "best-real-shoe")
+        p2, v2 = self._make_product("فروش کم", "best-low-shoe")
+        p3, v3 = self._make_product("فقط لغوشده", "best-cancelled-shoe")
+        for p in (p1, p2, p3):
+            self._place(p, "bestsellers")
+
+        def add_order(variant, qty, payment_status="successful", order_status="delivered"):
+            order = self.Order.objects.create(
+                payment_status=payment_status, status=order_status
+            )
+            self.OrderItem.objects.create(
+                order=order,
+                variant=variant,
+                product_name_snapshot=variant.product.name,
+                color=variant.color,
+                size=variant.size,
+                quantity=qty,
+                unit_price=100_000,
+                total_price=100_000 * qty,
+            )
+
+        add_order(v1, 2)
+        add_order(v2, 5)
+        add_order(v2, 1, payment_status="pending")
+        add_order(v3, 20, order_status="cancelled")
+        add_order(v1, 1)
+
+        section = self._public_section("bestsellers")
+        ids = [p["id"] for p in section["products"]]
+        self.assertEqual(ids[0], p2.id)
+        self.assertEqual(ids[1], p1.id)
+        counts = {p["id"]: p["sales_count"] for p in section["products"]}
+        self.assertEqual(counts[p1.id], 3)
+        self.assertEqual(counts[p2.id], 5)
+
+    def test_popular_uses_real_favorite_counts_and_toggle_api(self):
+        p1, _ = self._make_product("محبوب‌ترین", "popular-top-shoe")
+        p2, _ = self._make_product("محبوب دوم", "popular-second-shoe")
+        self._place(p1, "popular", 0)
+        self._place(p2, "popular", 1)
+
+        for visitor in ("visitor-aaaaaaaa", "visitor-bbbbbbbb", "visitor-cccccccc"):
+            res = self.client.post(
+                f"/api/catalog/products/{p1.slug}/favorite/",
+                {"visitor_key": visitor, "action": "add"},
+                format="json",
+            )
+            self.assertEqual(res.status_code, status.HTTP_200_OK)
+        # تکرار همان بازدیدکننده نباید شمارش را زیاد کند
+        self.client.post(
+            f"/api/catalog/products/{p1.slug}/favorite/",
+            {"visitor_key": "visitor-aaaaaaaa", "action": "add"},
+            format="json",
+        )
+        self.client.post(
+            f"/api/catalog/products/{p2.slug}/favorite/",
+            {"visitor_key": "visitor-dddddddd", "action": "toggle"},
+            format="json",
+        )
+        self.assertEqual(self.ProductFavorite.objects.filter(product=p1).count(), 3)
+        self.assertEqual(self.ProductFavorite.objects.filter(product=p2).count(), 1)
+
+        section = self._public_section("popular")
+        ids = [p["id"] for p in section["products"]]
+        self.assertEqual(ids, [p1.id, p2.id])
+        self.assertEqual(section["products"][0]["favorite_count"], 3)
+
+        # حذف علاقه‌مندی واقعی از طریق همان API
+        res = self.client.post(
+            f"/api/catalog/products/{p2.slug}/favorite/",
+            {"visitor_key": "visitor-dddddddd", "action": "remove"},
+            format="json",
+        )
+        self.assertEqual(res.data["favorite_count"], 0)
+        self.assertFalse(res.data["favorited"])
+
+        bad = self.client.post(
+            f"/api/catalog/products/{p1.slug}/favorite/",
+            {"visitor_key": "x", "action": "add"},
+            format="json",
+        )
+        self.assertEqual(bad.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_discounted_section_requires_active_valid_discount(self):
+        now = self.timezone.now()
+        active, _ = self._make_product("تخفیف فعال", "active-discount-shoe", base_price=400_000)
+        active.discount_percent = 25
+        active.discount_starts_at = now - self.timedelta(hours=2)
+        active.discount_ends_at = now + self.timedelta(hours=2)
+        active.save()
+
+        expired, _ = self._make_product("تخفیف منقضی", "expired-discount-shoe", base_price=300_000)
+        expired.discount_percent = 60
+        expired.discount_starts_at = now - self.timedelta(days=3)
+        expired.discount_ends_at = now - self.timedelta(days=1)
+        expired.save()
+
+        future, _ = self._make_product("تخفیف آینده", "future-discount-shoe", base_price=200_000)
+        future.discount_percent = 80
+        future.discount_starts_at = now + self.timedelta(days=1)
+        future.discount_ends_at = now + self.timedelta(days=3)
+        future.save()
+
+        not_selected, _ = self._make_product("بدون جایگاه", "no-placement-discount", base_price=100_000)
+        not_selected.discount_percent = 90
+        not_selected.save()
+
+        for p in (active, expired, future):
+            self._place(p, "discounted")
+
+        section = self._public_section("discounted")
+        ids = [p["id"] for p in section["products"]]
+        self.assertEqual(ids, [active.id])
+        self.assertEqual(section["products"][0]["final_price"], 300_000)
+        self.assertFalse(expired.has_active_discount)
+        self.assertFalse(future.has_active_discount)
+        self.assertEqual(not_selected.variants.first().final_price, 10_000)
+        self.assertEqual(active.variants.first().final_price, 300_000)
+
+    def test_visibility_filters_limit_manual_order_and_section_toggle(self):
+        p1, v1 = self._make_product("منتشرشده", "visible-shoe")
+        p2, _ = self._make_product("ناموجود", "out-of-stock-shoe", stock=0)
+        draft, _ = self._make_product("پیش‌نویس", "draft-home-shoe", status="draft")
+        inactive_cat = Category.objects.create(name="مخفی", slug="hidden-home", is_active=False)
+        hidden, _ = self._make_product(
+            "دسته مخفی", "hidden-cat-home-shoe", category=inactive_cat
+        )
+        zero_price, _ = self._make_product("قیمت صفر", "zero-price-shoe", base_price=0)
+        for p in (p1, p2, draft, hidden, zero_price):
+            self._place(p, "editor_pick")
+
+        section = self._public_section("editor_pick")
+        ids = [p["id"] for p in section["products"]]
+        self.assertIn(p1.id, ids)
+        self.assertIn(p2.id, ids)
+        self.assertIn(zero_price.id, ids)
+        self.assertNotIn(draft.id, ids)
+        self.assertNotIn(hidden.id, ids)
+        by_id = {p["id"]: p for p in section["products"]}
+        self.assertFalse(by_id[p2.id]["in_stock"])
+        self.assertFalse(by_id[p2.id]["is_purchasable"])
+        self.assertTrue(by_id[p1.id]["in_stock"])
+        self.assertTrue(by_id[p1.id]["is_purchasable"])
+        self.assertFalse(by_id[zero_price.id]["is_purchasable"])
+
+        # ترتیب دستی
+        self.admin_client.patch(
+            "/api/admin/homepage/sections/editor_pick/products/",
+            {
+                "items": [
+                    {"product_id": p1.id, "sort_order": 2},
+                    {"product_id": p2.id, "sort_order": 1},
+                    {"product_id": zero_price.id, "sort_order": 3},
+                ]
+            },
+            format="json",
+        )
+        section = self._public_section("editor_pick")
+        ids = [p["id"] for p in section["products"]]
+        self.assertEqual(ids[:2], [p2.id, p1.id])
+
+        # محدودیت تعداد نمایش
+        limit_res = self.admin_client.patch(
+            "/api/admin/homepage/sections/editor_pick/",
+            {"display_limit": 1},
+            format="json",
+        )
+        self.assertEqual(limit_res.status_code, status.HTTP_200_OK)
+        section = self._public_section("editor_pick")
+        self.assertEqual(len(section["products"]), 1)
+        self.assertEqual(section["total_count"], 3)
+
+        # غیرفعال‌سازی بخش
+        toggle = self.admin_client.patch(
+            "/api/admin/homepage/sections/editor_pick/",
+            {"is_active": False},
+            format="json",
+        )
+        self.assertEqual(toggle.status_code, status.HTTP_200_OK)
+        home = self.client.get("/api/catalog/home/")
+        self.assertNotIn("editor_pick", [s["key"] for s in home.data["sections"]])
+        detail = self.client.get("/api/catalog/home/editor_pick/")
+        self.assertEqual(detail.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_admin_permissions_validation_and_section_settings(self):
+        anon = APIClient()
+        self.assertEqual(
+            anon.get("/api/admin/homepage/sections/").status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+        regular = APIClient()
+        regular.force_authenticate(self.regular)
+        self.assertEqual(
+            regular.get("/api/admin/homepage/sections/").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            regular.patch(
+                "/api/admin/homepage/sections/editor_pick/",
+                {"is_active": False},
+                format="json",
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            regular.post(
+                "/api/admin/products/", self._admin_create_payload(), format="json"
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        bad_section = self.admin_client.get("/api/admin/homepage/sections/unknown/")
+        self.assertEqual(bad_section.status_code, status.HTTP_404_NOT_FOUND)
+
+        dup = self.admin_client.post(
+            "/api/admin/products/",
+            self._admin_create_payload(
+                slug="dup-placement-shoe",
+                placements=[
+                    {"section": "editor_pick", "sort_order": 1},
+                    {"section": "editor_pick", "sort_order": 2},
+                ],
+            ),
+            format="json",
+        )
+        self.assertEqual(dup.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("error", dup.data)
+
+        bad_discount = self.admin_client.post(
+            "/api/admin/products/",
+            self._admin_create_payload(slug="bad-discount-shoe", discount_percent=120),
+            format="json",
+        )
+        self.assertEqual(bad_discount.status_code, status.HTTP_400_BAD_REQUEST)
+
+        now = self.timezone.now()
+        bad_range = self.admin_client.post(
+            "/api/admin/products/",
+            self._admin_create_payload(
+                slug="bad-range-shoe",
+                discount_percent=10,
+                discount_starts_at=now.isoformat(),
+                discount_ends_at=(now - self.timedelta(days=1)).isoformat(),
+            ),
+            format="json",
+        )
+        self.assertEqual(bad_range.status_code, status.HTTP_400_BAD_REQUEST)
+
+        listed = self.admin_client.get("/api/admin/homepage/sections/")
+        self.assertEqual(listed.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            {s["key"] for s in listed.data["sections"]},
+            {
+                "editor_pick", "bestsellers", "newest", "cheapest",
+                "discounted", "special", "popular",
+            },
+        )
+
+        update = self.admin_client.patch(
+            "/api/admin/homepage/sections/special/",
+            {
+                "title": "ویترین ویژه",
+                "subtitle": "توضیح تازه",
+                "display_limit": 6,
+                "sort_order": 9,
+                "show_view_all": False,
+                "is_active": True,
+            },
+            format="json",
+        )
+        self.assertEqual(update.status_code, status.HTTP_200_OK)
+        section = update.data["section"]
+        self.assertEqual(section["title"], "ویترین ویژه")
+        self.assertEqual(section["display_limit"], 6)
+        self.assertFalse(section["show_view_all"])
+
+        invalid_limit = self.admin_client.patch(
+            "/api/admin/homepage/sections/special/",
+            {"display_limit": 0},
+            format="json",
+        )
+        self.assertEqual(invalid_limit.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_legacy_flags_remain_compatible_with_placements(self):
+        product, _ = self._make_product("سازگاری پرچم", "legacy-flag-shoe")
+        patch = self.admin_client.patch(
+            f"/api/admin/products/{product.id}/",
+            {"is_featured": True, "is_bestseller": True},
+            format="json",
+        )
+        self.assertEqual(patch.status_code, status.HTTP_200_OK, patch.data)
+        self.assertEqual(
+            set(product.placements.values_list("section", flat=True)),
+            {"editor_pick", "bestsellers"},
+        )
+        self.assertIn(
+            product.id,
+            [p["id"] for p in self._public_section("editor_pick")["products"]],
+        )
+        # APIهای قدیمی همچنان کار می‌کنند
+        legacy = self.client.get("/api/catalog/products/featured/")
+        self.assertEqual(legacy.status_code, status.HTTP_200_OK)
+        self.assertIn(product.id, [p["id"] for p in legacy.data["results"]])
+
+    def test_homepage_query_count_is_bounded(self):
+        for idx in range(5):
+            p, _ = self._make_product(f"محصول {idx}", f"query-shoe-{idx}", base_price=100_000 + idx)
+            self._place(p, "newest")
+            self._place(p, "cheapest")
+            self._place(p, "editor_pick")
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        with CaptureQueriesContext(connection) as ctx:
+            response = self.client.get("/api/catalog/home/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        # تعداد کوئری‌ها باید محدود بماند و با افزایش تعداد محصولات N+1 ایجاد نشود
+        self.assertLessEqual(len(ctx.captured_queries), 40)
+
+
+class HomeDiscountPricingTests(TestCase):
+    """هماهنگی تخفیف محصول با صفحه اصلی و قیمت‌گذاری سمت سرور سفارش."""
+
+    def setUp(self):
+        self.client = APIClient()
+        self.admin_client = APIClient()
+        self.category = Category.objects.create(name="مردانه", slug="men-price", is_active=True)
+        self.brand = Brand.objects.create(name="تست", slug="brand-price", is_active=True)
+        self.staff = User.objects.create_user(
+            mobile="09120000041",
+            password="SI_SECRET_PASSWORD_PRICE_ADMIN",
+            is_staff=True,
+            is_superuser=True,
+        )
+        self.admin_client.force_authenticate(self.staff)
+        self.product = Product.objects.create(
+            name="محصول قیمت‌گذاری",
+            slug="pricing-shoe",
+            description="تست",
+            category=self.category,
+            brand=self.brand,
+            gender="male",
+            base_price=1_000_000,
+            status="published",
+        )
+        self.variant = ProductVariant.objects.create(
+            product=self.product,
+            color="مشکی",
+            size="42",
+            sku="PRICE-BLK-42",
+            stock=5,
+            is_active=True,
+        )
+
+    def test_admin_discount_edit_updates_homepage_and_order_price(self):
+        from .models import ProductPlacement
+
+        ProductPlacement.objects.create(product=self.product, section="discounted")
+        ProductPlacement.objects.create(product=self.product, section="cheapest")
+
+        res = self.admin_client.patch(
+            f"/api/admin/products/{self.product.id}/",
+            {"discount_percent": 25},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertEqual(res.data["result"]["final_price"], 750_000)
+        self.assertTrue(res.data["result"]["is_discounted"])
+
+        discounted = self.client.get("/api/catalog/home/discounted/")
+        self.assertEqual(discounted.status_code, status.HTTP_200_OK)
+        item = discounted.data["section"]["products"][0]
+        self.assertEqual(item["id"], self.product.id)
+        self.assertEqual(item["final_price"], 750_000)
+        self.assertEqual(item["discount_percent"], 25)
+
+        cheapest = self.client.get("/api/catalog/home/cheapest/")
+        self.assertEqual(cheapest.data["section"]["products"][0]["final_price"], 750_000)
+
+        detail = self.client.get(f"/api/catalog/products/{self.product.slug}/")
+        self.assertEqual(detail.data["final_price"], 750_000)
+        self.assertEqual(detail.data["variants"][0]["final_price"], 750_000)
+        self.assertEqual(detail.data["variants"][0]["original_price"], 1_000_000)
+
+        order_res = self.client.post(
+            "/api/orders/",
+            {
+                "guest_name": "مهمان قیمت",
+                "guest_mobile": "09120000042",
+                "guest_province": "تهران",
+                "guest_city": "تهران",
+                "guest_address": "خیابان تست",
+                "guest_postal_code": "1234567890",
+                "items": [{"variant": self.variant.id, "quantity": 1}],
+            },
+            format="json",
+        )
+        self.assertEqual(order_res.status_code, status.HTTP_201_CREATED, order_res.data)
+        self.assertEqual(order_res.data["subtotal"], 750_000)
+        self.assertEqual(order_res.data["items"][0]["unit_price"], 750_000)
+
+        # حذف تخفیف باید فوراً از بخش تخفیف‌دار حذف شود و قیمت به حالت عادی برگردد
+        remove = self.admin_client.patch(
+            f"/api/admin/products/{self.product.id}/",
+            {"discount_percent": 0},
+            format="json",
+        )
+        self.assertEqual(remove.status_code, status.HTTP_200_OK)
+        discounted = self.client.get("/api/catalog/home/discounted/")
+        self.assertEqual(discounted.data["section"]["products"], [])
+        detail = self.client.get(f"/api/catalog/products/{self.product.slug}/")
+        self.assertEqual(detail.data["final_price"], 1_000_000)
+        self.assertFalse(detail.data["is_discounted"])

@@ -1,0 +1,111 @@
+{% extends "admin/index.html" %}
+{% load i18n static admin_urls %}
+
+{% block content %}
+<div id="content-main">
+  <div class="dashboard-module">
+    <h2>آمorphous بررسی سریع</h2>
+    <div class="stats-row">
+      <div class="stat-card">
+        <h3>{{ total_orders }}</h3>
+        <p>کل سفارش‌ها</p>
+      </div>
+      <div class="stat-card">
+        <h3>{{ pending_orders }}</h3>
+        <p>در انتظار پرداخت</p>
+      </div>
+      <div class="stat-card">
+        <h3>{{ total_sales }} تومان</h3>
+        <p>جمع فروش‌ها</p>
+      </div>
+      <div class="stat-card">
+        <h3>{{ total_products }}</h3>
+        <p>کل محصولات</p>
+      </div>
+      <div class="stat-card">
+        <h3>{{ total_users }}</h3>
+        <p>کل کاربران</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="dashboard-module">
+    <h2>سرفروش‌های اخیر</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>شماره سفارش</th>
+          <th>مشتری</th>
+          <th>مبلغ</th>
+          <th>وضعیت سفارش</th>
+          <th>وضعیت پرداخت</th>
+          <th>تاریخ</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for order in recent_orders %}
+        <tr>
+          <td>{{ order.order_number }}</td>
+          <td>{{ order.guest_name or order.user.mobile }}</td>
+          <td>{{ order.total_amount }} تومان</td>
+          <td>{{ order.get_status_display }}</td>
+          <td>{{ order.get_payment_status_display }}</td>
+          <td>{{ order.created_at|date:"Y/m/d H:i" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6">سرفرشی ثبت نشده است.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="dashboard-module">
+    <h2>کمبود موجودی (۵ عدد یا کمتر)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>محصول</th>
+          <th>رنگ</th>
+          <th>سایز</th>
+          <th>موجودی</th>
+          <th>SKU</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for variant in low_stock_variants %}
+        <tr>
+          <td>{{ variant.product.name }}</td>
+          <td>{{ variant.color }}</td>
+          <td>{{ variant.size }}</td>
+          <td>{{ variant.stock }}</td>
+          <td>{{ variant.sku }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5">هیچ محصولی با کمبود موجودی ندارد.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block sidebar %}
+<div id="content-related">
+  <div class="module" id="recent-actions-module">
+    <h2> آخرین فعالیت‌ها </h2>
+    <h3>سفره Administrative</h3>
+    <ul class="actionlist">
+      {% if recent_orders %}
+        {% for order in recent_orders|slice:":5" %}
+        <li>
+          سفارش <a href="{% url 'admin:orders_order_change' order.pk %}">{{ order.order_number }}</a>
+          — {{ order.get_status_display }}
+        </li>
+        {% endfor %}
+      {% else %}
+        <li>فعالیت اخیری ثبت نشده است.</li>
+      {% endif %}
+    </ul>
+  </div>
+</div>
+{% endblock %}
