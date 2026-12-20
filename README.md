@@ -115,3 +115,4 @@ npm run build
 
 docker compose exec backend python manage.py test apps.accounts apps.catalog apps.discounts apps.orders apps.payments
 ```
+# katoni-pure
