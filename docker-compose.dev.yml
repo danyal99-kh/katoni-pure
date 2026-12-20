@@ -1,5 +1,6 @@
 # اجرای حالت توسعه با hot-reload:
 #   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+# برای دسترسی از پورت‌های محلی قدیمی: NGINX_HTTP_PORT=8080 docker compose ...
 services:
   backend:
     environment:

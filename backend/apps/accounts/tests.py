@@ -1,4 +1,4 @@
-"""تست‌های احراز هویت FARVIN."""
+"""تست‌های احراز هویت KATONI PURE."""
 
 from django.test import TestCase
 from django.urls import reverse
@@ -18,7 +18,7 @@ class AuthTests(TestCase):
         self.user_data = {
             "mobile": "09120000001",
             "password": PASSWORD,
-            "email": "user@farvin.test",
+            "email": "user@katonipure.test",
             "first_name": "تست",
             "last_name": "کاربر",
         }
@@ -158,7 +158,7 @@ class AuthTests(TestCase):
             {
                 "first_name": "سارا",
                 "last_name": "احمدی",
-                "email": "sara@farvin.test",
+                "email": "sara@katonipure.test",
                 "mobile": "09120000999",
                 "is_active": False,
             },

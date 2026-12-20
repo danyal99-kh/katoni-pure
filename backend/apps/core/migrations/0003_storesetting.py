@@ -16,7 +16,7 @@ class Migration(migrations.Migration):
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('created_at', models.DateTimeField(auto_now_add=True, verbose_name='ایجاد شده در')),
                 ('updated_at', models.DateTimeField(auto_now=True, verbose_name='به\u200cروزرسانی شده در')),
-                ('store_name', models.CharField(default='FARVIN SHOES', max_length=120, verbose_name='نام فروشگاه')),
+                ('store_name', models.CharField(default='KATONI PURE', max_length=120, verbose_name='نام فروشگاه')),
                 ('phone', models.CharField(blank=True, default='', max_length=40, verbose_name='تلفن')),
                 ('email', models.EmailField(blank=True, default='', max_length=254, verbose_name='ایمیل')),
                 ('address', models.TextField(blank=True, default='', verbose_name='نشانی')),

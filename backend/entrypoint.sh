@@ -18,7 +18,7 @@ from django.contrib.auth import get_user_model
 User = get_user_model()
 
 mobile = os.environ.get("ADMIN_MOBILE") or ""
-email = os.environ.get("ADMIN_EMAIL", "admin@farvin.test")
+email = os.environ.get("ADMIN_EMAIL", "admin@katonipure.example")
 password = os.environ.get("ADMIN_PASSWORD") or ""
 mobile = mobile.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")).replace(" ", "")
 
@@ -31,7 +31,7 @@ if not User.objects.filter(is_superuser=True).exists():
         email=email,
         password=password,
         first_name="مدیر",
-        last_name="فاروین",
+        last_name="کاتونی پیور",
     )
     print("Superuser created successfully.")
 else:

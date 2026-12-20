@@ -17,7 +17,7 @@ def apply_admin_customization():
     admin.site.site_title = "KATONI PURE"
     admin.site.index_title = "داشبورد مدیریت"
 
-    def farvin_dashboard_view(request):
+    def katoni_dashboard_view(request):
         """دیشبورد اصلی مدیریت با آمار سریع و سفارش‌های اخیر."""
         from apps.orders.models import Order
         from apps.catalog.models import Product, ProductVariant
@@ -52,7 +52,7 @@ def apply_admin_customization():
             ).select_related("product")[:10],
         }
 
-        return TemplateResponse(request, "admin/farvin_dashboard.html", context)
+        return TemplateResponse(request, "admin/katoni_dashboard.html", context)
 
     # اضافه کردن مسیر داشبورد به URLهای ادمین
     _original_get_urls = admin.site.get_urls
@@ -62,8 +62,8 @@ def apply_admin_customization():
         custom_urls = [
             path(
                 "dashboard/",
-                admin.site.admin_view(farvin_dashboard_view),
-                name="farvin-dashboard",
+                admin.site.admin_view(katoni_dashboard_view),
+                name="katoni-dashboard",
             ),
         ]
         return custom_urls + urls

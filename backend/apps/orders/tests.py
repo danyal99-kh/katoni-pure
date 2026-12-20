@@ -1,4 +1,4 @@
-"""تست‌های سفارش، رزرو موجودی، کد تخفیف و مدیریت FARVIN."""
+"""تست‌های سفارش، رزرو موجودی، کد تخفیف و مدیریت KATONI PURE."""
 
 from datetime import timedelta
 
@@ -28,7 +28,7 @@ class OrderTests(TestCase):
             password="SI_SECRET_PASSWORD_0K0XQ5T1",
             first_name="تست",
             last_name="سفارش",
-            email="user2@farvin.test",
+            email="user2@katonipure.test",
         )
         self.user.province = "تهران"
         self.user.city = "تهران"
@@ -185,7 +185,7 @@ class OrderTests(TestCase):
     def test_coupon_applied_and_usage_counted(self):
         now = timezone.now()
         discount = DiscountCode.objects.create(
-            code="FARVIN10",
+            code="KATONI10",
             type="percentage",
             value=10,
             starts_at=now - timedelta(days=1),
@@ -194,7 +194,7 @@ class OrderTests(TestCase):
             max_uses_per_user=1,
             is_active=True,
         )
-        data = self._create_order(coupon_code="farvin10", guest_mobile="09120000008")
+        data = self._create_order(coupon_code="katoni10", guest_mobile="09120000008")
         self.assertEqual(data["discount_amount"], 50_000)
         self.assertEqual(data["total_amount"], 450_000)
         discount.refresh_from_db()
@@ -202,12 +202,12 @@ class OrderTests(TestCase):
 
         # محدودیت استفاده هر کاربر (مهمان بر اساس موبایل)
         response = self.client.post(
-            "/api/orders/", self._payload(coupon_code="FARVIN10", guest_mobile="09120000008"), format="json"
+            "/api/orders/", self._payload(coupon_code="KATONI10", guest_mobile="09120000008"), format="json"
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         # موبایل دیگر مجاز است
         response = self.client.post(
-            "/api/orders/", self._payload(coupon_code="FARVIN10", guest_mobile="09120000009"), format="json"
+            "/api/orders/", self._payload(coupon_code="KATONI10", guest_mobile="09120000009"), format="json"
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
@@ -329,7 +329,7 @@ class OrderTests(TestCase):
         order = Order.objects.get(pk=order_data["id"])
         PaymentTransaction.objects.create(
             order=order,
-            transaction_id="FARVIN-TX-EXP",
+            transaction_id="KATONI-TX-EXP",
             amount=order.total_amount,
             status="pending",
         )

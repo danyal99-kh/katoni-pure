@@ -19,7 +19,7 @@ class AddressAdmin(admin.ModelAdmin):
 
 @admin.register(User)
 class CustomUserAdmin(UserAdmin):
-    """مدیریت کاربران فروشگاه فروین."""
+    """مدیریت کاربران فروشگاه کاتونی پیور."""
 
     list_display = (
         "mobile",

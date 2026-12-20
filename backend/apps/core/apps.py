@@ -7,7 +7,7 @@ class CoreConfig(AppConfig):
     verbose_name = "Core"
 
     def ready(self):
-        # برندسازی پنل مدیریت FARVIN (بعد از لود شدن اپ‌ها)
+        # برندسازی پنل مدیریت KATONI PURE (بعد از لود شدن اپ‌ها)
         from farvin.admin_customization import apply_admin_customization
 
         apply_admin_customization()

@@ -1,5 +1,5 @@
 """
-مدل‌های کاتالوگ FARVIN:
+مدل‌های کاتالوگ KATONI PURE:
 - Category: دسته‌بندی (درختی، فعال/غیرفعال)
 - Brand: برند
 - ProductAttribute / ProductAttributeValue: ویژگی‌های پویا (Dynamic Attributes)

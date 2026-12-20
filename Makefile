@@ -1,4 +1,4 @@
-# Makefile برای مدیریت پروژه FARVIN SHOES
+# Makefile برای مدیریت پروژه KATONI PURE
 
 .PHONY: help up up-dev down build migrate superuser test-backend test-frontend frontend-build frontend-install check logs
 

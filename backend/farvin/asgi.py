@@ -1,5 +1,5 @@
 """
-ASGI config for farvin project.
+ASGI config for KATONI PURE (internal package name kept as ``farvin``).
 
 It exposes the ASGI callable as a module-level variable named ``application``.
 """

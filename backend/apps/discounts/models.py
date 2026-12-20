@@ -1,5 +1,5 @@
 """
-مدل کد تخفیف FARVIN.
+مدل کد تخفیف KATONI PURE.
 """
 
 from django.db import models

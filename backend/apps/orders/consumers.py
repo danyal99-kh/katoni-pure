@@ -1,5 +1,5 @@
 """
-WebSocket Consumer برای اعلان سفارش جدید در پنل مدیریت FARVIN.
+WebSocket Consumer برای اعلان سفارش جدید در پنل مدیریت KATONI PURE.
 """
 
 import json

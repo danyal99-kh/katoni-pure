@@ -1,4 +1,4 @@
-"""تست‌های درگاه پرداخت و چرخه تایید سفارش FARVIN."""
+"""تست‌های درگاه پرداخت و چرخه تایید سفارش KATONI PURE."""
 
 from datetime import timedelta
 from unittest.mock import patch
@@ -227,7 +227,7 @@ class PaymentTests(TestCase):
         )
         self.assertEqual(
             self.client.get(
-                "/api/payments/status/", {"transaction_id": "FARVIN-UNKNOWN"}
+                "/api/payments/status/", {"transaction_id": "KATONI-UNKNOWN"}
             ).status_code,
             status.HTTP_404_NOT_FOUND,
         )

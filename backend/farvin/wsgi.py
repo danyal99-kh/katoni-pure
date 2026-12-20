@@ -1,5 +1,5 @@
 """
-WSGI config for farvin project.
+WSGI config for KATONI PURE (internal package name kept as ``farvin``).
 """
 
 import os

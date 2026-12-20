@@ -1,4 +1,4 @@
-"""تست‌های API بنرهای صفحه اصلی FARVIN."""
+"""تست‌های API بنرهای صفحه اصلی KATONI PURE."""
 
 import shutil
 import tempfile
@@ -30,7 +30,7 @@ def make_image(name="banner.jpg", color="white"):
 
 class BannerTestBase(TestCase):
     def setUp(self):
-        self.media_dir = tempfile.mkdtemp(prefix="farvin-banner-tests-")
+        self.media_dir = tempfile.mkdtemp(prefix="katoni-pure-banner-tests-")
         self._media_override = override_settings(MEDIA_ROOT=self.media_dir)
         self._media_override.enable()
         self.addCleanup(self._cleanup_media)
@@ -86,7 +86,7 @@ class BannerModelHelperTests(TestCase):
 
     def test_safe_banner_link_blocks_unsafe_urls(self):
         self.assertEqual(safe_banner_link("/shop"), "/shop")
-        self.assertEqual(safe_banner_link("https://farvin.shop/x"), "https://farvin.shop/x")
+        self.assertEqual(safe_banner_link("https://katonipure.com/x"), "https://katonipure.com/x")
         self.assertEqual(safe_banner_link("javascript:alert(1)"), "")
         self.assertEqual(safe_banner_link("//evil.example"), "")
         self.assertEqual(safe_banner_link("یبیب"), "")

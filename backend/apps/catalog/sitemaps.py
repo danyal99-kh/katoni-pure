@@ -1,4 +1,4 @@
-"""Sitemap برای سئو محصولات و دسته‌بندی‌های FARVIN."""
+"""Sitemap برای سئو محصولات و دسته‌بندی‌های KATONI PURE."""
 
 from django.contrib.sitemaps import Sitemap
 from .models import Product, Category

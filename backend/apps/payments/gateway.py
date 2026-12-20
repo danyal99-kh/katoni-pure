@@ -1,5 +1,5 @@
 """
-آداپتور درگاه پرداخت FARVIN.
+آداپتور درگاه پرداخت KATONI PURE.
 
 فعلاً درگاه زرین‌پال (API v4) پیاده‌سازی شده است. تا زمانی که
 `PAYMENT_PROVIDER=zarinpal` و `PAYMENT_MERCHANT_ID` و

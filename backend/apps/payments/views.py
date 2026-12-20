@@ -151,7 +151,7 @@ class PaymentViewSet(viewsets.ViewSet):
         provider = gateway.get_provider()
         import uuid
 
-        tx_id = f"FARVIN-{uuid.uuid4().hex[:20].upper()}"
+        tx_id = f"KATONI-{uuid.uuid4().hex[:20].upper()}"
         with transaction.atomic():
             locked_order = Order.objects.select_for_update().get(pk=order.pk)
             if locked_order.status != "awaiting_payment" or locked_order.payment_status != "pending":

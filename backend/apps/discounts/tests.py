@@ -1,4 +1,4 @@
-"""تست‌های کد تخفیف FARVIN."""
+"""تست‌های کد تخفیف KATONI PURE."""
 
 from datetime import timedelta
 
@@ -18,7 +18,7 @@ class DiscountTests(TestCase):
         self.client = APIClient()
         now = timezone.now()
         self.discount = DiscountCode.objects.create(
-            code="FARVIN10",
+            code="KATONI10",
             type="percentage",
             value=10,
             starts_at=now - timedelta(days=1),
@@ -50,7 +50,7 @@ class DiscountTests(TestCase):
 
     def test_validate_endpoint_percentage_and_fixed(self):
         url = reverse("discount-validate")
-        response = self.client.post(url, {"code": "farvin10", "amount": 500_000}, format="json")
+        response = self.client.post(url, {"code": "katoni10", "amount": 500_000}, format="json")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["discount_amount"], 50_000)
         self.assertEqual(response.data["final_amount"], 450_000)
@@ -74,7 +74,7 @@ class DiscountTests(TestCase):
             400,
         )
         self.assertEqual(
-            self.client.post(url, {"code": "FARVIN10", "amount": 50_000}, format="json").status_code,
+            self.client.post(url, {"code": "KATONI10", "amount": 50_000}, format="json").status_code,
             400,
         )
         self.assertEqual(
@@ -82,7 +82,7 @@ class DiscountTests(TestCase):
             400,
         )
         self.assertEqual(
-            self.client.post(url, {"code": "FARVIN10", "amount": 0}, format="json").status_code,
+            self.client.post(url, {"code": "KATONI10", "amount": 0}, format="json").status_code,
             400,
         )
 
@@ -100,19 +100,19 @@ class DiscountTests(TestCase):
         url = reverse("discount-validate")
         response = self.client.post(
             url,
-            {"code": "FARVIN10", "amount": 500_000, "mobile": "09120000099"},
+            {"code": "KATONI10", "amount": 500_000, "mobile": "09120000099"},
             format="json",
         )
         self.assertEqual(response.status_code, 400)
         # اعتبارسنجی نمایشی بدون موبایل مجاز است اما ثبت سفارش در سرور محدودیت را اعمال می‌کند.
         response = self.client.post(
-            url, {"code": "FARVIN10", "amount": 500_000}, format="json"
+            url, {"code": "KATONI10", "amount": 500_000}, format="json"
         )
         self.assertEqual(response.status_code, 200)
 
         response = self.client.post(
             url,
-            {"code": "FARVIN10", "amount": 500_000, "mobile": "09120000098"},
+            {"code": "KATONI10", "amount": 500_000, "mobile": "09120000098"},
             format="json",
         )
         self.assertEqual(response.status_code, 200)
@@ -136,7 +136,7 @@ class DiscountTests(TestCase):
             status.HTTP_400_BAD_REQUEST,
         )
         dup = {
-            "code": "farvin10",
+            "code": "katoni10",
             "type": "fixed",
             "value": 1000,
             "starts_at": timezone.now().isoformat(),
