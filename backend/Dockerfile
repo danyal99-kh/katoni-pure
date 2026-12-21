@@ -6,9 +6,30 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential libpq-dev curl \
-    && rm -rf /var/lib/apt/lists/*
+# Official Debian slim images use HTTP mirrors by default. The production
+# network intermittently times out on port 80, so switch APT sources to HTTPS.
+RUN set -eux; \
+    for f in /etc/apt/sources.list /etc/apt/sources.list.d/debian.sources; do \
+        if [ -f "$f" ]; then \
+            sed -i \
+                -e 's|http://deb.debian.org|https://deb.debian.org|g' \
+                -e 's|http://security.debian.org|https://security.debian.org|g' \
+                "$f"; \
+        fi; \
+    done; \
+    test -s /etc/ssl/certs/ca-certificates.crt; \
+    apt-get \
+        -o Acquire::Retries=5 \
+        -o Acquire::http::Timeout=30 \
+        -o Acquire::https::Timeout=30 \
+        update; \
+    apt-get \
+        -o Acquire::Retries=5 \
+        -o Acquire::http::Timeout=30 \
+        -o Acquire::https::Timeout=30 \
+        install -y --no-install-recommends \
+        build-essential libpq-dev curl; \
+    rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
