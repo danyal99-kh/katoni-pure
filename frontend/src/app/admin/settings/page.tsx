@@ -29,9 +29,9 @@ const EMPTY: StoreSettings = {
   faq_items: [],
 };
 
-const box = "w-full p-2 rounded bg-[#090D18] border border-[#263B61] text-sm";
+const box = "w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm";
 const contentBox =
-  "w-full p-3 rounded bg-[#090D18] border border-[#263B61] text-sm leading-7 min-h-[132px]";
+  "w-full p-3 rounded bg-[#1D2430] border border-[#44536D] text-sm leading-7 min-h-[132px]";
 
 const CONTENT_FIELDS: Array<{
   key: keyof StoreSettings;
@@ -179,7 +179,7 @@ export default function AdminSettings() {
   };
 
   if (loading) {
-    return <div className="p-6 text-sm text-[#FFFFFF]/70">در حال بارگذاری تنظیمات...</div>;
+    return <div className="p-6 text-sm text-[#FFFFFF]/78">در حال بارگذاری تنظیمات...</div>;
   }
 
   const missingFields = [
@@ -195,7 +195,7 @@ export default function AdminSettings() {
   return (
     <form onSubmit={save} className="space-y-5 max-w-4xl">
       <h1 className="text-xl font-bold">تنظیمات فروشگاه</h1>
-      {error && <p className="p-3 rounded bg-[#263B61]/30 text-sm">{error}</p>}
+      {error && <p className="p-3 rounded bg-[#44536D]/30 text-sm">{error}</p>}
       {message && <p className="p-3 rounded bg-green-900/30 text-sm text-green-300">{message}</p>}
 
       {missingFields.length > 0 && (
@@ -210,7 +210,7 @@ export default function AdminSettings() {
 
       <section className="space-y-3">
         <h2 className="text-sm font-bold text-[#4DA3FF]">اطلاعات عمومی و تماس</h2>
-        <div className="grid md:grid-cols-2 gap-4 p-4 rounded-xl bg-[#101B35]">
+        <div className="grid md:grid-cols-2 gap-4 p-4 rounded-xl bg-[#2B3544]">
           <label className="text-xs space-y-1">
             <span className="block">نام فروشگاه</span>
             <input
@@ -299,7 +299,7 @@ export default function AdminSettings() {
 
       <section className="space-y-3">
         <h2 className="text-sm font-bold text-[#4DA3FF]">ارسال و پرداخت</h2>
-        <div className="grid md:grid-cols-2 gap-4 p-4 rounded-xl bg-[#101B35]">
+        <div className="grid md:grid-cols-2 gap-4 p-4 rounded-xl bg-[#2B3544]">
           <label className="text-xs space-y-1">
             <span className="block">هزینه ارسال (تومان)</span>
             <input
@@ -346,11 +346,11 @@ export default function AdminSettings() {
 
       <section className="space-y-3">
         <h2 className="text-sm font-bold text-[#4DA3FF]">متن صفحات اطلاعاتی و حقوقی</h2>
-        <div className="space-y-4 p-4 rounded-xl bg-[#101B35]">
+        <div className="space-y-4 p-4 rounded-xl bg-[#2B3544]">
           {CONTENT_FIELDS.map((field) => (
             <label key={field.key} className="block text-xs space-y-1">
               <span className="block font-semibold">{field.label}</span>
-              <span className="block text-[10px] text-[#A7B1C5]">{field.hint}</span>
+              <span className="block text-[10px] text-[#C8D2E1]">{field.hint}</span>
               <textarea
                 className={contentBox}
                 dir="rtl"
@@ -366,7 +366,7 @@ export default function AdminSettings() {
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold text-[#4DA3FF]">جدول راهنمای سایزبندی</h2>
-            <p className="text-[10px] text-[#A7B1C5] leading-6">
+            <p className="text-[10px] text-[#C8D2E1] leading-6">
               مقادیر این جدول باید بر اساس جدول رسمی برند یا بررسی دقیق محصولات وارد شود؛ از
               درج اعداد تخمینی بدون منبع معتبر خودداری کنید. در صورت خالی بودن، صفحه راهنمای
               سایز بدون جدول عددی نمایش داده می‌شود.
@@ -375,24 +375,24 @@ export default function AdminSettings() {
           <button
             type="button"
             onClick={addChartRow}
-            className="flex items-center gap-1.5 px-3 py-2 rounded bg-[#4DA3FF] text-[#090D18] text-xs font-bold shrink-0"
+            className="flex items-center gap-1.5 px-3 py-2 rounded bg-[#4DA3FF] text-[#0F1724] text-xs font-bold shrink-0"
           >
             <Plus size={14} /> افزودن ردیف
           </button>
         </div>
-        <div className="space-y-3 p-4 rounded-xl bg-[#101B35]">
+        <div className="space-y-3 p-4 rounded-xl bg-[#2B3544]">
           {form.size_chart.length === 0 && (
-            <p className="text-xs text-[#A7B1C5]">
+            <p className="text-xs text-[#C8D2E1]">
               ردیفی ثبت نشده است؛ صفحه راهنمای سایز پیام «جدول سایزبندی به‌زودی» نمایش می‌دهد.
             </p>
           )}
           {form.size_chart.map((row, index) => (
             <div
               key={index}
-              className="grid md:grid-cols-[1fr_1fr_1.5fr_auto] gap-2 items-end p-3 rounded-lg bg-[#090D18]/60 border border-[#263B61]/70"
+              className="grid md:grid-cols-[1fr_1fr_1.5fr_auto] gap-2 items-end p-3 rounded-lg bg-[#1D2430]/60 border border-[#44536D]/70"
             >
               <label className="text-xs space-y-1">
-                <span className="block text-[10px] text-[#A7B1C5]">سایز کفش</span>
+                <span className="block text-[10px] text-[#C8D2E1]">سایز کفش</span>
                 <input
                   className={box}
                   placeholder="مثلاً 42"
@@ -401,7 +401,7 @@ export default function AdminSettings() {
                 />
               </label>
               <label className="text-xs space-y-1">
-                <span className="block text-[10px] text-[#A7B1C5]">طول پا (سانتی‌متر)</span>
+                <span className="block text-[10px] text-[#C8D2E1]">طول پا (سانتی‌متر)</span>
                 <input
                   className={box}
                   dir="ltr"
@@ -411,7 +411,7 @@ export default function AdminSettings() {
                 />
               </label>
               <label className="text-xs space-y-1">
-                <span className="block text-[10px] text-[#A7B1C5]">توضیح (اختیاری)</span>
+                <span className="block text-[10px] text-[#C8D2E1]">توضیح (اختیاری)</span>
                 <input
                   className={box}
                   placeholder="مثلاً برند / قالب"
@@ -422,7 +422,7 @@ export default function AdminSettings() {
               <button
                 type="button"
                 onClick={() => removeChartRow(index)}
-                className="flex items-center justify-center gap-1 h-9 px-3 rounded border border-[#263B61] text-[10px] text-[#A7B1C5] hover:text-[#FFB3C0]"
+                className="flex items-center justify-center gap-1 h-9 px-3 rounded border border-[#44536D] text-[10px] text-[#C8D2E1] hover:text-[#FFB3C0]"
               >
                 <Trash2 size={13} /> حذف
               </button>
@@ -435,35 +435,35 @@ export default function AdminSettings() {
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold text-[#4DA3FF]">سوالات متداول</h2>
-            <p className="text-[10px] text-[#A7B1C5]">
+            <p className="text-[10px] text-[#C8D2E1]">
               در صورت خالی بودن، سوالات پیش‌فرض سایت نمایش داده می‌شود.
             </p>
           </div>
           <button
             type="button"
             onClick={addFaq}
-            className="flex items-center gap-1.5 px-3 py-2 rounded bg-[#4DA3FF] text-[#090D18] text-xs font-bold"
+            className="flex items-center gap-1.5 px-3 py-2 rounded bg-[#4DA3FF] text-[#0F1724] text-xs font-bold"
           >
             <Plus size={14} /> افزودن سوال
           </button>
         </div>
-        <div className="space-y-3 p-4 rounded-xl bg-[#101B35]">
+        <div className="space-y-3 p-4 rounded-xl bg-[#2B3544]">
           {form.faq_items.length === 0 && (
-            <p className="text-xs text-[#A7B1C5]">
+            <p className="text-xs text-[#C8D2E1]">
               سوالی ثبت نشده است؛ سوالات پیش‌فرض نمایش داده می‌شود.
             </p>
           )}
           {form.faq_items.map((item, index) => (
             <div
               key={index}
-              className="space-y-2 p-3 rounded-lg bg-[#090D18]/60 border border-[#263B61]/70"
+              className="space-y-2 p-3 rounded-lg bg-[#1D2430]/60 border border-[#44536D]/70"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[10px] text-[#4DA3FF]">سوال {index + 1}</span>
                 <button
                   type="button"
                   onClick={() => removeFaq(index)}
-                  className="flex items-center gap-1 text-[10px] text-[#A7B1C5] hover:text-[#FFB3C0]"
+                  className="flex items-center gap-1 text-[10px] text-[#C8D2E1] hover:text-[#FFB3C0]"
                 >
                   <Trash2 size={13} /> حذف
                 </button>
@@ -488,7 +488,7 @@ export default function AdminSettings() {
 
       <button
         disabled={saving}
-        className="px-5 py-2.5 bg-[#4DA3FF] text-[#090D18] rounded font-bold disabled:opacity-50"
+        className="px-5 py-2.5 bg-[#4DA3FF] text-[#0F1724] rounded font-bold disabled:opacity-50"
       >
         {saving ? "در حال ذخیره..." : "ذخیره تنظیمات"}
       </button>

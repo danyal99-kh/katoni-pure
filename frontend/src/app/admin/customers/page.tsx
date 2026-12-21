@@ -66,7 +66,7 @@ const errorMessage = (err: unknown, fallback: string): string =>
   getResponseErrorMessage(err) || fallback;
 
 const inputCls =
-  "w-full px-3 py-2.5 rounded-lg bg-[#090D18] border border-[#263B61] text-sm text-[#FFFFFF] placeholder:text-[#777] focus:border-[#4DA3FF] focus:outline-none";
+  "w-full px-3 py-2.5 rounded-lg bg-[#1D2430] border border-[#44536D] text-sm text-[#FFFFFF] placeholder:text-[#AAB7C9] focus:border-[#4DA3FF] focus:outline-none";
 
 export default function AdminCustomersPage() {
   const [customers, setCustomers] = useState<AdminCustomer[]>([]);
@@ -222,14 +222,14 @@ export default function AdminCustomersPage() {
         </div>
 
         {detailLoading ? (
-          <div className="bg-[#101B35] border border-[#1B2944] rounded-xl p-10 flex flex-col items-center gap-3">
+          <div className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-10 flex flex-col items-center gap-3">
             <span className="w-8 h-8 rounded-full border-2 border-[#4DA3FF]/25 border-t-[#4DA3FF] animate-spin" />
-            <p className="text-xs text-[#FFFFFF]/60">در حال دریافت اطلاعات مشتری...</p>
+            <p className="text-xs text-[#FFFFFF]/72">در حال دریافت اطلاعات مشتری...</p>
           </div>
         ) : selected ? (
           <>
             {detailError && (
-              <div className="p-3 rounded-lg bg-[#263B61]/20 border border-[#263B61]/40 text-sm text-[#FFD4DC] flex items-center gap-2">
+              <div className="p-3 rounded-lg bg-[#44536D]/20 border border-[#44536D]/40 text-sm text-[#FFD4DC] flex items-center gap-2">
                 <AlertCircle size={16} />
                 <span>{detailError}</span>
               </div>
@@ -243,24 +243,24 @@ export default function AdminCustomersPage() {
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <div className="lg:col-span-2 space-y-6">
-                <section className="bg-[#101B35] border border-[#1B2944] rounded-xl p-5">
+                <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
                   <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
                     <h2 className="text-sm font-bold text-[#FFFFFF] flex items-center gap-2">
                       <ShoppingCart size={16} className="text-[#4DA3FF]" />
                       سفارش‌ها و سابقه خرید
                     </h2>
-                    <span className="text-[11px] text-[#FFFFFF]/50">
+                    <span className="text-[11px] text-[#FFFFFF]/68">
                       {selected.orders?.length.toLocaleString("fa-IR") || "۰"} سفارش
                     </span>
                   </div>
                   {selected.orders && selected.orders.length > 0 ? (
                     <div className="space-y-4">
                       {selected.orders.map((o) => (
-                        <article key={o.id} className="rounded-lg border border-[#1B2944] bg-[#090D18]/40 p-4">
+                        <article key={o.id} className="rounded-lg border border-[#3C4A60] bg-[#1D2430]/40 p-4">
                           <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
                             <div>
                               <span className="font-mono text-xs text-[#4DA3FF]" dir="ltr">{o.order_number}</span>
-                              <p className="text-[10px] text-[#FFFFFF]/45 mt-1">{formatDate(o.created_at)}</p>
+                              <p className="text-[10px] text-[#FFFFFF]/65 mt-1">{formatDate(o.created_at)}</p>
                             </div>
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="px-2 py-0.5 rounded-full border border-[#4DA3FF]/30 bg-[#4DA3FF]/10 text-[10px] text-[#4DA3FF]">
@@ -281,9 +281,9 @@ export default function AdminCustomersPage() {
                               </Link>
                             </div>
                           </div>
-                          <div className="overflow-x-auto rounded-lg border border-[#1B2944]">
+                          <div className="overflow-x-auto rounded-lg border border-[#3C4A60]">
                             <table className="w-full text-[11px] text-right min-w-[520px]">
-                              <thead className="bg-[#090D18] text-[10px] text-[#FFFFFF]/45">
+                              <thead className="bg-[#1D2430] text-[10px] text-[#FFFFFF]/65">
                                 <tr>
                                   <th className="p-2 font-medium">محصول</th>
                                   <th className="p-2 font-medium">رنگ</th>
@@ -295,12 +295,12 @@ export default function AdminCustomersPage() {
                               </thead>
                               <tbody>
                                 {(o.items || []).map((item) => (
-                                  <tr key={item.id} className="border-t border-[#1B2944]">
+                                  <tr key={item.id} className="border-t border-[#3C4A60]">
                                     <td className="p-2 text-[#FFFFFF]">{item.product_name_snapshot || item.product_name || "—"}</td>
-                                    <td className="p-2 text-[#FFFFFF]/65">{item.color || "—"}</td>
-                                    <td className="p-2 text-[#FFFFFF]/65">{item.size || "—"}</td>
-                                    <td className="p-2 text-[#FFFFFF]/65">{item.quantity.toLocaleString("fa-IR")}</td>
-                                    <td className="p-2 text-[#FFFFFF]/65">{formatPrice(item.unit_price)}</td>
+                                    <td className="p-2 text-[#FFFFFF]/75">{item.color || "—"}</td>
+                                    <td className="p-2 text-[#FFFFFF]/75">{item.size || "—"}</td>
+                                    <td className="p-2 text-[#FFFFFF]/75">{item.quantity.toLocaleString("fa-IR")}</td>
+                                    <td className="p-2 text-[#FFFFFF]/75">{formatPrice(item.unit_price)}</td>
                                     <td className="p-2 text-[#4DA3FF]">{formatPrice(item.total_price)}</td>
                                   </tr>
                                 ))}
@@ -308,7 +308,7 @@ export default function AdminCustomersPage() {
                             </table>
                           </div>
                           <div className="flex items-center justify-between gap-3 mt-3 flex-wrap">
-                            <span className="text-[10px] text-[#FFFFFF]/50">
+                            <span className="text-[10px] text-[#FFFFFF]/68">
                               گیرنده: {o.guest_name || "—"}
                             </span>
                             <b className="text-xs text-[#4DA3FF]">مبلغ نهایی: {formatPrice(o.total_amount)}</b>
@@ -317,11 +317,11 @@ export default function AdminCustomersPage() {
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-[#FFFFFF]/50 py-5 text-center">این مشتری هنوز سفارشی ثبت نکرده است.</p>
+                    <p className="text-xs text-[#FFFFFF]/68 py-5 text-center">این مشتری هنوز سفارشی ثبت نکرده است.</p>
                   )}
                 </section>
 
-                <section className="bg-[#101B35] border border-[#1B2944] rounded-xl p-5">
+                <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
                   <h2 className="text-sm font-bold text-[#FFFFFF] mb-4 flex items-center gap-2">
                     <MapPin size={16} className="text-[#4DA3FF]" />
                     آدرس‌های ذخیره‌شده
@@ -329,7 +329,7 @@ export default function AdminCustomersPage() {
                   {selected.addresses && selected.addresses.length > 0 ? (
                     <div className="grid md:grid-cols-2 gap-3">
                       {selected.addresses.map((a) => (
-                        <div key={a.id} className="rounded-lg border border-[#1B2944] bg-[#090D18]/40 p-3">
+                        <div key={a.id} className="rounded-lg border border-[#3C4A60] bg-[#1D2430]/40 p-3">
                           <div className="flex items-center justify-between gap-2 mb-2">
                             <b className="text-xs text-[#FFFFFF]">{a.title || "آدرس"}</b>
                             {a.is_default && (
@@ -338,61 +338,61 @@ export default function AdminCustomersPage() {
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-[#FFFFFF]/70 leading-6">
+                          <p className="text-[11px] text-[#FFFFFF]/78 leading-6">
                             {a.recipient_name || "—"} {a.recipient_mobile ? `• ${a.recipient_mobile}` : ""}
                           </p>
-                          <p className="text-[11px] text-[#FFFFFF]/55 leading-6">
+                          <p className="text-[11px] text-[#FFFFFF]/70 leading-6">
                             {[a.province, a.city, a.address].filter(Boolean).join("، ")}
                           </p>
-                          <p className="text-[10px] text-[#FFFFFF]/40 mt-1" dir="ltr">{a.postal_code}</p>
+                          <p className="text-[10px] text-[#FFFFFF]/62 mt-1" dir="ltr">{a.postal_code}</p>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-[#FFFFFF]/50 py-3">آدرسی ثبت نشده است.</p>
+                    <p className="text-xs text-[#FFFFFF]/68 py-3">آدرسی ثبت نشده است.</p>
                   )}
                 </section>
               </div>
 
               <div className="space-y-6">
-                <section className="bg-[#101B35] border border-[#1B2944] rounded-xl p-5">
+                <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
                   <h2 className="text-sm font-bold text-[#FFFFFF] mb-4">اطلاعات حساب</h2>
                   <dl className="space-y-2.5 text-[11px]">
                     <div className="flex items-center gap-2 text-[#FFFFFF]">
                       <Phone size={13} className="text-[#4DA3FF]" />
                       <span dir="ltr">{selected.mobile}</span>
                     </div>
-                    <div className="flex items-center gap-2 text-[#FFFFFF]/75">
+                    <div className="flex items-center gap-2 text-[#FFFFFF]/80">
                       <Mail size={13} className="text-[#4DA3FF]" />
                       <span dir="ltr">{selected.email || "—"}</span>
                     </div>
-                    <div className="flex items-center gap-2 text-[#FFFFFF]/75">
+                    <div className="flex items-center gap-2 text-[#FFFFFF]/80">
                       <Calendar size={13} className="text-[#4DA3FF]" />
                       <span>عضویت: {formatDate(selected.date_joined)}</span>
                     </div>
-                    <div className="text-[#FFFFFF]/75">آخرین ورود: {formatDate(selected.last_login)}</div>
-                    <div className="flex items-center justify-between pt-2 border-t border-[#1B2944]">
-                      <span className="text-[#FFFFFF]/50">وضعیت حساب</span>
+                    <div className="text-[#FFFFFF]/80">آخرین ورود: {formatDate(selected.last_login)}</div>
+                    <div className="flex items-center justify-between pt-2 border-t border-[#3C4A60]">
+                      <span className="text-[#FFFFFF]/68">وضعیت حساب</span>
                       <span className={`px-2.5 py-1 rounded-full border text-[10px] ${
                         selected.is_active
                           ? "border-emerald-600/40 bg-emerald-600/15 text-emerald-300"
-                          : "border-[#263B61]/50 bg-[#263B61]/20 text-[#FFC5CF]"
+                          : "border-[#44536D]/50 bg-[#44536D]/20 text-[#FFC5CF]"
                       }`}>
                         {selected.is_active ? "فعال" : "غیرفعال"}
                       </span>
                     </div>
                   </dl>
-                  <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-[#1B2944] text-center">
+                  <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-[#3C4A60] text-center">
                     <div>
-                      <p className="text-[10px] text-[#FFFFFF]/45">کل سفارش‌ها</p>
+                      <p className="text-[10px] text-[#FFFFFF]/65">کل سفارش‌ها</p>
                       <b className="text-sm text-[#FFFFFF]">{selected.order_count.toLocaleString("fa-IR")}</b>
                     </div>
                     <div>
-                      <p className="text-[10px] text-[#FFFFFF]/45">خرید موفق</p>
+                      <p className="text-[10px] text-[#FFFFFF]/65">خرید موفق</p>
                       <b className="text-sm text-emerald-300">{selected.successful_orders.toLocaleString("fa-IR")}</b>
                     </div>
                     <div>
-                      <p className="text-[10px] text-[#FFFFFF]/45">مجموع خرید</p>
+                      <p className="text-[10px] text-[#FFFFFF]/65">مجموع خرید</p>
                       <b className="text-[11px] text-[#4DA3FF]">{formatPrice(selected.total_spent)}</b>
                     </div>
                   </div>
@@ -402,8 +402,8 @@ export default function AdminCustomersPage() {
                     disabled={actionBusy || selected.is_staff}
                     className={`mt-4 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition disabled:opacity-45 ${
                       selected.is_active
-                        ? "border border-[#263B61]/60 bg-[#263B61]/15 text-[#FFC5CF] hover:bg-[#263B61]/25"
-                        : "bg-[#4DA3FF] text-[#090D18] hover:opacity-90"
+                        ? "border border-[#44536D]/60 bg-[#44536D]/15 text-[#FFC5CF] hover:bg-[#44536D]/25"
+                        : "bg-[#4DA3FF] text-[#0F1724] hover:opacity-90"
                     }`}
                   >
                     {selected.is_active ? <UserX size={14} /> : <UserCheck size={14} />}
@@ -414,16 +414,16 @@ export default function AdminCustomersPage() {
                       : "فعال کردن حساب مشتری"}
                   </button>
                   {selected.is_staff && (
-                    <p className="text-[10px] text-[#FFFFFF]/40 mt-2 leading-6">
+                    <p className="text-[10px] text-[#FFFFFF]/62 mt-2 leading-6">
                       وضعیت فعال/غیرفعال حساب مدیران از این بخش قابل تغییر نیست.
                     </p>
                   )}
                 </section>
 
-                <section className="bg-[#101B35] border border-[#1B2944] rounded-xl p-5">
+                <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
                   <h2 className="text-sm font-bold text-[#FFFFFF] mb-4">ویرایش مشخصات</h2>
                   <div className="space-y-3">
-                    <label className="block text-[11px] text-[#FFFFFF]/70 space-y-1.5">
+                    <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
                       <span>نام</span>
                       <input
                         className={inputCls}
@@ -431,7 +431,7 @@ export default function AdminCustomersPage() {
                         onChange={(e) => setProfileForm({ ...profileForm, first_name: e.target.value })}
                       />
                     </label>
-                    <label className="block text-[11px] text-[#FFFFFF]/70 space-y-1.5">
+                    <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
                       <span>نام خانوادگی</span>
                       <input
                         className={inputCls}
@@ -439,7 +439,7 @@ export default function AdminCustomersPage() {
                         onChange={(e) => setProfileForm({ ...profileForm, last_name: e.target.value })}
                       />
                     </label>
-                    <label className="block text-[11px] text-[#FFFFFF]/70 space-y-1.5">
+                    <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
                       <span>ایمیل</span>
                       <input
                         dir="ltr"
@@ -473,18 +473,18 @@ export default function AdminCustomersPage() {
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-xl font-bold text-[#FFFFFF]">مشتریان</h1>
-          <p className="text-xs text-[#FFFFFF]/55 mt-1">
+          <p className="text-xs text-[#FFFFFF]/70 mt-1">
             فهرست حساب‌های مشتریان، سابقه خرید، سفارش‌ها و مدیریت فعال/غیرفعال بودن حساب
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="px-3 py-1.5 rounded-lg bg-[#101B35] border border-[#1B2944] text-xs text-[#4DA3FF]">
+          <span className="px-3 py-1.5 rounded-lg bg-[#2B3544] border border-[#3C4A60] text-xs text-[#4DA3FF]">
             {count.toLocaleString("fa-IR")} مشتری
           </span>
           <button
             onClick={load}
             disabled={loading}
-            className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#101B35] border border-[#1B2944] text-xs text-[#FFFFFF]/80 hover:border-[#4DA3FF] transition disabled:opacity-50"
+            className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#2B3544] border border-[#3C4A60] text-xs text-[#FFFFFF]/85 hover:border-[#4DA3FF] transition disabled:opacity-50"
           >
             <RefreshCw size={14} />
             به‌روزرسانی
@@ -494,12 +494,12 @@ export default function AdminCustomersPage() {
 
       <form
         onSubmit={applyFilters}
-        className="bg-[#101B35] border border-[#1B2944] rounded-xl p-4 grid md:grid-cols-4 gap-3"
+        className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-4 grid md:grid-cols-4 gap-3"
       >
-        <label className="text-[11px] text-[#FFFFFF]/70 space-y-1.5 md:col-span-2">
+        <label className="text-[11px] text-[#FFFFFF]/78 space-y-1.5 md:col-span-2">
           <span>جست‌وجو (نام، موبایل، ایمیل)</span>
           <div className="relative">
-            <Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9AA6BA]" />
+            <Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#B8C4D5]" />
             <input
               className={inputCls + " pr-9"}
               placeholder="نام یا شماره موبایل..."
@@ -508,7 +508,7 @@ export default function AdminCustomersPage() {
             />
           </div>
         </label>
-        <label className="text-[11px] text-[#FFFFFF]/70 space-y-1.5">
+        <label className="text-[11px] text-[#FFFFFF]/78 space-y-1.5">
           <span>وضعیت حساب</span>
           <select
             className={inputCls}
@@ -523,14 +523,14 @@ export default function AdminCustomersPage() {
         <div className="flex items-end gap-2">
           <button
             type="submit"
-            className="px-4 py-2.5 rounded-lg bg-[#4DA3FF] text-[#090D18] text-xs font-bold hover:opacity-90 transition"
+            className="px-4 py-2.5 rounded-lg bg-[#4DA3FF] text-[#0F1724] text-xs font-bold hover:opacity-90 transition"
           >
             اعمال فیلتر
           </button>
           <button
             type="button"
             onClick={resetFilters}
-            className="px-3 py-2.5 rounded-lg border border-[#263B61] text-xs text-[#FFFFFF]/75 hover:border-[#4DA3FF] transition"
+            className="px-3 py-2.5 rounded-lg border border-[#44536D] text-xs text-[#FFFFFF]/80 hover:border-[#4DA3FF] transition"
           >
             پاک کردن
           </button>
@@ -538,27 +538,27 @@ export default function AdminCustomersPage() {
       </form>
 
       {error && (
-        <div className="p-3 rounded-lg bg-[#263B61]/20 border border-[#263B61]/40 text-sm text-[#FFD4DC]">
+        <div className="p-3 rounded-lg bg-[#44536D]/20 border border-[#44536D]/40 text-sm text-[#FFD4DC]">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="bg-[#101B35] border border-[#1B2944] rounded-xl p-10 flex flex-col items-center gap-3">
+        <div className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-10 flex flex-col items-center gap-3">
           <span className="w-8 h-8 rounded-full border-2 border-[#4DA3FF]/25 border-t-[#4DA3FF] animate-spin" />
-          <p className="text-xs text-[#FFFFFF]/60">در حال دریافت مشتریان...</p>
+          <p className="text-xs text-[#FFFFFF]/72">در حال دریافت مشتریان...</p>
         </div>
       ) : customers.length === 0 ? (
-        <div className="bg-[#101B35] border border-[#1B2944] rounded-xl p-10 text-center">
+        <div className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-10 text-center">
           <p className="text-sm text-[#FFFFFF]">مشتری‌ای یافت نشد</p>
-          <p className="text-xs text-[#FFFFFF]/50 mt-2">فیلترها را تغییر دهید یا هنوز مشتری ثبت‌نام نکرده است.</p>
+          <p className="text-xs text-[#FFFFFF]/68 mt-2">فیلترها را تغییر دهید یا هنوز مشتری ثبت‌نام نکرده است.</p>
         </div>
       ) : (
-        <div className="bg-[#101B35] border border-[#1B2944] rounded-xl overflow-hidden">
+        <div className="bg-[#2B3544] border border-[#3C4A60] rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-right min-w-[900px]">
               <thead>
-                <tr className="bg-[#090D18]/60 text-[10px] text-[#FFFFFF]/55">
+                <tr className="bg-[#1D2430]/60 text-[10px] text-[#FFFFFF]/70">
                   <th className="p-3 font-medium">مشتری</th>
                   <th className="p-3 font-medium">موبایل</th>
                   <th className="p-3 font-medium">ایمیل</th>
@@ -572,19 +572,19 @@ export default function AdminCustomersPage() {
               </thead>
               <tbody>
                 {customers.map((c) => (
-                  <tr key={c.id} className="border-t border-[#1B2944] hover:bg-[#090D18]/35 transition">
+                  <tr key={c.id} className="border-t border-[#3C4A60] hover:bg-[#1D2430]/35 transition">
                     <td className="p-3 text-xs text-[#FFFFFF]">{c.full_name || "—"}</td>
-                    <td className="p-3 text-xs text-[#FFFFFF]/70" dir="ltr">{c.mobile}</td>
-                    <td className="p-3 text-xs text-[#FFFFFF]/55" dir="ltr">{c.email || "—"}</td>
-                    <td className="p-3 text-xs text-[#FFFFFF]/70">{c.order_count.toLocaleString("fa-IR")}</td>
+                    <td className="p-3 text-xs text-[#FFFFFF]/78" dir="ltr">{c.mobile}</td>
+                    <td className="p-3 text-xs text-[#FFFFFF]/70" dir="ltr">{c.email || "—"}</td>
+                    <td className="p-3 text-xs text-[#FFFFFF]/78">{c.order_count.toLocaleString("fa-IR")}</td>
                     <td className="p-3 text-xs text-emerald-300">{c.successful_orders.toLocaleString("fa-IR")}</td>
                     <td className="p-3 text-xs text-[#4DA3FF] whitespace-nowrap">{formatPrice(c.total_spent)}</td>
-                    <td className="p-3 text-[10px] text-[#FFFFFF]/55 whitespace-nowrap">{formatDate(c.date_joined)}</td>
+                    <td className="p-3 text-[10px] text-[#FFFFFF]/70 whitespace-nowrap">{formatDate(c.date_joined)}</td>
                     <td className="p-3">
                       <span className={`inline-flex px-2.5 py-1 rounded-full border text-[10px] ${
                         c.is_active
                           ? "border-emerald-600/40 bg-emerald-600/15 text-emerald-300"
-                          : "border-[#263B61]/50 bg-[#263B61]/20 text-[#FFC5CF]"
+                          : "border-[#44536D]/50 bg-[#44536D]/20 text-[#FFC5CF]"
                       }`}>
                         {c.is_active ? "فعال" : "غیرفعال"}
                       </span>
@@ -604,22 +604,22 @@ export default function AdminCustomersPage() {
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between gap-3 p-3 border-t border-[#1B2944] flex-wrap">
-            <span className="text-[11px] text-[#FFFFFF]/55">
+          <div className="flex items-center justify-between gap-3 p-3 border-t border-[#3C4A60] flex-wrap">
+            <span className="text-[11px] text-[#FFFFFF]/70">
               صفحه {page.toLocaleString("fa-IR")} از {totalPages.toLocaleString("fa-IR")}
             </span>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page <= 1}
-                className="px-3 py-1.5 rounded-lg border border-[#263B61] text-xs text-[#FFFFFF]/75 disabled:opacity-40 hover:border-[#4DA3FF] transition"
+                className="px-3 py-1.5 rounded-lg border border-[#44536D] text-xs text-[#FFFFFF]/80 disabled:opacity-40 hover:border-[#4DA3FF] transition"
               >
                 قبلی
               </button>
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page >= totalPages}
-                className="px-3 py-1.5 rounded-lg border border-[#263B61] text-xs text-[#FFFFFF]/75 disabled:opacity-40 hover:border-[#4DA3FF] transition"
+                className="px-3 py-1.5 rounded-lg border border-[#44536D] text-xs text-[#FFFFFF]/80 disabled:opacity-40 hover:border-[#4DA3FF] transition"
               >
                 بعدی
               </button>

@@ -3019,10 +3019,10 @@ function ProductPage({
           {(current.is_new || current.is_bestseller || current.is_featured) && (
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
               {current.is_new && (
-                <span style={{ padding: "3px 10px", borderRadius: 999, background: "#4DA3FF", color: "#090D18", fontSize: 10, fontWeight: 700 }}>جدید</span>
+                <span style={{ padding: "3px 10px", borderRadius: 999, background: "#4DA3FF", color: "#0F1724", fontSize: 10, fontWeight: 700 }}>جدید</span>
               )}
               {current.is_bestseller && (
-                <span style={{ padding: "3px 10px", borderRadius: 999, background: "#090D18", color: "#fff", fontSize: 10, fontWeight: 700 }}>پرفروش</span>
+                <span style={{ padding: "3px 10px", borderRadius: 999, background: "#1D2430", color: "#fff", fontSize: 10, fontWeight: 700 }}>پرفروش</span>
               )}
               {current.is_featured && (
                 <span style={{ padding: "3px 10px", borderRadius: 999, border: "1px solid #4DA3FF", color: "#4DA3FF", fontSize: 10, fontWeight: 700 }}>منتخب مدیر</span>
@@ -3359,17 +3359,17 @@ function Cart({
                 {checkingCoupon ? "..." : "اعمال"}
               </button>
             </div>
-            {couponError && <p style={{ color: "#b91c1c", fontSize: 12 }}>{couponError}</p>}
-            {couponMessage && <p style={{ color: "#15803d", fontSize: 12 }}>{couponMessage}</p>}
+            {couponError && <p style={{ color: "#FCA5A5", fontSize: 12 }}>{couponError}</p>}
+            {couponMessage && <p style={{ color: "#86EFAC", fontSize: 12 }}>{couponMessage}</p>}
             {discountAmount > 0 && (
               <p>
                 <span>
                   تخفیف{" "}
-                  <button type="button" onClick={removeCoupon} style={{ border: 0, background: "none", color: "#b91c1c", cursor: "pointer", fontSize: 10 }}>
+                  <button type="button" onClick={removeCoupon} style={{ border: 0, background: "none", color: "#FCA5A5", cursor: "pointer", fontSize: 10 }}>
                     حذف کد
                   </button>
                 </span>
-                <b style={{ color: "#15803d" }}>- {formatPrice(discountAmount)}</b>
+                <b style={{ color: "#86EFAC" }}>- {formatPrice(discountAmount)}</b>
               </p>
             )}
             <hr />
@@ -3377,7 +3377,7 @@ function Cart({
               <span>مبلغ تقریبی قابل پرداخت</span>
               <b>{formatPrice(total)}</b>
             </p>
-            <small style={{ display: "block", color: "#888", fontSize: 10, marginBottom: 10 }}>
+            <small style={{ display: "block", color: "#B3BFD1", fontSize: 10, marginBottom: 10 }}>
               مبلغ نهایی و هزینه ارسال در سرور به‌صورت دقیق محاسبه می‌شود.
             </small>
             <button className="add-cart" onClick={() => go("checkout")}>
@@ -4039,10 +4039,10 @@ function Checkout({
           {discount > 0 && (
             <p>
               <span>تخفیف {couponCode ? `(${couponCode})` : ""}</span>
-              <b style={{ color: "#15803d" }}>- {formatPrice(discount)}</b>
+              <b style={{ color: "#86EFAC" }}>- {formatPrice(discount)}</b>
             </p>
           )}
-          {couponError && <p style={{ color: "#b91c1c", fontSize: 12 }}>{couponError}</p>}
+          {couponError && <p style={{ color: "#FCA5A5", fontSize: 12 }}>{couponError}</p>}
           <p className="total">
             <span>مبلغ تقریبی نهایی</span>
             <b>{formatPrice(total)}</b>

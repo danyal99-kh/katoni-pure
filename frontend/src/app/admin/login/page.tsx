@@ -37,8 +37,8 @@ export default function AdminLogin() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#090D18] px-4">
-      <div className="w-full max-w-md bg-[#101B35] rounded-xl border border-[#1B2944] p-8 shadow-2xl">
+    <div className="min-h-screen flex items-center justify-center bg-[#1D2430] px-4">
+      <div className="w-full max-w-md bg-[#2B3544] rounded-xl border border-[#3C4A60] p-8 shadow-2xl">
         <div className="flex flex-col items-center gap-2 mb-8">
           <Image
             src="/assets/logo-katoni.png"
@@ -48,13 +48,13 @@ export default function AdminLogin() {
             className="h-16 w-auto object-contain"
           />
           <h1 className="text-2xl font-bold text-[#FFFFFF]">ورود به پنل مدیریت</h1>
-          <p className="text-[#A7B1C5] text-xs font-medium tracking-wide">
+          <p className="text-[#C8D2E1] text-xs font-medium tracking-wide">
             KATONI PURE — MOVE BEYOND LIMITS
           </p>
         </div>
 
         {error && (
-          <div className="mb-6 p-3 rounded-lg bg-[#263B61]/10 border border-[#263B61]/30 text-[#FFFFFF]/90 text-sm flex items-center gap-2">
+          <div className="mb-6 p-3 rounded-lg bg-[#44536D]/10 border border-[#44536D]/30 text-[#FFFFFF]/92 text-sm flex items-center gap-2">
             <AlertCircle size={16} strokeWidth={2} />
             <span>{error}</span>
           </div>
@@ -62,15 +62,15 @@ export default function AdminLogin() {
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="block text-xs font-semibold text-[#FFFFFF]/80 mb-2">
+            <label className="block text-xs font-semibold text-[#FFFFFF]/85 mb-2">
               شماره موبایل
             </label>
             <div className="relative">
-              <User size={18} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#A7B1C5]" />
+              <User size={18} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#C8D2E1]" />
               <input
                 type="tel"
                 dir="ltr"
-                className="w-full pl-9 pr-4 py-3 bg-[#090D18] border border-[#263B61] rounded-lg text-[#FFFFFF] focus:border-[#4DA3FF] focus:outline-none transition text-sm"
+                className="w-full pl-9 pr-4 py-3 bg-[#1D2430] border border-[#44536D] rounded-lg text-[#FFFFFF] focus:border-[#4DA3FF] focus:outline-none transition text-sm"
                 placeholder="۰۹۱۲۰۰۰۰۰۰۰"
                 value={mobile}
                 onChange={(e) => setMobile(e.target.value)}
@@ -80,14 +80,14 @@ export default function AdminLogin() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#FFFFFF]/80 mb-2">
+            <label className="block text-xs font-semibold text-[#FFFFFF]/85 mb-2">
               رمز عبور
             </label>
             <div className="relative">
-              <Lock size={18} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#A7B1C5]" />
+              <Lock size={18} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#C8D2E1]" />
               <input
                 type="password"
-                className="w-full pl-9 pr-4 py-3 bg-[#090D18] border border-[#263B61] rounded-lg text-[#FFFFFF] focus:border-[#4DA3FF] focus:outline-none transition text-sm"
+                className="w-full pl-9 pr-4 py-3 bg-[#1D2430] border border-[#44536D] rounded-lg text-[#FFFFFF] focus:border-[#4DA3FF] focus:outline-none transition text-sm"
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -99,7 +99,7 @@ export default function AdminLogin() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 bg-[#4DA3FF] text-[#090D18] font-bold rounded-lg uppercase tracking-wider text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-[#6FB5FF] transition"
+            className="w-full py-3 bg-[#4DA3FF] text-[#0F1724] font-bold rounded-lg uppercase tracking-wider text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-[#6FB5FF] transition"
           >
             {loading ? (
               <>
@@ -115,8 +115,8 @@ export default function AdminLogin() {
           </button>
         </form>
 
-        <div className="mt-8 pt-6 border-t border-[#1B2944] text-center">
-          <p className="text-xs text-[#9AA6BA]">
+        <div className="mt-8 pt-6 border-t border-[#3C4A60] text-center">
+          <p className="text-xs text-[#B8C4D5]">
             ورود به حساب کاربری مدیر سیستم KATONI PURE
           </p>
         </div>

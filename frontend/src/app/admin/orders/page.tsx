@@ -39,14 +39,14 @@ const statusStyles: Record<string, string> = {
   handed_to_post: "bg-orange-500/10 text-orange-300 border-orange-500/30",
   shipped: "bg-cyan-500/10 text-cyan-300 border-cyan-500/30",
   delivered: "bg-emerald-600/15 text-emerald-300 border-emerald-600/40",
-  cancelled: "bg-[#263B61]/20 text-[#FFC5CF] border-[#263B61]/50",
+  cancelled: "bg-[#44536D]/20 text-[#FFC5CF] border-[#44536D]/50",
 };
 
 const paymentStyles: Record<string, string> = {
   pending: "bg-yellow-500/10 text-yellow-300 border-yellow-500/30",
   successful: "bg-emerald-600/15 text-emerald-300 border-emerald-600/40",
-  failed: "bg-[#263B61]/20 text-[#FFC5CF] border-[#263B61]/50",
-  cancelled: "bg-white/5 text-[#FFFFFF]/70 border-white/10",
+  failed: "bg-[#44536D]/20 text-[#FFC5CF] border-[#44536D]/50",
+  cancelled: "bg-white/5 text-[#FFFFFF]/78 border-white/10",
   refunded: "bg-purple-500/10 text-purple-300 border-purple-500/30",
 };
 
@@ -73,7 +73,7 @@ const formatDate = (value?: string | null) => {
 };
 
 const inputCls =
-  "w-full px-3 py-2.5 rounded-lg bg-[#090D18] border border-[#263B61] text-sm text-[#FFFFFF] placeholder:text-[#777] focus:border-[#4DA3FF] focus:outline-none";
+  "w-full px-3 py-2.5 rounded-lg bg-[#1D2430] border border-[#44536D] text-sm text-[#FFFFFF] placeholder:text-[#AAB7C9] focus:border-[#4DA3FF] focus:outline-none";
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
@@ -139,18 +139,18 @@ export default function AdminOrdersPage() {
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-xl font-bold text-[#FFFFFF]">مدیریت سفارش‌ها</h1>
-          <p className="text-xs text-[#FFFFFF]/55 mt-1">
+          <p className="text-xs text-[#FFFFFF]/70 mt-1">
             جست‌وجو، فیلتر و مدیریت وضعیت، ارسال و رهگیری سفارش‌ها
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="px-3 py-1.5 rounded-lg bg-[#101B35] border border-[#1B2944] text-xs text-[#4DA3FF]">
+          <span className="px-3 py-1.5 rounded-lg bg-[#2B3544] border border-[#3C4A60] text-xs text-[#4DA3FF]">
             {count.toLocaleString("fa-IR")} سفارش
           </span>
           <button
             onClick={load}
             disabled={loading}
-            className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#101B35] border border-[#1B2944] text-xs text-[#FFFFFF]/80 hover:border-[#4DA3FF] transition disabled:opacity-50"
+            className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#2B3544] border border-[#3C4A60] text-xs text-[#FFFFFF]/85 hover:border-[#4DA3FF] transition disabled:opacity-50"
           >
             <RefreshCw size={14} />
             به‌روزرسانی
@@ -160,12 +160,12 @@ export default function AdminOrdersPage() {
 
       <form
         onSubmit={applyFilters}
-        className="bg-[#101B35] border border-[#1B2944] rounded-xl p-4 grid md:grid-cols-3 lg:grid-cols-6 gap-3"
+        className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-4 grid md:grid-cols-3 lg:grid-cols-6 gap-3"
       >
-        <label className="text-[11px] text-[#FFFFFF]/70 space-y-1.5 md:col-span-2">
+        <label className="text-[11px] text-[#FFFFFF]/78 space-y-1.5 md:col-span-2">
           <span>جست‌وجو (شماره سفارش، مشتری، موبایل)</span>
           <div className="relative">
-            <Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9AA6BA]" />
+            <Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#B8C4D5]" />
             <input
               className={inputCls + " pr-9"}
               placeholder="FRV-... یا ۰۹۱۲..."
@@ -174,7 +174,7 @@ export default function AdminOrdersPage() {
             />
           </div>
         </label>
-        <label className="text-[11px] text-[#FFFFFF]/70 space-y-1.5">
+        <label className="text-[11px] text-[#FFFFFF]/78 space-y-1.5">
           <span>وضعیت سفارش</span>
           <select
             className={inputCls}
@@ -187,7 +187,7 @@ export default function AdminOrdersPage() {
             ))}
           </select>
         </label>
-        <label className="text-[11px] text-[#FFFFFF]/70 space-y-1.5">
+        <label className="text-[11px] text-[#FFFFFF]/78 space-y-1.5">
           <span>وضعیت پرداخت</span>
           <select
             className={inputCls}
@@ -200,7 +200,7 @@ export default function AdminOrdersPage() {
             ))}
           </select>
         </label>
-        <label className="text-[11px] text-[#FFFFFF]/70 space-y-1.5">
+        <label className="text-[11px] text-[#FFFFFF]/78 space-y-1.5">
           <span>از تاریخ</span>
           <input
             type="date"
@@ -210,7 +210,7 @@ export default function AdminOrdersPage() {
             onChange={(e) => setFilters({ ...filters, date_from: e.target.value })}
           />
         </label>
-        <label className="text-[11px] text-[#FFFFFF]/70 space-y-1.5">
+        <label className="text-[11px] text-[#FFFFFF]/78 space-y-1.5">
           <span>تا تاریخ</span>
           <input
             type="date"
@@ -223,14 +223,14 @@ export default function AdminOrdersPage() {
         <div className="md:col-span-3 lg:col-span-6 flex items-center gap-2 flex-wrap">
           <button
             type="submit"
-            className="px-4 py-2 rounded-lg bg-[#4DA3FF] text-[#090D18] text-xs font-bold hover:opacity-90 transition"
+            className="px-4 py-2 rounded-lg bg-[#4DA3FF] text-[#0F1724] text-xs font-bold hover:opacity-90 transition"
           >
             اعمال فیلترها
           </button>
           <button
             type="button"
             onClick={resetFilters}
-            className="px-4 py-2 rounded-lg border border-[#263B61] text-xs text-[#FFFFFF]/75 hover:border-[#4DA3FF] transition"
+            className="px-4 py-2 rounded-lg border border-[#44536D] text-xs text-[#FFFFFF]/80 hover:border-[#4DA3FF] transition"
           >
             پاک کردن فیلترها
           </button>
@@ -238,29 +238,29 @@ export default function AdminOrdersPage() {
       </form>
 
       {error && (
-        <div className="p-3 rounded-lg bg-[#263B61]/20 border border-[#263B61]/40 text-sm text-[#FFD4DC]">
+        <div className="p-3 rounded-lg bg-[#44536D]/20 border border-[#44536D]/40 text-sm text-[#FFD4DC]">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="bg-[#101B35] border border-[#1B2944] rounded-xl p-10 flex flex-col items-center gap-3">
+        <div className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-10 flex flex-col items-center gap-3">
           <span className="w-8 h-8 rounded-full border-2 border-[#4DA3FF]/25 border-t-[#4DA3FF] animate-spin" />
-          <p className="text-xs text-[#FFFFFF]/60">در حال دریافت سفارش‌ها...</p>
+          <p className="text-xs text-[#FFFFFF]/72">در حال دریافت سفارش‌ها...</p>
         </div>
       ) : orders.length === 0 ? (
-        <div className="bg-[#101B35] border border-[#1B2944] rounded-xl p-10 text-center">
+        <div className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-10 text-center">
           <p className="text-sm text-[#FFFFFF]">سفارشی یافت نشد</p>
-          <p className="text-xs text-[#FFFFFF]/50 mt-2">
+          <p className="text-xs text-[#FFFFFF]/68 mt-2">
             فیلترها را تغییر دهید یا در صورت نبود سفارش، منتظر ثبت اولین سفارش باشید.
           </p>
         </div>
       ) : (
-        <div className="bg-[#101B35] border border-[#1B2944] rounded-xl overflow-hidden">
+        <div className="bg-[#2B3544] border border-[#3C4A60] rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-right min-w-[980px]">
               <thead>
-                <tr className="bg-[#090D18]/60 text-[10px] text-[#FFFFFF]/55">
+                <tr className="bg-[#1D2430]/60 text-[10px] text-[#FFFFFF]/70">
                   <th className="p-3 font-medium">شماره سفارش</th>
                   <th className="p-3 font-medium">مشتری</th>
                   <th className="p-3 font-medium">مبلغ</th>
@@ -274,7 +274,7 @@ export default function AdminOrdersPage() {
               </thead>
               <tbody>
                 {orders.map((o) => (
-                  <tr key={o.id} className="border-t border-[#1B2944] hover:bg-[#090D18]/35 transition">
+                  <tr key={o.id} className="border-t border-[#3C4A60] hover:bg-[#1D2430]/35 transition">
                     <td className="p-3 whitespace-nowrap font-mono text-xs text-[#4DA3FF]" dir="ltr">
                       {o.order_number}
                     </td>
@@ -282,23 +282,23 @@ export default function AdminOrdersPage() {
                       <div className="text-xs text-[#FFFFFF]">
                         {o.user_name || o.guest_name || "مشتری مهمان"}
                       </div>
-                      <div className="text-[10px] text-[#FFFFFF]/50" dir="ltr">
+                      <div className="text-[10px] text-[#FFFFFF]/68" dir="ltr">
                         {o.user_mobile || o.guest_mobile || "—"}
                       </div>
                     </td>
                     <td className="p-3 whitespace-nowrap text-xs text-[#FFFFFF]">
                       {formatPrice(o.total_amount)}
                     </td>
-                    <td className="p-3 text-xs text-[#FFFFFF]/70">
+                    <td className="p-3 text-xs text-[#FFFFFF]/78">
                       {o.items_count.toLocaleString("fa-IR")}
                     </td>
                     <td className="p-3">
-                      <span className={`inline-flex px-2.5 py-1 rounded-full border text-[10px] ${statusStyles[o.status] || "bg-white/5 text-[#FFFFFF]/70 border-white/10"}`}>
+                      <span className={`inline-flex px-2.5 py-1 rounded-full border text-[10px] ${statusStyles[o.status] || "bg-white/5 text-[#FFFFFF]/78 border-white/10"}`}>
                         {o.status_label || statusLabel(o.status)}
                       </span>
                     </td>
                     <td className="p-3">
-                      <span className={`inline-flex px-2.5 py-1 rounded-full border text-[10px] ${paymentStyles[o.payment_status] || "bg-white/5 text-[#FFFFFF]/70 border-white/10"}`}>
+                      <span className={`inline-flex px-2.5 py-1 rounded-full border text-[10px] ${paymentStyles[o.payment_status] || "bg-white/5 text-[#FFFFFF]/78 border-white/10"}`}>
                         {o.payment_status_label || paymentLabel(o.payment_status)}
                       </span>
                     </td>
@@ -309,10 +309,10 @@ export default function AdminOrdersPage() {
                           <span dir="ltr">{o.shipment.tracking_code}</span>
                         </div>
                       ) : (
-                        <span className="text-[10px] text-[#FFFFFF]/35">—</span>
+                        <span className="text-[10px] text-[#FFFFFF]/60">—</span>
                       )}
                     </td>
-                    <td className="p-3 whitespace-nowrap text-[10px] text-[#FFFFFF]/60">
+                    <td className="p-3 whitespace-nowrap text-[10px] text-[#FFFFFF]/72">
                       {formatDate(o.created_at)}
                     </td>
                     <td className="p-3 whitespace-nowrap">
@@ -329,15 +329,15 @@ export default function AdminOrdersPage() {
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between gap-3 p-3 border-t border-[#1B2944] flex-wrap">
-            <span className="text-[11px] text-[#FFFFFF]/55">
+          <div className="flex items-center justify-between gap-3 p-3 border-t border-[#3C4A60] flex-wrap">
+            <span className="text-[11px] text-[#FFFFFF]/70">
               صفحه {page.toLocaleString("fa-IR")} از {totalPages.toLocaleString("fa-IR")}
             </span>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page <= 1}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#263B61] text-xs text-[#FFFFFF]/75 disabled:opacity-40 hover:border-[#4DA3FF] transition"
+                className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#44536D] text-xs text-[#FFFFFF]/80 disabled:opacity-40 hover:border-[#4DA3FF] transition"
               >
                 <ChevronRight size={14} />
                 قبلی
@@ -345,7 +345,7 @@ export default function AdminOrdersPage() {
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page >= totalPages}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#263B61] text-xs text-[#FFFFFF]/75 disabled:opacity-40 hover:border-[#4DA3FF] transition"
+                className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#44536D] text-xs text-[#FFFFFF]/80 disabled:opacity-40 hover:border-[#4DA3FF] transition"
               >
                 بعدی
                 <ChevronLeft size={14} />

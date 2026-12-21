@@ -68,14 +68,14 @@ export default function AdminShell({
   if (pathname === "/admin/login") return <>{children}</>;
 
   return (
-    <div className="min-h-screen bg-[#090D18] text-[#FFFFFF]">
+    <div className="min-h-screen bg-[#1D2430] text-[#FFFFFF]">
       {/* Topbar */}
-      <header className="sticky top-0 z-40 border-b border-[#101B35] bg-[#090D18]/95 backdrop-blur">
+      <header className="sticky top-0 z-40 border-b border-[#2B3544] bg-[#1D2430]/95 backdrop-blur">
         <div className="flex items-center justify-between px-6 py-4">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMobileMenu(!mobileMenu)}
-              className="md:hidden p-2 hover:bg-[#101B35] rounded-lg"
+              className="md:hidden p-2 hover:bg-[#2B3544] rounded-lg"
             >
               <Menu size={20} strokeWidth={2} />
             </button>
@@ -91,19 +91,19 @@ export default function AdminShell({
           <div className="flex items-center gap-4">
             <Link
               href="/"
-              className="flex items-center gap-2 px-3 py-2 bg-[#4DA3FF] text-[#090D18] rounded-lg text-xs font-bold hover:opacity-90 transition"
+              className="flex items-center gap-2 px-3 py-2 bg-[#4DA3FF] text-[#0F1724] rounded-lg text-xs font-bold hover:opacity-90 transition"
             >
               <Home size={16} strokeWidth={2} />
               بازگشت به سایت
             </Link>
-            <div className="hidden md:flex items-center gap-2 px-3 py-2 bg-[#101B35] rounded-lg text-xs">
+            <div className="hidden md:flex items-center gap-2 px-3 py-2 bg-[#2B3544] rounded-lg text-xs">
               <Bell size={16} strokeWidth={2} />
               <span>اعلان‌های جدید</span>
             </div>
-            <div className="hidden md:flex items-center gap-3 px-4 py-2 bg-[#101B35] rounded-lg">
+            <div className="hidden md:flex items-center gap-3 px-4 py-2 bg-[#2B3544] rounded-lg">
               <div className="text-right">
                 <p className="text-sm font-semibold">{user?.mobile}</p>
-                <p className="text-[10px] text-[#A7B1C5]">مدیر سیستم</p>
+                <p className="text-[10px] text-[#C8D2E1]">مدیر سیستم</p>
               </div>
               <button
                 onClick={handleLogout}
@@ -130,9 +130,9 @@ export default function AdminShell({
           {/* Mobile Drawer (Right side) */}
           {mobileMenu && (
             <aside
-              className="fixed inset-y-0 right-0 z-50 w-full md:w-80 bg-[#090D18] border-l border-[#101B35] flex flex-col transform transition-transform duration-300"
+              className="fixed inset-y-0 right-0 z-50 w-full md:w-80 bg-[#1D2430] border-l border-[#2B3544] flex flex-col transform transition-transform duration-300"
             >
-              <div className="p-4 border-b border-[#101B35] flex items-center justify-between">
+              <div className="p-4 border-b border-[#2B3544] flex items-center justify-between">
                 <Image
                   src="/assets/logo-katoni.png"
                   alt="KATONI PURE"
@@ -142,7 +142,7 @@ export default function AdminShell({
                 />
                 <button
                   onClick={() => setMobileMenu(false)}
-                  className="p-2 hover:bg-[#101B35] rounded"
+                  className="p-2 hover:bg-[#2B3544] rounded"
                 >
                   <X size={20} strokeWidth={2} />
                 </button>
@@ -157,8 +157,8 @@ export default function AdminShell({
                       onClick={() => setMobileMenu(false)}
                       className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition ${
                         current
-                          ? "bg-[#4DA3FF] text-[#090D18] font-semibold"
-                          : "text-[#FFFFFF]/80 hover:bg-[#101B35] hover:text-[#4DA3FF]"
+                          ? "bg-[#4DA3FF] text-[#0F1724] font-semibold"
+                          : "text-[#FFFFFF]/85 hover:bg-[#2B3544] hover:text-[#4DA3FF]"
                       }`}
                     >
                       <item.icon size={18} strokeWidth={2} />
@@ -167,17 +167,17 @@ export default function AdminShell({
                   );
                 })}
               </nav>
-              <div className="p-4 border-t border-[#101B35] space-y-2">
+              <div className="p-4 border-t border-[#2B3544] space-y-2">
                 <Link
                   href="/"
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm bg-[#4DA3FF] text-[#090D18] font-semibold transition"
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm bg-[#4DA3FF] text-[#0F1724] font-semibold transition"
                 >
                   <Home size={18} strokeWidth={2} />
                   بازگشت به سایت
                 </Link>
                 <button
                   onClick={handleLogout}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm bg-transparent hover:bg-[#263B61]/30 text-[#FFFFFF]/80 transition"
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm bg-transparent hover:bg-[#44536D]/30 text-[#FFFFFF]/85 transition"
                 >
                   <LogOut size={18} strokeWidth={2} />
                   خروج
@@ -191,9 +191,9 @@ export default function AdminShell({
 
         {/* Sidebar (Left side in RTL desktop) */}
         <aside
-          className={`hidden md:flex w-64 flex-col border-r border-[#101B35] bg-[#090D18]`}
+          className={`hidden md:flex w-64 flex-col border-r border-[#2B3544] bg-[#1D2430]`}
         >
-          <div className="p-4 border-b border-[#101B35]">
+          <div className="p-4 border-b border-[#2B3544]">
             <Image
               src="/assets/logo-katoni.png"
               alt="KATONI PURE"
@@ -201,7 +201,7 @@ export default function AdminShell({
               height={100}
               className="h-6 w-auto object-contain mx-auto mb-2"
             />
-            <p className="text-[10px] text-[#A7B1C5] text-center font-medium">
+            <p className="text-[10px] text-[#C8D2E1] text-center font-medium">
               پنل مدیریت KATONI PURE
             </p>
           </div>
@@ -214,8 +214,8 @@ export default function AdminShell({
                   href={item.href}
                   className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition ${
                     current
-                      ? "bg-[#4DA3FF] text-[#090D18] font-semibold"
-                      : "text-[#FFFFFF]/80 hover:bg-[#101B35] hover:text-[#4DA3FF]"
+                      ? "bg-[#4DA3FF] text-[#0F1724] font-semibold"
+                      : "text-[#FFFFFF]/85 hover:bg-[#2B3544] hover:text-[#4DA3FF]"
                   }`}
                 >
                   <item.icon size={18} strokeWidth={2} />
@@ -224,17 +224,17 @@ export default function AdminShell({
               );
             })}
           </nav>
-          <div className="p-4 border-t border-[#101B35] space-y-2">
+          <div className="p-4 border-t border-[#2B3544] space-y-2">
             <Link
               href="/"
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm bg-[#4DA3FF] text-[#090D18] font-semibold transition"
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm bg-[#4DA3FF] text-[#0F1724] font-semibold transition"
             >
               <Home size={18} strokeWidth={2} />
               بازگشت به سایت
             </Link>
             <button
               onClick={handleLogout}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm bg-transparent hover:bg-[#263B61]/30 text-[#FFFFFF]/80 transition"
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm bg-transparent hover:bg-[#44536D]/30 text-[#FFFFFF]/85 transition"
             >
               <LogOut size={18} strokeWidth={2} />
               خروج از حساب

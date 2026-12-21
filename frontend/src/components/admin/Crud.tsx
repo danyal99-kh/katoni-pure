@@ -18,7 +18,7 @@ type Props = { title: string; res: string; fields: Field[]; noCreate?: boolean; 
 type CrudRow = Record<string, unknown> & { id: number };
 type CrudForm = Record<string, unknown> & { id?: number };
 
-const box = "w-full p-2 rounded bg-[#090D18] border border-[#263B61] text-sm";
+const box = "w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm";
 
 const formatError = (e: unknown): string => {
   const apiError = parseApiError(e);
@@ -172,12 +172,12 @@ export default function Crud({ title, res, fields, noCreate, noDelete }: Props) 
         <h1 className="text-xl font-bold">{title}</h1>
         {!noCreate && (
           <button onClick={() => { setError(""); setForm(newForm()); }}
-            className="px-4 py-2 bg-[#4DA3FF] text-[#090D18] font-bold rounded">+ جدید</button>
+            className="px-4 py-2 bg-[#4DA3FF] text-[#0F1724] font-bold rounded">+ جدید</button>
           )}
       </div>
-      {error && <p className="p-3 rounded bg-[#263B61]/30 text-sm text-right">{error}</p>}
+      {error && <p className="p-3 rounded bg-[#44536D]/30 text-sm text-right">{error}</p>}
       {form && (
-        <div className="grid md:grid-cols-2 gap-3 p-4 bg-[#101B35] rounded-xl text-right">
+        <div className="grid md:grid-cols-2 gap-3 p-4 bg-[#2B3544] rounded-xl text-right">
           {fields.map((f) => {
             const set = (v: unknown) => setForm((p) => (p ? { ...p, [f.k]: v } : p));
             const current = form[f.k];
@@ -209,7 +209,7 @@ export default function Crud({ title, res, fields, noCreate, noDelete }: Props) 
                 ) : f.t === "file" ? (
                   <div className="space-y-2">
                     {existingUrl && !isFile && (
-                      <Image src={existingUrl} alt="" width={80} height={80} unoptimized className="w-20 h-20 object-cover rounded border border-[#263B61]" />
+                      <Image src={existingUrl} alt="" width={80} height={80} unoptimized className="w-20 h-20 object-cover rounded border border-[#44536D]" />
                     )}
                     <input type="file" accept="image/*" className={box}
                       onChange={(e) => set(e.target.files?.[0])} />
@@ -225,7 +225,7 @@ export default function Crud({ title, res, fields, noCreate, noDelete }: Props) 
             );
           })}
           <div className="md:col-span-2 flex gap-2">
-            <button disabled={busy} onClick={save} className="px-4 py-2 bg-[#4DA3FF] text-[#090D18] rounded font-bold">
+            <button disabled={busy} onClick={save} className="px-4 py-2 bg-[#4DA3FF] text-[#0F1724] rounded font-bold">
               {busy ? "در حال ذخیره..." : "ذخیره"}
             </button>
             <button onClick={() => setForm(null)} className="px-4 py-2 border rounded">انصراف</button>
@@ -237,7 +237,7 @@ export default function Crud({ title, res, fields, noCreate, noDelete }: Props) 
           <thead><tr>{cols.map((f) => <th key={f.k} className="p-2">{f.l}</th>)}<th>عملیات</th></tr></thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} className="border-t border-[#1B2944]">
+              <tr key={r.id} className="border-t border-[#3C4A60]">
                 {cols.map((f) => <td key={f.k} className="p-2">{cell(r, f)}</td>)}
                 <td className="whitespace-nowrap">
                   <button onClick={() => open(r)} className="p-2 text-[#4DA3FF]">ویرایش</button>

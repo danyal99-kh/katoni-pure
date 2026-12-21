@@ -441,36 +441,36 @@ export default function AdminProducts() {
       <div className="flex justify-between items-end">
         <div>
           <h1 className="text-xl font-bold">مدیریت محصولات</h1>
-          <p className="text-sm text-[#A7B1C5]">
+          <p className="text-sm text-[#C8D2E1]">
             هنگام ایجاد/ویرایش محصول، توضیحات، رنگ، سایز و عکس هر واریانت را در همین صفحه ثبت کنید.
           </p>
         </div>
-        <button onClick={openCreate} className="px-4 py-2 bg-[#4DA3FF] text-[#090D18] font-bold rounded">
+        <button onClick={openCreate} className="px-4 py-2 bg-[#4DA3FF] text-[#0F1724] font-bold rounded">
           + محصول جدید
         </button>
       </div>
 
-      {error && <p className="p-3 rounded bg-[#263B61]/30 text-sm text-right">{error}</p>}
+      {error && <p className="p-3 rounded bg-[#44536D]/30 text-sm text-right">{error}</p>}
 
       {/* Form */}
       {form && (
-        <div className="bg-[#101B35] rounded-xl p-4 space-y-4">
+        <div className="bg-[#2B3544] rounded-xl p-4 space-y-4">
           <div className="grid md:grid-cols-3 gap-3 text-right">
             <label className="text-xs font-medium block mb-1">نام محصول</label>
             <input
-              className="w-full p-2 rounded bg-[#090D18] border border-[#263B61] text-sm"
+              className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
               value={form.name} onChange={(e) => setField("name", e.target.value)}
             />
 
             <label className="text-xs font-medium block mb-1">Slug</label>
             <input
-              className="w-full p-2 rounded bg-[#090D18] border border-[#263B61] text-sm"
+              className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
               value={form.slug} onChange={(e) => setField("slug", e.target.value)}
             />
 
             <label className="text-xs font-medium block mb-1">دسته‌بندی</label>
             <select
-              className="w-full p-2 rounded bg-[#090D18] border border-[#263B61] text-sm"
+              className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
               value={form.category} onChange={(e) => setField("category", e.target.value ? Number(e.target.value) : "")}
             >
               <option value="">— انتخاب کنید —</option>
@@ -481,7 +481,7 @@ export default function AdminProducts() {
 
             <label className="text-xs font-medium block mb-1">برند</label>
             <select
-              className="w-full p-2 rounded bg-[#090D18] border border-[#263B61] text-sm"
+              className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
               value={form.brand} onChange={(e) => setField("brand", e.target.value ? Number(e.target.value) : "")}
             >
               <option value="">— انتخاب کنید —</option>
@@ -492,7 +492,7 @@ export default function AdminProducts() {
 
             <label className="text-xs font-medium block mb-1">جنسیت</label>
             <select
-              className="w-full p-2 rounded bg-[#090D18] border border-[#263B61] text-sm"
+              className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
               value={form.gender} onChange={(e) => setField("gender", e.target.value)}
             >
               {GENDER_OPTS.map(([v, l]) => (
@@ -503,7 +503,7 @@ export default function AdminProducts() {
             <label className="text-xs font-medium block mb-1">قیمت پایه (تومان)</label>
             <input
               type="number"
-              className="w-full p-2 rounded bg-[#090D18] border border-[#263B61] text-sm"
+              className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
               value={form.base_price} onChange={(e) => setField("base_price", Number(e.target.value) || 0)}
             />
           </div>
@@ -512,7 +512,7 @@ export default function AdminProducts() {
             <div>
               <label className="text-xs font-medium block mb-1">وضعیت</label>
               <select
-                className="w-full p-2 rounded bg-[#090D18] border border-[#263B61] text-sm"
+                className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
                 value={form.status} onChange={(e) => setField("status", e.target.value)}
               >
                 {STATUS_OPTS.map(([v, l]) => (
@@ -526,7 +526,7 @@ export default function AdminProducts() {
                 type="number"
                 min={0}
                 max={100}
-                className="w-full p-2 rounded bg-[#090D18] border border-[#263B61] text-sm"
+                className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
                 value={form.discount_percent}
                 onChange={(e) => setField("discount_percent", Number(e.target.value) || 0)}
               />
@@ -535,7 +535,7 @@ export default function AdminProducts() {
               <label className="text-xs font-medium block mb-1">شروع تخفیف</label>
               <input
                 type="datetime-local"
-                className="w-full p-2 rounded bg-[#090D18] border border-[#263B61] text-sm"
+                className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
                 value={form.discount_starts_at}
                 onChange={(e) => setField("discount_starts_at", e.target.value)}
               />
@@ -544,14 +544,14 @@ export default function AdminProducts() {
               <label className="text-xs font-medium block mb-1">پایان تخفیف</label>
               <input
                 type="datetime-local"
-                className="w-full p-2 rounded bg-[#090D18] border border-[#263B61] text-sm"
+                className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
                 value={form.discount_ends_at}
                 onChange={(e) => setField("discount_ends_at", e.target.value)}
               />
             </div>
           </div>
           {form.discount_percent > 0 && (
-            <p className="text-xs text-[#A7B1C5]">
+            <p className="text-xs text-[#C8D2E1]">
               تخفیف {form.discount_percent}٪ در صورت فعال بودن بازه زمانی روی قیمت نهایی همه واریانت‌ها و بخش «محصولات تخفیف‌دار» اعمال می‌شود.
             </p>
           )}
@@ -559,7 +559,7 @@ export default function AdminProducts() {
           <div className="border border-[#4DA3FF]/40 rounded p-3 space-y-3">
             <div>
               <div className="text-sm font-bold">جایگاه نمایش در صفحه اصلی</div>
-              <p className="text-xs text-[#A7B1C5] mt-1">
+              <p className="text-xs text-[#C8D2E1] mt-1">
                 هر گزینه را مستقیم انتخاب کنید تا محصول در همان بخش واقعی صفحه اصلی نمایش داده شود.
               </p>
             </div>
@@ -573,7 +573,7 @@ export default function AdminProducts() {
                     className={`rounded border p-3 transition ${
                       checked
                         ? "border-[#4DA3FF] bg-[#4DA3FF]/10"
-                        : "border-[#1B2944] bg-[#090D18]/40"
+                        : "border-[#3C4A60] bg-[#1D2430]/40"
                     }`}
                   >
                     <label className="flex items-start gap-2 cursor-pointer">
@@ -585,18 +585,18 @@ export default function AdminProducts() {
                       />
                       <span className="flex-1">
                         <span className="block text-xs font-semibold">{section.label}</span>
-                        <span className="block text-[11px] text-[#A7B1C5] mt-1">
+                        <span className="block text-[11px] text-[#C8D2E1] mt-1">
                           {section.description}
                         </span>
                       </span>
                     </label>
                     {checked && section.manual && (
                       <div className="mt-2 flex items-center gap-2">
-                        <label className="text-[11px] text-[#A7B1C5]">ترتیب نمایش دستی:</label>
+                        <label className="text-[11px] text-[#C8D2E1]">ترتیب نمایش دستی:</label>
                         <input
                           type="number"
                           min={0}
-                          className="w-24 p-1 rounded bg-[#090D18] border border-[#263B61] text-xs"
+                          className="w-24 p-1 rounded bg-[#1D2430] border border-[#44536D] text-xs"
                           value={placement?.sort_order ?? 0}
                           onChange={(e) =>
                             setPlacementOrder(section.key, Number(e.target.value) || 0)
@@ -608,10 +608,10 @@ export default function AdminProducts() {
                 );
               })}
             </div>
-            <div className="rounded bg-[#090D18]/60 border border-[#1B2944] p-3">
+            <div className="rounded bg-[#1D2430]/60 border border-[#3C4A60] p-3">
               <div className="text-xs font-semibold mb-2">پیش‌نمایش جایگاه‌های انتخاب‌شده</div>
               {form.placements.length === 0 ? (
-                <p className="text-xs text-[#A7B1C5]">
+                <p className="text-xs text-[#C8D2E1]">
                   هنوز هیچ بخشی برای نمایش این محصول انتخاب نشده است.
                 </p>
               ) : (
@@ -623,7 +623,7 @@ export default function AdminProducts() {
                     return (
                       <span
                         key={section.key}
-                        className="px-2 py-1 rounded bg-[#4DA3FF] text-[#090D18] text-[11px] font-semibold"
+                        className="px-2 py-1 rounded bg-[#4DA3FF] text-[#0F1724] text-[11px] font-semibold"
                       >
                         {section.label}
                         {section.manual ? ` (ترتیب ${placement?.sort_order ?? 0})` : ""}
@@ -632,24 +632,24 @@ export default function AdminProducts() {
                   })}
                 </div>
               )}
-              <p className="text-[11px] text-[#A7B1C5] mt-2">
+              <p className="text-[11px] text-[#C8D2E1] mt-2">
                 بخش‌های «محصولات تخفیف‌دار» فقط هنگام داشتن تخفیف فعال نمایش داده می‌شوند و
                 بخش‌های خودکار بر اساس معیار واقعی مرتب می‌شوند.
               </p>
             </div>
           </div>
 
-          <div className="border border-[#1B2944] rounded p-3">
+          <div className="border border-[#3C4A60] rounded p-3">
             <div className="text-xs font-bold mb-2">توضیحات محصول</div>
             <textarea
-              className="w-full p-2 rounded bg-[#090D18] border border-[#263B61] text-sm"
+              className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
               rows={3}
               value={form.description}
               onChange={(e) => setField("description", e.target.value)}
               placeholder="توضیحات کامل محصول..."
             />
             <textarea
-              className="w-full p-2 rounded bg-[#090D18] border border-[#263B61] text-sm mt-2"
+              className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm mt-2"
               rows={2}
               value={form.short_description}
               onChange={(e) => setField("short_description", e.target.value)}
@@ -657,7 +657,7 @@ export default function AdminProducts() {
             />
           </div>
 
-          <div className="border border-[#1B2944] rounded p-3">
+          <div className="border border-[#3C4A60] rounded p-3">
             <div className="flex justify-between items-center mb-2">
               <span className="text-xs font-bold">رنگ و سایز (واریانت‌ها) + عکس</span>
               <button type="button" onClick={addVariant} className="text-xs text-[#4DA3FF] underline">
@@ -667,7 +667,7 @@ export default function AdminProducts() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-right border-collapse">
                 <thead>
-                  <tr className="border-b border-[#1B2944]">
+                  <tr className="border-b border-[#3C4A60]">
                     <th className="p-1 text-left">رنگ</th>
                     <th className="p-1 text-left">سایز</th>
                     <th className="p-1 text-left">SKU</th>
@@ -678,29 +678,29 @@ export default function AdminProducts() {
                 </thead>
                 <tbody>
                   {form.variants.map((v, idx) => (
-                    <tr key={idx} className="border-b border-[#2A2C25]">
+                    <tr key={idx} className="border-b border-[#3C4A60]">
                       <td className="p-1">
                         <input
-                          className="w-full p-1 rounded bg-[#090D18] border border-[#263B61] text-xs"
+                          className="w-full p-1 rounded bg-[#1D2430] border border-[#44536D] text-xs"
                           value={v.color} onChange={(e) => setVariantField(idx, "color", e.target.value)}
                         />
                       </td>
                       <td className="p-1">
                         <input
-                          className="w-full p-1 rounded bg-[#090D18] border border-[#263B61] text-xs"
+                          className="w-full p-1 rounded bg-[#1D2430] border border-[#44536D] text-xs"
                           value={v.size} onChange={(e) => setVariantField(idx, "size", e.target.value)}
                         />
                       </td>
                       <td className="p-1">
                         <input
-                          className="w-full p-1 rounded bg-[#090D18] border border-[#263B61] text-xs"
+                          className="w-full p-1 rounded bg-[#1D2430] border border-[#44536D] text-xs"
                           value={v.sku} onChange={(e) => setVariantField(idx, "sku", e.target.value)}
                         />
                       </td>
                       <td className="p-1">
                         <input
                           type="number"
-                          className="w-full p-1 rounded bg-[#090D18] border border-[#263B61] text-xs"
+                          className="w-full p-1 rounded bg-[#1D2430] border border-[#44536D] text-xs"
                           value={v.stock} onChange={(e) => setVariantField(idx, "stock", Number(e.target.value) || 0)}
                         />
                       </td>
@@ -714,7 +714,7 @@ export default function AdminProducts() {
                                 width={64}
                                 height={64}
                                 unoptimized
-                                className="w-16 h-16 rounded object-cover border border-[#263B61]"
+                                className="w-16 h-16 rounded object-cover border border-[#44536D]"
                               />
                               <button
                                 type="button"
@@ -728,7 +728,7 @@ export default function AdminProducts() {
                             <input
                               type="file"
                               accept="image/*"
-                              className="w-full p-1 rounded bg-[#090D18] border border-[#263B61] text-xs"
+                              className="w-full p-1 rounded bg-[#1D2430] border border-[#44536D] text-xs"
                               onChange={(e) => onImageChange(idx, e)}
                             />
                           )}
@@ -754,7 +754,7 @@ export default function AdminProducts() {
 
           <div className="flex gap-2 justify-end">
             <button onClick={() => setForm(null)} className="px-4 py-2 border rounded">انصراف</button>
-            <button disabled={busy} onClick={save} className="px-4 py-2 bg-[#4DA3FF] text-[#090D18] rounded font-bold">
+            <button disabled={busy} onClick={save} className="px-4 py-2 bg-[#4DA3FF] text-[#0F1724] rounded font-bold">
               {busy ? "در حال ذخیره..." : "ذخیره محصول"}
             </button>
           </div>
@@ -781,7 +781,7 @@ export default function AdminProducts() {
             {rows.map((r) => {
               const primaryImage = r.variants?.[0]?.images?.[0]?.image_url || r.variants?.[0]?.images?.[0]?.image;
               return (
-                <tr key={r.id} className="border-t border-[#1B2944]">
+                <tr key={r.id} className="border-t border-[#3C4A60]">
                   <td className="p-2">
                     {primaryImage ? (
                       <Image
@@ -793,11 +793,11 @@ export default function AdminProducts() {
                         className="w-10 h-10 rounded object-cover"
                       />
                     ) : (
-                      <div className="w-10 h-10 rounded bg-[#1B2944] text-xs flex items-center justify-center">—</div>
+                      <div className="w-10 h-10 rounded bg-[#3C4A60] text-xs flex items-center justify-center">—</div>
                     )}
                   </td>
                   <td className="p-2">{r.name}</td>
-                  <td className="p-2 text-[#A7B1C5] truncate max-w-[200px]">{r.short_description || "—"}</td>
+                  <td className="p-2 text-[#C8D2E1] truncate max-w-[200px]">{r.short_description || "—"}</td>
                   <td className="p-2">{r.category_name}</td>
                   <td className="p-2">{r.brand_name}</td>
                   <td className="p-2">{r.base_price}</td>

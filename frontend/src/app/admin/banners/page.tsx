@@ -61,7 +61,7 @@ const PLACEMENT_LABELS: Record<string, string> = Object.fromEntries(
 const DEFAULT_INTERVAL_MS = 5000;
 
 const box =
-  "w-full p-2.5 rounded-lg bg-[#090D18] border border-[#263B61] text-sm text-[#FFFFFF] placeholder:text-[#A7B1C5] focus:border-[#4DA3FF] focus:outline-none";
+  "w-full p-2.5 rounded-lg bg-[#1D2430] border border-[#44536D] text-sm text-[#FFFFFF] placeholder:text-[#C8D2E1] focus:border-[#4DA3FF] focus:outline-none";
 
 function toLocalInput(value: string): string {
   if (!value) return "";
@@ -114,15 +114,15 @@ function getScheduleStatus(banner: {
   start_date: string;
   end_date: string;
 }) {
-  if (!banner.is_active) return { label: "غیرفعال", tone: "text-[#FFFFFF]/50 bg-[#FFFFFF]/10" };
+  if (!banner.is_active) return { label: "غیرفعال", tone: "text-[#FFFFFF]/68 bg-[#FFFFFF]/10" };
   const now = Date.now();
   const start = new Date(banner.start_date).getTime();
   const end = new Date(banner.end_date).getTime();
   if (!Number.isNaN(end) && end < now) {
-    return { label: "منقضی شده", tone: "text-red-200 bg-[#263B61]/40" };
+    return { label: "منقضی شده", tone: "text-red-200 bg-[#44536D]/40" };
   }
   if (!Number.isNaN(start) && start > now) {
-    return { label: "زمان‌بندی‌شده", tone: "text-[#090D18] bg-[#4DA3FF]" };
+    return { label: "زمان‌بندی‌شده", tone: "text-[#0F1724] bg-[#4DA3FF]" };
   }
   return { label: "در حال نمایش", tone: "text-emerald-200 bg-emerald-900/50" };
 }
@@ -212,7 +212,7 @@ function PreviewImage({
 
   if (!src) {
     return (
-      <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-[#A7B1C5] text-xs bg-[#090D18]">
+      <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-[#C8D2E1] text-xs bg-[#1D2430]">
         <ImageIcon size={22} />
         تصویر انتخاب نشده
       </div>
@@ -571,7 +571,7 @@ export default function AdminBannersPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold">مدیریت بنرها و اسلایدهای صفحه اصلی</h1>
-          <p className="text-sm text-[#A7B1C5] mt-1 leading-7">
+          <p className="text-sm text-[#C8D2E1] mt-1 leading-7">
             برای هر جایگاه بنر می‌توانید چند اسلاید اضافه کنید؛ اسلایدهای فعال و
             در بازه زمانی هر جایگاه به ترتیب اولویت و با فاصله زمانی تعیین‌شده
             (پیش‌فرض ۵ ثانیه) به‌صورت خودکار و مستقل از سایر جایگاه‌ها می‌چرخند.
@@ -582,14 +582,14 @@ export default function AdminBannersPage() {
         <button
           type="button"
           onClick={() => openCreate()}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#4DA3FF] text-[#090D18] font-bold rounded-lg text-sm"
+          className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#4DA3FF] text-[#0F1724] font-bold rounded-lg text-sm"
         >
           <Plus size={18} /> اسلاید جدید
         </button>
       </div>
 
       {error && (
-        <p className="p-3 rounded-lg bg-[#263B61]/30 border border-[#263B61]/40 text-sm flex items-start gap-2">
+        <p className="p-3 rounded-lg bg-[#44536D]/30 border border-[#44536D]/40 text-sm flex items-start gap-2">
           <AlertCircle size={18} className="mt-0.5 shrink-0" />
           <span>{error}</span>
         </p>
@@ -603,7 +603,7 @@ export default function AdminBannersPage() {
 
       {form && (
         <div className="grid xl:grid-cols-[1.35fr_1fr] gap-4 items-start">
-          <div className="bg-[#101B35] rounded-xl p-4 space-y-4 min-w-0">
+          <div className="bg-[#2B3544] rounded-xl p-4 space-y-4 min-w-0">
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-bold">
                 {form.id ? `ویرایش اسلاید #${form.id}` : "ایجاد اسلاید جدید"}
@@ -611,7 +611,7 @@ export default function AdminBannersPage() {
               <button
                 type="button"
                 onClick={closeForm}
-                className="p-1.5 rounded hover:bg-[#090D18] text-[#A7B1C5] hover:text-[#FFFFFF]"
+                className="p-1.5 rounded hover:bg-[#1D2430] text-[#C8D2E1] hover:text-[#FFFFFF]"
                 aria-label="بستن فرم"
               >
                 <X size={18} />
@@ -643,7 +643,7 @@ export default function AdminBannersPage() {
                     </option>
                   ))}
                 </select>
-                <span className="block text-[10px] text-[#A7B1C5] leading-5">
+                <span className="block text-[10px] text-[#C8D2E1] leading-5">
                   {placementHint}
                 </span>
               </label>
@@ -705,7 +705,7 @@ export default function AdminBannersPage() {
                     )
                   }
                 />
-                <span className="block text-[10px] text-[#A7B1C5] leading-5">
+                <span className="block text-[10px] text-[#C8D2E1] leading-5">
                   پیش‌فرض ۵۰۰۰ میلی‌ثانیه (۵ ثانیه)؛ با ذخیره برای همه اسلایدهای
                   همین جایگاه اعمال می‌شود.
                 </span>
@@ -743,11 +743,11 @@ export default function AdminBannersPage() {
             </div>
 
             <div className="grid md:grid-cols-2 gap-3">
-              <div className="rounded-lg border border-[#263B61] p-3 space-y-2">
+              <div className="rounded-lg border border-[#44536D] p-3 space-y-2">
                 <span className="block text-xs font-medium">
                   تصویر دسکتاپ {form.id ? "" : "*"}
                 </span>
-                <div className="h-32 rounded-lg overflow-hidden border border-[#1B2944] bg-[#090D18]">
+                <div className="h-32 rounded-lg overflow-hidden border border-[#3C4A60] bg-[#1D2430]">
                   <PreviewImage
                     file={form.image_desktop_file}
                     url={form.image_desktop_url}
@@ -758,18 +758,18 @@ export default function AdminBannersPage() {
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/gif"
-                  className="block w-full text-xs text-[#FFFFFF]/80 file:mr-3 file:px-3 file:py-1.5 file:rounded file:border-0 file:bg-[#4DA3FF] file:text-[#090D18] file:font-bold"
+                  className="block w-full text-xs text-[#FFFFFF]/85 file:mr-3 file:px-3 file:py-1.5 file:rounded file:border-0 file:bg-[#4DA3FF] file:text-[#0F1724] file:font-bold"
                   onChange={(e) =>
                     setField("image_desktop_file", e.target.files?.[0] || null)
                   }
                 />
-                <span className="block text-[10px] text-[#A7B1C5]">
+                <span className="block text-[10px] text-[#C8D2E1]">
                   JPEG، PNG، WEBP یا GIF — حداکثر ۵ مگابایت
                 </span>
               </div>
-              <div className="rounded-lg border border-[#263B61] p-3 space-y-2">
+              <div className="rounded-lg border border-[#44536D] p-3 space-y-2">
                 <span className="block text-xs font-medium">تصویر موبایل (اختیاری)</span>
-                <div className="h-32 rounded-lg overflow-hidden border border-[#1B2944] bg-[#090D18]">
+                <div className="h-32 rounded-lg overflow-hidden border border-[#3C4A60] bg-[#1D2430]">
                   <PreviewImage
                     file={form.image_mobile_file}
                     url={form.image_mobile_url}
@@ -780,12 +780,12 @@ export default function AdminBannersPage() {
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/gif"
-                  className="block w-full text-xs text-[#FFFFFF]/80 file:mr-3 file:px-3 file:py-1.5 file:rounded file:border-0 file:bg-[#4DA3FF] file:text-[#090D18] file:font-bold"
+                  className="block w-full text-xs text-[#FFFFFF]/85 file:mr-3 file:px-3 file:py-1.5 file:rounded file:border-0 file:bg-[#4DA3FF] file:text-[#0F1724] file:font-bold"
                   onChange={(e) =>
                     setField("image_mobile_file", e.target.files?.[0] || null)
                   }
                 />
-                <span className="block text-[10px] text-[#A7B1C5]">
+                <span className="block text-[10px] text-[#C8D2E1]">
                   اگر انتخاب نشود، در موبایل همان تصویر دسکتاپ نمایش داده می‌شود.
                 </span>
               </div>
@@ -812,33 +812,33 @@ export default function AdminBannersPage() {
                 type="button"
                 disabled={busy}
                 onClick={save}
-                className="px-5 py-2.5 bg-[#4DA3FF] text-[#090D18] rounded-lg font-bold text-sm disabled:opacity-50"
+                className="px-5 py-2.5 bg-[#4DA3FF] text-[#0F1724] rounded-lg font-bold text-sm disabled:opacity-50"
               >
                 {busy ? "در حال ذخیره..." : form.is_active ? "ذخیره و انتشار" : "ذخیره پیش‌نویس"}
               </button>
               <button
                 type="button"
                 onClick={closeForm}
-                className="px-4 py-2.5 border border-[#263B61] rounded-lg text-sm hover:border-[#4DA3FF]"
+                className="px-4 py-2.5 border border-[#44536D] rounded-lg text-sm hover:border-[#4DA3FF]"
               >
                 انصراف
               </button>
             </div>
           </div>
 
-          <div className="bg-[#101B35] rounded-xl p-4 space-y-3 xl:sticky xl:top-24">
+          <div className="bg-[#2B3544] rounded-xl p-4 space-y-3 xl:sticky xl:top-24">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-bold text-sm flex items-center gap-2">
                 <Eye size={17} className="text-[#4DA3FF]" /> پیش‌نمایش اسلایدها قبل از انتشار
               </h2>
-              <div className="flex rounded-lg overflow-hidden border border-[#263B61]">
+              <div className="flex rounded-lg overflow-hidden border border-[#44536D]">
                 <button
                   type="button"
                   onClick={() => setPreviewMode("desktop")}
                   className={`px-3 py-1 text-[11px] ${
                     previewMode === "desktop"
-                      ? "bg-[#4DA3FF] text-[#090D18] font-bold"
-                      : "text-[#FFFFFF]/70"
+                      ? "bg-[#4DA3FF] text-[#0F1724] font-bold"
+                      : "text-[#FFFFFF]/78"
                   }`}
                 >
                   دسکتاپ
@@ -848,8 +848,8 @@ export default function AdminBannersPage() {
                   onClick={() => setPreviewMode("mobile")}
                   className={`px-3 py-1 text-[11px] ${
                     previewMode === "mobile"
-                      ? "bg-[#4DA3FF] text-[#090D18] font-bold"
-                      : "text-[#FFFFFF]/70"
+                      ? "bg-[#4DA3FF] text-[#0F1724] font-bold"
+                      : "text-[#FFFFFF]/78"
                   }`}
                 >
                   موبایل
@@ -858,7 +858,7 @@ export default function AdminBannersPage() {
             </div>
 
             <div className="flex flex-wrap gap-2 text-[10px]">
-              <span className="px-2 py-1 rounded bg-[#090D18] border border-[#263B61]">
+              <span className="px-2 py-1 rounded bg-[#1D2430] border border-[#44536D]">
                 {PLACEMENT_LABELS[form.placement] || form.placement}
               </span>
               {previewSchedule && (
@@ -866,10 +866,10 @@ export default function AdminBannersPage() {
                   {previewSchedule.label}
                 </span>
               )}
-              <span className="px-2 py-1 rounded bg-[#090D18] border border-[#263B61]">
+              <span className="px-2 py-1 rounded bg-[#1D2430] border border-[#44536D]">
                 ترتیب: {Number(form.priority || 0).toLocaleString("fa-IR")}
               </span>
-              <span className="px-2 py-1 rounded bg-[#090D18] border border-[#263B61]">
+              <span className="px-2 py-1 rounded bg-[#1D2430] border border-[#44536D]">
                 {previewSlides.length.toLocaleString("fa-IR")} اسلاید در جایگاه
               </span>
             </div>
@@ -884,8 +884,8 @@ export default function AdminBannersPage() {
                       onClick={() => setPreviewIndex(index)}
                       className={`px-2 py-1 rounded text-[10px] border max-w-full truncate ${
                         index === previewIndex
-                          ? "bg-[#4DA3FF] text-[#090D18] border-[#4DA3FF] font-bold"
-                          : "bg-[#090D18] text-[#FFFFFF]/75 border-[#263B61]"
+                          ? "bg-[#4DA3FF] text-[#0F1724] border-[#4DA3FF] font-bold"
+                          : "bg-[#1D2430] text-[#FFFFFF]/80 border-[#44536D]"
                       }`}
                     >
                       {index + 1}. {slide.title}
@@ -894,12 +894,12 @@ export default function AdminBannersPage() {
                   ))}
                 </div>
                 {activePreview && (
-                  <div className="flex items-center justify-between gap-2 text-[10px] text-[#A7B1C5]">
+                  <div className="flex items-center justify-between gap-2 text-[10px] text-[#C8D2E1]">
                     <button
                       type="button"
                       onClick={previewPrev}
                       disabled={previewSlides.length <= 1}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#263B61] disabled:opacity-40"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#44536D] disabled:opacity-40"
                     >
                       <ChevronRight size={13} /> قبلی
                     </button>
@@ -912,7 +912,7 @@ export default function AdminBannersPage() {
                       type="button"
                       onClick={previewNext}
                       disabled={previewSlides.length <= 1}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#263B61] disabled:opacity-40"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#44536D] disabled:opacity-40"
                     >
                       بعدی <ChevronLeft size={13} />
                     </button>
@@ -925,7 +925,7 @@ export default function AdminBannersPage() {
               {previewMode === "desktop" ? (
                 <div className="w-full">
                   {isHero && (
-                    <div className="relative aspect-[16/7] rounded-lg overflow-hidden border border-[#263B61] bg-[#090D18]">
+                    <div className="relative aspect-[16/7] rounded-lg overflow-hidden border border-[#44536D] bg-[#1D2430]">
                       <PreviewImage
                         file={activePreview?.desktopFile || null}
                         url={previewDesktopUrl}
@@ -946,7 +946,7 @@ export default function AdminBannersPage() {
                           </span>
                         )}
                         {previewLink && (
-                          <span className="mt-1 inline-flex items-center px-3 py-1.5 bg-[#4DA3FF] text-[#090D18] text-[10px] font-bold rounded">
+                          <span className="mt-1 inline-flex items-center px-3 py-1.5 bg-[#4DA3FF] text-[#0F1724] text-[10px] font-bold rounded">
                             {previewButton}
                           </span>
                         )}
@@ -954,7 +954,7 @@ export default function AdminBannersPage() {
                     </div>
                   )}
                   {isPromo && (
-                    <div className="relative aspect-[16/8] rounded-lg overflow-hidden border border-[#263B61] bg-[#090D18]">
+                    <div className="relative aspect-[16/8] rounded-lg overflow-hidden border border-[#44536D] bg-[#1D2430]">
                       <PreviewImage
                         file={activePreview?.desktopFile || null}
                         url={previewDesktopUrl}
@@ -980,7 +980,7 @@ export default function AdminBannersPage() {
                     </div>
                   )}
                   {isEditorial && (
-                    <div className="grid grid-cols-2 aspect-[16/8] rounded-lg overflow-hidden border border-[#263B61] bg-[#090D18]">
+                    <div className="grid grid-cols-2 aspect-[16/8] rounded-lg overflow-hidden border border-[#44536D] bg-[#1D2430]">
                       <div className="relative">
                         <PreviewImage
                           file={activePreview?.desktopFile || null}
@@ -989,7 +989,7 @@ export default function AdminBannersPage() {
                           className="w-full h-full object-cover"
                         />
                       </div>
-                      <div className="p-4 flex flex-col justify-center items-start gap-2 text-right bg-[#090D18]">
+                      <div className="p-4 flex flex-col justify-center items-start gap-2 text-right bg-[#1D2430]">
                         <span className="text-[9px] tracking-[0.18em] text-[#4DA3FF]">
                           KATONI PURE EDITORIAL
                         </span>
@@ -1013,7 +1013,7 @@ export default function AdminBannersPage() {
               ) : (
                 <div className="w-[190px]">
                   <div
-                    className={`relative rounded-[22px] overflow-hidden border-4 border-[#090D18] bg-[#090D18] ${
+                    className={`relative rounded-[22px] overflow-hidden border-4 border-[#1D2430] bg-[#1D2430] ${
                       isEditorial ? "aspect-[3/4]" : "aspect-[9/14]"
                     }`}
                   >
@@ -1047,7 +1047,7 @@ export default function AdminBannersPage() {
                         </span>
                       )}
                       {previewLink && (
-                        <span className="inline-flex mt-1 px-3 py-1.5 bg-[#4DA3FF] text-[#090D18] text-[9px] font-bold rounded">
+                        <span className="inline-flex mt-1 px-3 py-1.5 bg-[#4DA3FF] text-[#0F1724] text-[9px] font-bold rounded">
                           {previewButton}
                         </span>
                       )}
@@ -1057,7 +1057,7 @@ export default function AdminBannersPage() {
               )}
             </div>
 
-            <p className="text-[10px] text-[#A7B1C5] leading-5">
+            <p className="text-[10px] text-[#C8D2E1] leading-5">
               این پیش‌نمایش اسلایدهای فعال همان جایگاه را همراه با تغییرات فعلی
               فرم نشان می‌دهد؛ پس از ذخیره، اسلاید در صورت فعال بودن و قرار گرفتن
               در بازه زمانی روی صفحه اصلی نمایش داده می‌شود.
@@ -1068,7 +1068,7 @@ export default function AdminBannersPage() {
 
       <div className="space-y-4">
         {loading && rows.length === 0 ? (
-          <div className="bg-[#101B35] rounded-xl p-4 text-sm text-[#A7B1C5]">
+          <div className="bg-[#2B3544] rounded-xl p-4 text-sm text-[#C8D2E1]">
             در حال دریافت اسلایدها...
           </div>
         ) : (
@@ -1079,28 +1079,28 @@ export default function AdminBannersPage() {
             return (
               <div
                 key={group.value}
-                className="bg-[#101B35] rounded-xl overflow-hidden border border-[#1B2944]"
+                className="bg-[#2B3544] rounded-xl overflow-hidden border border-[#3C4A60]"
               >
-                <div className="p-4 border-b border-[#1B2944] flex flex-wrap items-start justify-between gap-3">
+                <div className="p-4 border-b border-[#3C4A60] flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="font-bold flex flex-wrap items-center gap-2">
                       {group.label}
-                      <span className="text-[10px] font-normal px-2 py-0.5 rounded bg-[#090D18] border border-[#263B61] text-[#FFFFFF]/75">
+                      <span className="text-[10px] font-normal px-2 py-0.5 rounded bg-[#1D2430] border border-[#44536D] text-[#FFFFFF]/80">
                         {group.slides.length.toLocaleString("fa-IR")} اسلاید
                       </span>
                     </h2>
-                    <p className="text-[11px] text-[#A7B1C5] mt-1 leading-6">
+                    <p className="text-[11px] text-[#C8D2E1] mt-1 leading-6">
                       {group.hint}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[10px] px-2 py-1 rounded bg-[#090D18] border border-[#263B61] text-[#FFFFFF]/70">
+                    <span className="text-[10px] px-2 py-1 rounded bg-[#1D2430] border border-[#44536D] text-[#FFFFFF]/78">
                       چرخش: {interval.toLocaleString("fa-IR")} میلی‌ثانیه
                     </span>
                     <button
                       type="button"
                       onClick={() => openCreate(group.value)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#4DA3FF] text-[#090D18] font-bold text-xs"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#4DA3FF] text-[#0F1724] font-bold text-xs"
                     >
                       <Plus size={15} /> افزودن اسلاید
                     </button>
@@ -1108,14 +1108,14 @@ export default function AdminBannersPage() {
                 </div>
 
                 {group.slides.length === 0 ? (
-                  <p className="p-4 text-sm text-[#A7B1C5]">
+                  <p className="p-4 text-sm text-[#C8D2E1]">
                     هنوز اسلایدی برای این جایگاه ثبت نشده است.
                   </p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm text-right min-w-[980px]">
                       <thead>
-                        <tr className="text-xs text-[#A7B1C5] border-b border-[#1B2944]">
+                        <tr className="text-xs text-[#C8D2E1] border-b border-[#3C4A60]">
                           <th className="p-3">ترتیب</th>
                           <th className="p-3">تصاویر</th>
                           <th className="p-3">عنوان</th>
@@ -1130,9 +1130,9 @@ export default function AdminBannersPage() {
                           return (
                             <tr
                               key={banner.id}
-                              className="border-b border-[#2A2C25] align-top"
+                              className="border-b border-[#3C4A60] align-top"
                             >
-                              <td className="p-3 text-xs text-[#FFFFFF]/80 whitespace-nowrap">
+                              <td className="p-3 text-xs text-[#FFFFFF]/85 whitespace-nowrap">
                                 <div className="flex items-center gap-1">
                                   <button
                                     type="button"
@@ -1140,7 +1140,7 @@ export default function AdminBannersPage() {
                                     onClick={() =>
                                       moveSlide(group.value, banner, -1)
                                     }
-                                    className="p-1 rounded border border-[#263B61] disabled:opacity-30"
+                                    className="p-1 rounded border border-[#44536D] disabled:opacity-30"
                                     aria-label="انتقال به بالا"
                                   >
                                     <ArrowUp size={13} />
@@ -1153,7 +1153,7 @@ export default function AdminBannersPage() {
                                     onClick={() =>
                                       moveSlide(group.value, banner, 1)
                                     }
-                                    className="p-1 rounded border border-[#263B61] disabled:opacity-30"
+                                    className="p-1 rounded border border-[#44536D] disabled:opacity-30"
                                     aria-label="انتقال به پایین"
                                   >
                                     <ArrowDown size={13} />
@@ -1165,7 +1165,7 @@ export default function AdminBannersPage() {
                               </td>
                               <td className="p-3">
                                 <div className="flex items-start gap-2">
-                                  <div className="w-24 h-14 rounded-lg overflow-hidden border border-[#263B61] bg-[#090D18]">
+                                  <div className="w-24 h-14 rounded-lg overflow-hidden border border-[#44536D] bg-[#1D2430]">
                                     {banner.image_desktop ? (
                                       <Image
                                         src={banner.image_desktop}
@@ -1176,12 +1176,12 @@ export default function AdminBannersPage() {
                                         className="w-full h-full object-cover"
                                       />
                                     ) : (
-                                      <div className="w-full h-full grid place-items-center text-[#A7B1C5]">
+                                      <div className="w-full h-full grid place-items-center text-[#C8D2E1]">
                                         <ImageIcon size={16} />
                                       </div>
                                     )}
                                   </div>
-                                  <div className="w-9 h-14 rounded-md overflow-hidden border border-[#263B61] bg-[#090D18]">
+                                  <div className="w-9 h-14 rounded-md overflow-hidden border border-[#44536D] bg-[#1D2430]">
                                     {banner.image_mobile ? (
                                       <Image
                                         src={banner.image_mobile}
@@ -1192,7 +1192,7 @@ export default function AdminBannersPage() {
                                         className="w-full h-full object-cover"
                                       />
                                     ) : (
-                                      <div className="w-full h-full grid place-items-center text-[#A7B1C5]">
+                                      <div className="w-full h-full grid place-items-center text-[#C8D2E1]">
                                         <ImageIcon size={12} />
                                       </div>
                                     )}
@@ -1202,7 +1202,7 @@ export default function AdminBannersPage() {
                               <td className="p-3">
                                 <div className="font-medium">{banner.title}</div>
                                 {banner.display_title && (
-                                  <div className="text-[11px] text-[#A7B1C5] mt-0.5">
+                                  <div className="text-[11px] text-[#C8D2E1] mt-0.5">
                                     نمایشی: {banner.display_title}
                                   </div>
                                 )}
@@ -1215,7 +1215,7 @@ export default function AdminBannersPage() {
                                   </div>
                                 )}
                               </td>
-                              <td className="p-3 text-[11px] leading-6 text-[#FFFFFF]/80">
+                              <td className="p-3 text-[11px] leading-6 text-[#FFFFFF]/85">
                                 <div>از: {formatDate(banner.start_date)}</div>
                                 <div>تا: {formatDate(banner.end_date)}</div>
                               </td>
@@ -1234,7 +1234,7 @@ export default function AdminBannersPage() {
                                       className={`px-2 py-1 rounded text-[10px] border disabled:opacity-50 ${
                                         banner.is_active
                                           ? "border-emerald-700/50 text-emerald-200 bg-emerald-900/30"
-                                          : "border-[#263B61] text-[#FFFFFF]/65"
+                                          : "border-[#44536D] text-[#FFFFFF]/75"
                                       }`}
                                     >
                                       {banner.is_active

@@ -77,7 +77,7 @@ const toLocalInput = (value?: string | null) => {
 };
 
 const inputCls =
-  "w-full px-3 py-2.5 rounded-lg bg-[#090D18] border border-[#263B61] text-sm text-[#FFFFFF] placeholder:text-[#777] focus:border-[#4DA3FF] focus:outline-none";
+  "w-full px-3 py-2.5 rounded-lg bg-[#1D2430] border border-[#44536D] text-sm text-[#FFFFFF] placeholder:text-[#AAB7C9] focus:border-[#4DA3FF] focus:outline-none";
 
 const errorMessage = (err: unknown, fallback: string): string =>
   getResponseErrorMessage(err) || fallback;
@@ -226,9 +226,9 @@ export default function AdminOrderDetailPage() {
 
   if (loading) {
     return (
-      <div className="bg-[#101B35] border border-[#1B2944] rounded-xl p-10 flex flex-col items-center gap-3">
+      <div className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-10 flex flex-col items-center gap-3">
         <span className="w-8 h-8 rounded-full border-2 border-[#4DA3FF]/25 border-t-[#4DA3FF] animate-spin" />
-        <p className="text-xs text-[#FFFFFF]/60">در حال دریافت جزئیات سفارش...</p>
+        <p className="text-xs text-[#FFFFFF]/72">در حال دریافت جزئیات سفارش...</p>
       </div>
     );
   }
@@ -240,7 +240,7 @@ export default function AdminOrderDetailPage() {
           <ArrowRight size={14} />
           بازگشت به سفارش‌ها
         </Link>
-        <div className="p-4 rounded-xl bg-[#263B61]/20 border border-[#263B61]/40 text-sm text-[#FFD4DC]">
+        <div className="p-4 rounded-xl bg-[#44536D]/20 border border-[#44536D]/40 text-sm text-[#FFD4DC]">
           {loadError || "سفارش یافت نشد."}
         </div>
       </div>
@@ -272,7 +272,7 @@ export default function AdminOrderDetailPage() {
               {order.payment_status_label || PAYMENT_LABELS[order.payment_status] || order.payment_status}
             </span>
           </div>
-          <p className="text-[11px] text-[#FFFFFF]/55">
+          <p className="text-[11px] text-[#FFFFFF]/70">
             ثبت‌شده در {formatDate(order.created_at)}
             {order.paid_at ? ` • تایید پرداخت: ${formatDate(order.paid_at)}` : ""}
           </p>
@@ -280,14 +280,14 @@ export default function AdminOrderDetailPage() {
         <button
           type="button"
           onClick={load}
-          className="px-3 py-2 rounded-lg bg-[#101B35] border border-[#1B2944] text-xs text-[#FFFFFF]/80 hover:border-[#4DA3FF] transition"
+          className="px-3 py-2 rounded-lg bg-[#2B3544] border border-[#3C4A60] text-xs text-[#FFFFFF]/85 hover:border-[#4DA3FF] transition"
         >
           به‌روزرسانی
         </button>
       </div>
 
       {error && (
-        <div className="p-3 rounded-lg bg-[#263B61]/20 border border-[#263B61]/40 text-sm text-[#FFD4DC] flex items-center gap-2">
+        <div className="p-3 rounded-lg bg-[#44536D]/20 border border-[#44536D]/40 text-sm text-[#FFD4DC] flex items-center gap-2">
           <AlertCircle size={16} />
           <span>{error}</span>
         </div>
@@ -300,14 +300,14 @@ export default function AdminOrderDetailPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
-          <section className="bg-[#101B35] border border-[#1B2944] rounded-xl p-5">
+          <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
             <h2 className="text-sm font-bold text-[#FFFFFF] mb-4 flex items-center gap-2">
               <Package size={16} className="text-[#4DA3FF]" />
               اقلام سفارش
             </h2>
-            <div className="overflow-x-auto rounded-lg border border-[#1B2944]">
+            <div className="overflow-x-auto rounded-lg border border-[#3C4A60]">
               <table className="w-full text-xs text-right min-w-[620px]">
-                <thead className="bg-[#090D18]/60 text-[10px] text-[#FFFFFF]/55">
+                <thead className="bg-[#1D2430]/60 text-[10px] text-[#FFFFFF]/70">
                   <tr>
                     <th className="p-3 font-medium">محصول</th>
                     <th className="p-3 font-medium">رنگ</th>
@@ -319,12 +319,12 @@ export default function AdminOrderDetailPage() {
                 </thead>
                 <tbody>
                   {(order.items || []).map((item) => (
-                    <tr key={item.id} className="border-t border-[#1B2944]">
+                    <tr key={item.id} className="border-t border-[#3C4A60]">
                       <td className="p-3 text-[#FFFFFF]">{item.product_name_snapshot || item.product_name || "—"}</td>
-                      <td className="p-3 text-[#FFFFFF]/70">{item.color || "—"}</td>
-                      <td className="p-3 text-[#FFFFFF]/70">{item.size || "—"}</td>
-                      <td className="p-3 text-[#FFFFFF]/70">{item.quantity.toLocaleString("fa-IR")}</td>
-                      <td className="p-3 text-[#FFFFFF]/70">{formatPrice(item.unit_price)}</td>
+                      <td className="p-3 text-[#FFFFFF]/78">{item.color || "—"}</td>
+                      <td className="p-3 text-[#FFFFFF]/78">{item.size || "—"}</td>
+                      <td className="p-3 text-[#FFFFFF]/78">{item.quantity.toLocaleString("fa-IR")}</td>
+                      <td className="p-3 text-[#FFFFFF]/78">{formatPrice(item.unit_price)}</td>
                       <td className="p-3 text-[#4DA3FF] font-bold">{formatPrice(item.total_price)}</td>
                     </tr>
                   ))}
@@ -332,11 +332,11 @@ export default function AdminOrderDetailPage() {
               </table>
             </div>
             <div className="mt-4 mr-auto max-w-xs space-y-2 text-xs">
-              <div className="flex justify-between text-[#FFFFFF]/60">
+              <div className="flex justify-between text-[#FFFFFF]/72">
                 <span>جمع کالاها</span>
                 <span>{formatPrice(order.subtotal ?? itemsTotal)}</span>
               </div>
-              <div className="flex justify-between text-[#FFFFFF]/60">
+              <div className="flex justify-between text-[#FFFFFF]/72">
                 <span>هزینه ارسال</span>
                 <span>{order.shipping_cost === 0 ? "رایگان" : formatPrice(order.shipping_cost || 0)}</span>
               </div>
@@ -346,14 +346,14 @@ export default function AdminOrderDetailPage() {
                   <span>- {formatPrice(order.discount_amount)}</span>
                 </div>
               )}
-              <div className="flex justify-between pt-2 border-t border-[#1B2944] text-[#FFFFFF] font-bold">
+              <div className="flex justify-between pt-2 border-t border-[#3C4A60] text-[#FFFFFF] font-bold">
                 <span>مبلغ نهایی</span>
                 <span className="text-[#4DA3FF]">{formatPrice(order.total_amount)}</span>
               </div>
             </div>
           </section>
 
-          <section className="bg-[#101B35] border border-[#1B2944] rounded-xl p-5">
+          <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
             <h2 className="text-sm font-bold text-[#FFFFFF] mb-4 flex items-center gap-2">
               <Check size={16} className="text-[#4DA3FF]" />
               تایم‌لاین وضعیت
@@ -365,20 +365,20 @@ export default function AdminOrderDetailPage() {
                   className={`rounded-lg border p-3 ${
                     step.completed
                       ? "border-[#4DA3FF]/35 bg-[#4DA3FF]/5"
-                      : "border-[#1B2944] bg-[#090D18]/30 opacity-55"
+                      : "border-[#3C4A60] bg-[#1D2430]/30 opacity-55"
                   } ${step.current ? "ring-1 ring-[#4DA3FF]/60" : ""}`}
                 >
                   <div className="flex items-center gap-2 mb-1.5">
                     <span className={`w-5 h-5 rounded-full grid place-items-center border ${
                       step.completed
-                        ? "bg-[#4DA3FF] border-[#4DA3FF] text-[#090D18]"
-                        : "border-[#263B61] text-transparent"
+                        ? "bg-[#4DA3FF] border-[#4DA3FF] text-[#0F1724]"
+                        : "border-[#44536D] text-transparent"
                     }`}>
                       <Check size={11} />
                     </span>
                     <b className="text-[11px] text-[#FFFFFF]">{step.label}</b>
                   </div>
-                  <small className="text-[9px] text-[#FFFFFF]/55">
+                  <small className="text-[9px] text-[#FFFFFF]/70">
                     {step.at ? formatDate(step.at) : step.completed ? "انجام شده" : "در انتظار"}
                   </small>
                 </div>
@@ -386,7 +386,7 @@ export default function AdminOrderDetailPage() {
             </div>
           </section>
 
-          <section className="bg-[#101B35] border border-[#1B2944] rounded-xl p-5">
+          <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
             <h2 className="text-sm font-bold text-[#FFFFFF] mb-4 flex items-center gap-2">
               <History size={16} className="text-[#4DA3FF]" />
               تاریخچه تغییر وضعیت (غیرقابل ویرایش)
@@ -403,11 +403,11 @@ export default function AdminOrderDetailPage() {
                             ? `${STATUS_OPTIONS.find(([k]) => k === item.from_status)?.[1] || item.from_status} ← ${item.to_status_label || STATUS_OPTIONS.find(([k]) => k === item.to_status)?.[1] || item.to_status}`
                             : item.to_status_label || STATUS_OPTIONS.find(([k]) => k === item.to_status)?.[1] || item.to_status}
                         </b>
-                        <small className="text-[10px] text-[#FFFFFF]/45">{formatDate(item.created_at)}</small>
+                        <small className="text-[10px] text-[#FFFFFF]/65">{formatDate(item.created_at)}</small>
                       </div>
-                      {item.note && <p className="text-[11px] text-[#FFFFFF]/65 mt-1">{item.note}</p>}
+                      {item.note && <p className="text-[11px] text-[#FFFFFF]/75 mt-1">{item.note}</p>}
                       {(item.changed_by_name || item.changed_by_mobile) && (
-                        <p className="text-[10px] text-[#FFFFFF]/40 mt-1" dir="auto">
+                        <p className="text-[10px] text-[#FFFFFF]/62 mt-1" dir="auto">
                           تغییردهنده: {item.changed_by_name || item.changed_by_mobile}
                           {item.changed_by_name && item.changed_by_mobile ? ` (${item.changed_by_mobile})` : ""}
                         </p>
@@ -417,28 +417,28 @@ export default function AdminOrderDetailPage() {
                 ))}
               </ol>
             ) : (
-              <p className="text-xs text-[#FFFFFF]/50">تاریخچه‌ای ثبت نشده است.</p>
+              <p className="text-xs text-[#FFFFFF]/68">تاریخچه‌ای ثبت نشده است.</p>
             )}
           </section>
         </div>
 
         <div className="space-y-6">
-          <section className="bg-[#101B35] border border-[#1B2944] rounded-xl p-5">
+          <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
             <h2 className="text-sm font-bold text-[#FFFFFF] mb-4 flex items-center gap-2">
               <User size={16} className="text-[#4DA3FF]" />
               مشتری و نشانی تحویل
             </h2>
             <dl className="space-y-2.5 text-[11px]">
-              <div><dt className="text-[#FFFFFF]/45">مشتری</dt><dd className="text-[#FFFFFF] mt-0.5">{order.user_name || order.guest_name || "مشتری مهمان"}</dd></div>
-              <div><dt className="text-[#FFFFFF]/45">موبایل</dt><dd className="text-[#FFFFFF] mt-0.5" dir="ltr">{order.user_mobile || order.guest_mobile || "—"}</dd></div>
-              {order.user_email && <div><dt className="text-[#FFFFFF]/45">ایمیل</dt><dd className="text-[#FFFFFF] mt-0.5" dir="ltr">{order.user_email}</dd></div>}
-              <div><dt className="text-[#FFFFFF]/45">گیرنده</dt><dd className="text-[#FFFFFF] mt-0.5">{order.guest_name || "—"}</dd></div>
-              <div><dt className="text-[#FFFFFF]/45">استان / شهر</dt><dd className="text-[#FFFFFF] mt-0.5">{[order.guest_province, order.guest_city].filter(Boolean).join(" / ") || "—"}</dd></div>
-              <div><dt className="text-[#FFFFFF]/45">نشانی</dt><dd className="text-[#FFFFFF] mt-0.5 leading-7">{order.guest_address || "—"}</dd></div>
-              <div><dt className="text-[#FFFFFF]/45">کد پستی</dt><dd className="text-[#FFFFFF] mt-0.5" dir="ltr">{order.guest_postal_code || "—"}</dd></div>
-              <div><dt className="text-[#FFFFFF]/45">وضعیت موجودی</dt><dd className="text-[#FFFFFF] mt-0.5">{order.inventory_state || "—"}</dd></div>
+              <div><dt className="text-[#FFFFFF]/65">مشتری</dt><dd className="text-[#FFFFFF] mt-0.5">{order.user_name || order.guest_name || "مشتری مهمان"}</dd></div>
+              <div><dt className="text-[#FFFFFF]/65">موبایل</dt><dd className="text-[#FFFFFF] mt-0.5" dir="ltr">{order.user_mobile || order.guest_mobile || "—"}</dd></div>
+              {order.user_email && <div><dt className="text-[#FFFFFF]/65">ایمیل</dt><dd className="text-[#FFFFFF] mt-0.5" dir="ltr">{order.user_email}</dd></div>}
+              <div><dt className="text-[#FFFFFF]/65">گیرنده</dt><dd className="text-[#FFFFFF] mt-0.5">{order.guest_name || "—"}</dd></div>
+              <div><dt className="text-[#FFFFFF]/65">استان / شهر</dt><dd className="text-[#FFFFFF] mt-0.5">{[order.guest_province, order.guest_city].filter(Boolean).join(" / ") || "—"}</dd></div>
+              <div><dt className="text-[#FFFFFF]/65">نشانی</dt><dd className="text-[#FFFFFF] mt-0.5 leading-7">{order.guest_address || "—"}</dd></div>
+              <div><dt className="text-[#FFFFFF]/65">کد پستی</dt><dd className="text-[#FFFFFF] mt-0.5" dir="ltr">{order.guest_postal_code || "—"}</dd></div>
+              <div><dt className="text-[#FFFFFF]/65">وضعیت موجودی</dt><dd className="text-[#FFFFFF] mt-0.5">{order.inventory_state || "—"}</dd></div>
               {order.cancellation_reason && (
-                <div><dt className="text-[#FFFFFF]/45">دلیل لغو</dt><dd className="text-[#FFC5CF] mt-0.5 leading-7">{order.cancellation_reason}</dd></div>
+                <div><dt className="text-[#FFFFFF]/65">دلیل لغو</dt><dd className="text-[#FFC5CF] mt-0.5 leading-7">{order.cancellation_reason}</dd></div>
               )}
             </dl>
             {order.user && (
@@ -451,15 +451,15 @@ export default function AdminOrderDetailPage() {
             )}
           </section>
 
-          <section className="bg-[#101B35] border border-[#1B2944] rounded-xl p-5">
+          <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
             <h2 className="text-sm font-bold text-[#FFFFFF] mb-4 flex items-center gap-2">
               <Truck size={16} className="text-[#4DA3FF]" />
               اطلاعات ارسال و رهگیری
             </h2>
             {order.shipment?.tracking_code && (
-              <div className="mb-4 p-3 rounded-lg bg-[#090D18] border border-[#4DA3FF]/25 space-y-2">
+              <div className="mb-4 p-3 rounded-lg bg-[#1D2430] border border-[#4DA3FF]/25 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <small className="text-[10px] text-[#FFFFFF]/50">کد رهگیری ثبت‌شده</small>
+                  <small className="text-[10px] text-[#FFFFFF]/68">کد رهگیری ثبت‌شده</small>
                   <button
                     type="button"
                     onClick={copyTracking}
@@ -471,7 +471,7 @@ export default function AdminOrderDetailPage() {
                 </div>
                 <b className="block text-sm text-[#FFFFFF] font-mono" dir="ltr">{order.shipment.tracking_code}</b>
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="text-[10px] text-[#FFFFFF]/55">{order.shipment.carrier_label}</span>
+                  <span className="text-[10px] text-[#FFFFFF]/70">{order.shipment.carrier_label}</span>
                   {order.shipment.tracking_url && (
                     <a
                       href={order.shipment.tracking_url}
@@ -487,7 +487,7 @@ export default function AdminOrderDetailPage() {
               </div>
             )}
             <form onSubmit={saveShipment} className="space-y-3">
-              <label className="block text-[11px] text-[#FFFFFF]/70 space-y-1.5">
+              <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
                 <span>شرکت حمل‌ونقل</span>
                 <select
                   className={inputCls}
@@ -499,7 +499,7 @@ export default function AdminOrderDetailPage() {
                   ))}
                 </select>
               </label>
-              <label className="block text-[11px] text-[#FFFFFF]/70 space-y-1.5">
+              <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
                 <span>کد رهگیری پستی</span>
                 <input
                   dir="ltr"
@@ -509,7 +509,7 @@ export default function AdminOrderDetailPage() {
                   onChange={(e) => setShipmentForm({ ...shipmentForm, tracking_code: e.target.value })}
                 />
               </label>
-              <label className="block text-[11px] text-[#FFFFFF]/70 space-y-1.5">
+              <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
                 <span>تاریخ ارسال</span>
                 <input
                   type="datetime-local"
@@ -519,7 +519,7 @@ export default function AdminOrderDetailPage() {
                   onChange={(e) => setShipmentForm({ ...shipmentForm, shipped_at: e.target.value })}
                 />
               </label>
-              <label className="block text-[11px] text-[#FFFFFF]/70 space-y-1.5">
+              <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
                 <span>توضیحات ارسال (نمایش به مشتری)</span>
                 <textarea
                   rows={2}
@@ -531,7 +531,7 @@ export default function AdminOrderDetailPage() {
               <button
                 type="submit"
                 disabled={savingShipment}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#4DA3FF] text-[#090D18] text-xs font-bold disabled:opacity-50 hover:opacity-90 transition"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#4DA3FF] text-[#0F1724] text-xs font-bold disabled:opacity-50 hover:opacity-90 transition"
               >
                 <Save size={14} />
                 {savingShipment ? "در حال ذخیره..." : "ذخیره اطلاعات ارسال"}
@@ -539,10 +539,10 @@ export default function AdminOrderDetailPage() {
             </form>
           </section>
 
-          <section className="bg-[#101B35] border border-[#1B2944] rounded-xl p-5">
+          <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
             <h2 className="text-sm font-bold text-[#FFFFFF] mb-4">تغییر وضعیت سفارش</h2>
             <form onSubmit={saveStatus} className="space-y-3">
-              <label className="block text-[11px] text-[#FFFFFF]/70 space-y-1.5">
+              <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
                 <span>وضعیت جدید</span>
                 <select
                   className={inputCls}
@@ -555,7 +555,7 @@ export default function AdminOrderDetailPage() {
                 </select>
               </label>
               {statusForm.status === "cancelled" && (
-                <label className="block text-[11px] text-[#FFFFFF]/70 space-y-1.5">
+                <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
                   <span>دلیل لغو</span>
                   <textarea
                     rows={2}
@@ -565,7 +565,7 @@ export default function AdminOrderDetailPage() {
                   />
                 </label>
               )}
-              <label className="block text-[11px] text-[#FFFFFF]/70 space-y-1.5">
+              <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
                 <span>توضیح این تغییر (در تاریخچه ثبت می‌شود)</span>
                 <input
                   className={inputCls}
@@ -590,7 +590,7 @@ export default function AdminOrderDetailPage() {
             </form>
           </section>
 
-          <section className="bg-[#101B35] border border-[#1B2944] rounded-xl p-5">
+          <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
             <h2 className="text-sm font-bold text-[#FFFFFF] mb-4">توضیحات داخلی مدیر</h2>
             <textarea
               rows={3}
@@ -603,7 +603,7 @@ export default function AdminOrderDetailPage() {
               type="button"
               onClick={saveAdminNote}
               disabled={savingNote}
-              className="mt-3 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#090D18] border border-[#263B61] text-xs text-[#FFFFFF]/80 disabled:opacity-50 hover:border-[#4DA3FF] transition"
+              className="mt-3 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#1D2430] border border-[#44536D] text-xs text-[#FFFFFF]/85 disabled:opacity-50 hover:border-[#4DA3FF] transition"
             >
               <Save size={14} />
               {savingNote ? "در حال ذخیره..." : "ذخیره توضیحات"}
