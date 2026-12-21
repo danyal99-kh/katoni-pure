@@ -10,12 +10,13 @@
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models, transaction
 from django.db.models import F
 from django.db.models.functions import Greatest
 from django.utils import timezone
 from django.utils.text import slugify
+import re
 
 
 class Category(models.Model):
@@ -374,6 +375,17 @@ class ProductVariant(models.Model):
         verbose_name="محصول",
     )
     color = models.CharField(max_length=60, verbose_name="رنگ")
+    color_hex = models.CharField(
+        max_length=7,
+        default="#CCCCCC",
+        validators=[
+            RegexValidator(
+                regex=r"^#[0-9A-Fa-f]{6}$",
+                message="کد رنگ HEX باید به شکل #RRGGBB باشد.",
+            )
+        ],
+        verbose_name="کد رنگ HEX",
+    )
     size = models.CharField(max_length=20, verbose_name="سایز")
     sku = models.CharField(max_length=60, unique=True, verbose_name="شناسه کالا (SKU)")
     stock = models.PositiveIntegerField(default=0, verbose_name="موجودی")
@@ -396,6 +408,10 @@ class ProductVariant(models.Model):
 
     def clean(self):
         super().clean()
+        if not re.match(r"^#[0-9A-Fa-f]{6}$", str(self.color_hex or "")):
+            raise ValidationError(
+                {"color_hex": "کد رنگ HEX باید به شکل #RRGGBB باشد."}
+            )
         if self.stock < self.reserved_stock:
             raise ValidationError({"stock": "موجودی کل نمی‌تواند کمتر از موجودی رزروشده باشد."})
         if self.product_id and self.product.base_price + self.price_modifier < 0:

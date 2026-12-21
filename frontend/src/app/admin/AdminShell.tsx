@@ -60,6 +60,7 @@ export default function AdminShell({
     }
     setUser(getAdminUser());
   }, [router, pathname]);
+
   const handleLogout = () => {
     adminLogout();
     router.replace("/admin/login");
@@ -67,15 +68,32 @@ export default function AdminShell({
 
   if (pathname === "/admin/login") return <>{children}</>;
 
+  const renderNav = () =>
+    NAV.map((item) => {
+      const current = pathname === item.href;
+      return (
+        <Link
+          key={item.href}
+          href={item.href}
+          onClick={() => setMobileMenu(false)}
+          className={`kp-admin-nav-link ${current ? "is-active" : ""}`}
+        >
+          <item.icon size={18} strokeWidth={2} />
+          {item.label}
+        </Link>
+      );
+    });
+
   return (
-    <div className="min-h-screen bg-[#1D2430] text-[#FFFFFF]">
-      {/* Topbar */}
-      <header className="sticky top-0 z-40 border-b border-[#2B3544] bg-[#1D2430]/95 backdrop-blur">
-        <div className="flex items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-3">
+    <div className="kp-admin-shell">
+      <header className="kp-admin-topbar">
+        <div className="kp-admin-topbar-inner">
+          <div className="flex items-center gap-2">
             <button
+              type="button"
+              aria-label="باز کردن منو"
               onClick={() => setMobileMenu(!mobileMenu)}
-              className="md:hidden p-2 hover:bg-[#2B3544] rounded-lg"
+              className="kp-admin-icon-btn md:hidden"
             >
               <Menu size={20} strokeWidth={2} />
             </button>
@@ -88,28 +106,29 @@ export default function AdminShell({
               priority
             />
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
             <Link
               href="/"
-              className="flex items-center gap-2 px-3 py-2 bg-[#4DA3FF] text-[#0F1724] rounded-lg text-xs font-bold hover:opacity-90 transition"
+              className="kp-admin-btn kp-admin-btn-primary kp-admin-btn-sm"
             >
-              <Home size={16} strokeWidth={2} />
-              بازگشت به سایت
+              <Home size={15} strokeWidth={2} />
+              <span className="hidden sm:inline">بازگشت به سایت</span>
             </Link>
-            <div className="hidden md:flex items-center gap-2 px-3 py-2 bg-[#2B3544] rounded-lg text-xs">
-              <Bell size={16} strokeWidth={2} />
+            <div className="kp-admin-pill hidden lg:inline-flex">
+              <Bell size={15} strokeWidth={2} />
               <span>اعلان‌های جدید</span>
             </div>
-            <div className="hidden md:flex items-center gap-3 px-4 py-2 bg-[#2B3544] rounded-lg">
-              <div className="text-right">
-                <p className="text-sm font-semibold">{user?.mobile}</p>
-                <p className="text-[10px] text-[#C8D2E1]">مدیر سیستم</p>
+            <div className="kp-admin-pill hidden md:inline-flex">
+              <div className="text-right leading-tight">
+                <p className="text-[12px] font-semibold text-white">{user?.mobile}</p>
+                <p className="text-[11px] text-[#C8D2E1]">مدیر سیستم</p>
               </div>
               <button
+                type="button"
                 onClick={handleLogout}
-                className="flex items-center gap-2 text-xs hover:text-[#4DA3FF] transition"
+                className="kp-admin-btn kp-admin-btn-ghost kp-admin-btn-sm"
               >
-                <LogOut size={16} strokeWidth={2} />
+                <LogOut size={15} strokeWidth={2} />
                 خروج
               </button>
             </div>
@@ -117,69 +136,48 @@ export default function AdminShell({
         </div>
       </header>
 
-      <div className="flex">
-        {/* Main Content (Right side in RTL) */}
-        <main className="flex-1 min-w-0 p-6 md:p-10">
-          {/* Mobile Drawer Overlay */}
+      <div className="flex min-h-[calc(100vh-64px)]">
+        <main className="kp-admin-main">
           {mobileMenu && (
             <div
-              className="fixed inset-0 z-50 bg-black/60 md:hidden"
+              className="kp-admin-overlay md:hidden"
               onClick={() => setMobileMenu(false)}
             />
           )}
-          {/* Mobile Drawer (Right side) */}
           {mobileMenu && (
-            <aside
-              className="fixed inset-y-0 right-0 z-50 w-full md:w-80 bg-[#1D2430] border-l border-[#2B3544] flex flex-col transform transition-transform duration-300"
-            >
-              <div className="p-4 border-b border-[#2B3544] flex items-center justify-between">
+            <aside className="kp-admin-drawer md:hidden">
+              <div className="flex items-center justify-between border-b border-[rgba(200,210,225,0.18)] p-4">
                 <Image
                   src="/assets/logo-katoni.png"
                   alt="KATONI PURE"
                   width={80}
                   height={80}
-                  className="h-5 w-auto object-contain"
+                  className="h-6 w-auto object-contain"
                 />
                 <button
+                  type="button"
+                  aria-label="بستن منو"
                   onClick={() => setMobileMenu(false)}
-                  className="p-2 hover:bg-[#2B3544] rounded"
+                  className="kp-admin-icon-btn"
                 >
                   <X size={20} strokeWidth={2} />
                 </button>
               </div>
-              <nav className="flex-1 py-4 space-y-1 px-3 overflow-y-auto">
-                {NAV.map((item) => {
-                  const current = pathname === item.href;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileMenu(false)}
-                      className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition ${
-                        current
-                          ? "bg-[#4DA3FF] text-[#0F1724] font-semibold"
-                          : "text-[#FFFFFF]/85 hover:bg-[#2B3544] hover:text-[#4DA3FF]"
-                      }`}
-                    >
-                      <item.icon size={18} strokeWidth={2} />
-                      {item.label}
-                    </Link>
-                  );
-                })}
-              </nav>
-              <div className="p-4 border-t border-[#2B3544] space-y-2">
+              <nav className="kp-admin-nav">{renderNav()}</nav>
+              <div className="kp-admin-sidebar-foot">
                 <Link
                   href="/"
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm bg-[#4DA3FF] text-[#0F1724] font-semibold transition"
+                  className="kp-admin-btn kp-admin-btn-primary kp-admin-btn-block"
                 >
-                  <Home size={18} strokeWidth={2} />
+                  <Home size={16} strokeWidth={2} />
                   بازگشت به سایت
                 </Link>
                 <button
+                  type="button"
                   onClick={handleLogout}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm bg-transparent hover:bg-[#44536D]/30 text-[#FFFFFF]/85 transition"
+                  className="kp-admin-btn kp-admin-btn-secondary kp-admin-btn-block"
                 >
-                  <LogOut size={18} strokeWidth={2} />
+                  <LogOut size={16} strokeWidth={2} />
                   خروج
                 </button>
               </div>
@@ -190,53 +188,34 @@ export default function AdminShell({
         </main>
 
         {/* Sidebar (Left side in RTL desktop) */}
-        <aside
-          className={`hidden md:flex w-64 flex-col border-r border-[#2B3544] bg-[#1D2430]`}
-        >
-          <div className="p-4 border-b border-[#2B3544]">
+        <aside className="kp-admin-sidebar hidden md:flex">
+          <div className="kp-admin-sidebar-head">
             <Image
               src="/assets/logo-katoni.png"
               alt="KATONI PURE"
               width={100}
               height={100}
-              className="h-6 w-auto object-contain mx-auto mb-2"
+              className="mx-auto mb-2 h-6 w-auto object-contain"
             />
-            <p className="text-[10px] text-[#C8D2E1] text-center font-medium">
+            <p className="text-center text-[11px] font-medium text-[#C8D2E1]">
               پنل مدیریت KATONI PURE
             </p>
           </div>
-          <nav className="flex-1 py-4 space-y-1 px-3">
-            {NAV.map((item) => {
-              const current = pathname === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition ${
-                    current
-                      ? "bg-[#4DA3FF] text-[#0F1724] font-semibold"
-                      : "text-[#FFFFFF]/85 hover:bg-[#2B3544] hover:text-[#4DA3FF]"
-                  }`}
-                >
-                  <item.icon size={18} strokeWidth={2} />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-          <div className="p-4 border-t border-[#2B3544] space-y-2">
+          <nav className="kp-admin-nav">{renderNav()}</nav>
+          <div className="kp-admin-sidebar-foot">
             <Link
               href="/"
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm bg-[#4DA3FF] text-[#0F1724] font-semibold transition"
+              className="kp-admin-btn kp-admin-btn-primary kp-admin-btn-block"
             >
-              <Home size={18} strokeWidth={2} />
+              <Home size={16} strokeWidth={2} />
               بازگشت به سایت
             </Link>
             <button
+              type="button"
               onClick={handleLogout}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm bg-transparent hover:bg-[#44536D]/30 text-[#FFFFFF]/85 transition"
+              className="kp-admin-btn kp-admin-btn-secondary kp-admin-btn-block"
             >
-              <LogOut size={18} strokeWidth={2} />
+              <LogOut size={16} strokeWidth={2} />
               خروج از حساب
             </button>
           </div>

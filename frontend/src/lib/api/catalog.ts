@@ -23,6 +23,7 @@ export type Brand = {
 export type ProductVariant = {
   id: number;
   color: string;
+  color_hex?: string;
   size: string;
   sku?: string;
   stock?: number;

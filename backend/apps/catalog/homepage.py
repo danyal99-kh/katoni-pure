@@ -282,11 +282,18 @@ def annotate_product_metrics(queryset):
     )
 
 
-def annotate_final_price(queryset, now=None):
-    """افزودن کمترین قیمت اصلی و نهایی فروش محصول برای فیلتر و مرتب‌سازی بهینه."""
+def annotate_final_price(queryset, now=None, *, available_only=False):
+    """افزودن کمترین قیمت اصلی و نهایی فروش محصول برای فیلتر و مرتب‌سازی بهینه.
+
+    در نمایش عمومی فقط واریانت‌های دارای موجودی قابل فروش در قیمت مبنا لحاظ
+    می‌شوند تا واریانت ناموجود/رزروشده قیمت محصول را تعیین نکند.
+    """
     now = now or timezone.now()
+    variant_filter = {"product": OuterRef("pk"), "is_active": True}
+    if available_only:
+        variant_filter["stock__gt"] = F("reserved_stock")
     min_modifier = Subquery(
-        ProductVariant.objects.filter(product=OuterRef("pk"), is_active=True)
+        ProductVariant.objects.filter(**variant_filter)
         .order_by("price_modifier")
         .values("price_modifier")[:1],
         output_field=BigIntegerField(),
@@ -329,7 +336,7 @@ def public_product_queryset(now=None):
         .prefetch_related("variants__images")
     )
     qs = annotate_product_metrics(qs)
-    qs = annotate_final_price(qs, now=now)
+    qs = annotate_final_price(qs, now=now, available_only=True)
     return qs
 
 

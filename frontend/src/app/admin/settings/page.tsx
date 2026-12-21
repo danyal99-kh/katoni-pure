@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, Trash2, AlertCircle } from "lucide-react";
+import { Plus, Trash2, AlertCircle, Save } from "lucide-react";
 import { fetchAdminSettings, updateAdminSettings, type StoreSettings } from "@/lib/api/admin";
 import { firstErrorMessage, parseApiError } from "@/lib/api-errors";
 
@@ -29,9 +29,8 @@ const EMPTY: StoreSettings = {
   faq_items: [],
 };
 
-const box = "w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm";
-const contentBox =
-  "w-full p-3 rounded bg-[#1D2430] border border-[#44536D] text-sm leading-7 min-h-[132px]";
+const box = "kp-admin-input";
+const contentBox = "kp-admin-input";
 
 const CONTENT_FIELDS: Array<{
   key: keyof StoreSettings;
@@ -179,7 +178,7 @@ export default function AdminSettings() {
   };
 
   if (loading) {
-    return <div className="p-6 text-sm text-[#FFFFFF]/78">در حال بارگذاری تنظیمات...</div>;
+    return <div className="kp-admin-card kp-admin-hint">در حال بارگذاری تنظیمات...</div>;
   }
 
   const missingFields = [
@@ -193,26 +192,33 @@ export default function AdminSettings() {
   ].filter(Boolean) as string[];
 
   return (
-    <form onSubmit={save} className="space-y-5 max-w-4xl">
-      <h1 className="text-xl font-bold">تنظیمات فروشگاه</h1>
-      {error && <p className="p-3 rounded bg-[#44536D]/30 text-sm">{error}</p>}
-      {message && <p className="p-3 rounded bg-green-900/30 text-sm text-green-300">{message}</p>}
+    <form onSubmit={save} className="kp-admin-page max-w-5xl">
+      <div className="kp-admin-page-header">
+        <div>
+          <h1 className="kp-admin-title">تنظیمات فروشگاه</h1>
+          <p className="kp-admin-subtitle">
+            اطلاعات تماس، ارسال، متون صفحات و محتوای راهنمای سایز و سوالات متداول.
+          </p>
+        </div>
+      </div>
+      {error && <div className="kp-admin-alert kp-admin-alert-error" role="alert">{error}</div>}
+      {message && <div className="kp-admin-alert kp-admin-alert-success" role="status">{message}</div>}
 
       {missingFields.length > 0 && (
-        <div className="flex items-start gap-2 p-3 rounded-xl border border-[#4DA3FF]/30 bg-[#4DA3FF]/10 text-xs leading-6 text-[#C7D3E5]">
+        <div className="kp-admin-alert kp-admin-alert-info">
           <AlertCircle size={16} className="mt-1 shrink-0 text-[#4DA3FF]" />
-          <p>
+          <p className="leading-7">
             موارد زیر هنوز تکمیل نشده و در صفحات عمومی به‌صورت «هنوز ثبت نشده» نمایش داده می‌شوند:{" "}
             <b className="text-white">{missingFields.join("، ")}</b>
           </p>
         </div>
       )}
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-bold text-[#4DA3FF]">اطلاعات عمومی و تماس</h2>
-        <div className="grid md:grid-cols-2 gap-4 p-4 rounded-xl bg-[#2B3544]">
-          <label className="text-xs space-y-1">
-            <span className="block">نام فروشگاه</span>
+      <section className="kp-admin-card space-y-4">
+        <h2 className="kp-admin-section-title !mb-0 !text-[#4DA3FF]">اطلاعات عمومی و تماس</h2>
+        <div className="kp-admin-grid kp-admin-grid-2">
+          <label className="kp-admin-field">
+            <span className="kp-admin-label">نام فروشگاه</span>
             <input
               className={box}
               value={form.store_name}
@@ -220,8 +226,8 @@ export default function AdminSettings() {
               required
             />
           </label>
-          <label className="text-xs space-y-1">
-            <span className="block">تلفن</span>
+          <label className="kp-admin-field">
+            <span className="kp-admin-label">تلفن</span>
             <input
               className={box}
               dir="ltr"
@@ -230,8 +236,8 @@ export default function AdminSettings() {
               onChange={(e) => set("phone", e.target.value)}
             />
           </label>
-          <label className="text-xs space-y-1">
-            <span className="block">ایمیل پشتیبانی</span>
+          <label className="kp-admin-field">
+            <span className="kp-admin-label">ایمیل پشتیبانی</span>
             <input
               className={box}
               dir="ltr"
@@ -241,8 +247,8 @@ export default function AdminSettings() {
               onChange={(e) => set("email", e.target.value)}
             />
           </label>
-          <label className="text-xs space-y-1">
-            <span className="block">ساعات پاسخگویی</span>
+          <label className="kp-admin-field">
+            <span className="kp-admin-label">ساعات پاسخگویی</span>
             <input
               className={box}
               placeholder="مثلاً شنبه تا پنجشنبه ۹ تا ۱۸"
@@ -250,8 +256,8 @@ export default function AdminSettings() {
               onChange={(e) => set("support_hours", e.target.value)}
             />
           </label>
-          <label className="text-xs space-y-1 md:col-span-2">
-            <span className="block">نشانی فروشگاه</span>
+          <label className="kp-admin-field md:col-span-2">
+            <span className="kp-admin-label">نشانی فروشگاه</span>
             <textarea
               className={box}
               rows={2}
@@ -259,8 +265,8 @@ export default function AdminSettings() {
               onChange={(e) => set("address", e.target.value)}
             />
           </label>
-          <label className="text-xs space-y-1">
-            <span className="block">اینستاگرام</span>
+          <label className="kp-admin-field">
+            <span className="kp-admin-label">اینستاگرام</span>
             <input
               className={box}
               dir="ltr"
@@ -268,8 +274,8 @@ export default function AdminSettings() {
               onChange={(e) => set("instagram", e.target.value)}
             />
           </label>
-          <label className="text-xs space-y-1">
-            <span className="block">تلگرام</span>
+          <label className="kp-admin-field">
+            <span className="kp-admin-label">تلگرام</span>
             <input
               className={box}
               dir="ltr"
@@ -277,8 +283,8 @@ export default function AdminSettings() {
               onChange={(e) => set("telegram", e.target.value)}
             />
           </label>
-          <label className="text-xs space-y-1">
-            <span className="block">واتساپ</span>
+          <label className="kp-admin-field">
+            <span className="kp-admin-label">واتساپ</span>
             <input
               className={box}
               dir="ltr"
@@ -286,8 +292,8 @@ export default function AdminSettings() {
               onChange={(e) => set("whatsapp", e.target.value)}
             />
           </label>
-          <label className="text-xs space-y-1">
-            <span className="block">متن نوار اعلان</span>
+          <label className="kp-admin-field">
+            <span className="kp-admin-label">متن نوار اعلان</span>
             <input
               className={box}
               value={form.announcement}
@@ -297,11 +303,11 @@ export default function AdminSettings() {
         </div>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-bold text-[#4DA3FF]">ارسال و پرداخت</h2>
-        <div className="grid md:grid-cols-2 gap-4 p-4 rounded-xl bg-[#2B3544]">
-          <label className="text-xs space-y-1">
-            <span className="block">هزینه ارسال (تومان)</span>
+      <section className="kp-admin-card space-y-4">
+        <h2 className="kp-admin-section-title !mb-0 !text-[#4DA3FF]">ارسال و پرداخت</h2>
+        <div className="kp-admin-grid kp-admin-grid-2">
+          <label className="kp-admin-field">
+            <span className="kp-admin-label">هزینه ارسال (تومان)</span>
             <input
               className={box}
               dir="ltr"
@@ -311,8 +317,8 @@ export default function AdminSettings() {
               onChange={(e) => set("shipping_cost", Number(e.target.value))}
             />
           </label>
-          <label className="text-xs space-y-1">
-            <span className="block">سقف ارسال رایگان (تومان)</span>
+          <label className="kp-admin-field">
+            <span className="kp-admin-label">سقف ارسال رایگان (تومان)</span>
             <input
               className={box}
               dir="ltr"
@@ -322,8 +328,8 @@ export default function AdminSettings() {
               onChange={(e) => set("free_shipping_threshold", Number(e.target.value))}
             />
           </label>
-          <label className="text-xs space-y-1">
-            <span className="block">زمان تقریبی تحویل</span>
+          <label className="kp-admin-field">
+            <span className="kp-admin-label">زمان تقریبی تحویل</span>
             <input
               className={box}
               placeholder="مثلاً ۲ تا ۴ روز کاری پس از ارسال"
@@ -331,8 +337,8 @@ export default function AdminSettings() {
               onChange={(e) => set("delivery_time", e.target.value)}
             />
           </label>
-          <label className="text-xs space-y-1 md:col-span-2">
-            <span className="block">روش‌های ارسال (هر روش در یک خط)</span>
+          <label className="kp-admin-field md:col-span-2">
+            <span className="kp-admin-label">روش‌های ارسال (هر روش در یک خط)</span>
             <textarea
               className={box}
               rows={3}
@@ -344,13 +350,13 @@ export default function AdminSettings() {
         </div>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-bold text-[#4DA3FF]">متن صفحات اطلاعاتی و حقوقی</h2>
-        <div className="space-y-4 p-4 rounded-xl bg-[#2B3544]">
+      <section className="kp-admin-card space-y-4">
+        <h2 className="kp-admin-section-title !mb-0 !text-[#4DA3FF]">متن صفحات اطلاعاتی و حقوقی</h2>
+        <div className="space-y-4">
           {CONTENT_FIELDS.map((field) => (
-            <label key={field.key} className="block text-xs space-y-1">
-              <span className="block font-semibold">{field.label}</span>
-              <span className="block text-[10px] text-[#C8D2E1]">{field.hint}</span>
+            <label key={field.key} className="kp-admin-field">
+              <span className="kp-admin-label">{field.label}</span>
+              <span className="kp-admin-hint">{field.hint}</span>
               <textarea
                 className={contentBox}
                 dir="rtl"
@@ -362,11 +368,11 @@ export default function AdminSettings() {
         </div>
       </section>
 
-      <section className="space-y-3">
+      <section className="kp-admin-card space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-[#4DA3FF]">جدول راهنمای سایزبندی</h2>
-            <p className="text-[10px] text-[#C8D2E1] leading-6">
+            <h2 className="kp-admin-section-title !mb-0 !text-[#4DA3FF]">جدول راهنمای سایزبندی</h2>
+            <p className="kp-admin-hint mt-1">
               مقادیر این جدول باید بر اساس جدول رسمی برند یا بررسی دقیق محصولات وارد شود؛ از
               درج اعداد تخمینی بدون منبع معتبر خودداری کنید. در صورت خالی بودن، صفحه راهنمای
               سایز بدون جدول عددی نمایش داده می‌شود.
@@ -375,24 +381,24 @@ export default function AdminSettings() {
           <button
             type="button"
             onClick={addChartRow}
-            className="flex items-center gap-1.5 px-3 py-2 rounded bg-[#4DA3FF] text-[#0F1724] text-xs font-bold shrink-0"
+            className="kp-admin-btn kp-admin-btn-primary kp-admin-btn-sm shrink-0"
           >
             <Plus size={14} /> افزودن ردیف
           </button>
         </div>
-        <div className="space-y-3 p-4 rounded-xl bg-[#2B3544]">
+        <div className="space-y-3">
           {form.size_chart.length === 0 && (
-            <p className="text-xs text-[#C8D2E1]">
+            <p className="kp-admin-hint">
               ردیفی ثبت نشده است؛ صفحه راهنمای سایز پیام «جدول سایزبندی به‌زودی» نمایش می‌دهد.
             </p>
           )}
           {form.size_chart.map((row, index) => (
             <div
               key={index}
-              className="grid md:grid-cols-[1fr_1fr_1.5fr_auto] gap-2 items-end p-3 rounded-lg bg-[#1D2430]/60 border border-[#44536D]/70"
+              className="grid items-end gap-3 rounded-xl border border-[rgba(200,210,225,0.18)] bg-[#1D2430]/60 p-3 md:grid-cols-[1fr_1fr_1.5fr_auto]"
             >
-              <label className="text-xs space-y-1">
-                <span className="block text-[10px] text-[#C8D2E1]">سایز کفش</span>
+              <label className="kp-admin-field">
+                <span className="kp-admin-hint">سایز کفش</span>
                 <input
                   className={box}
                   placeholder="مثلاً 42"
@@ -400,8 +406,8 @@ export default function AdminSettings() {
                   onChange={(e) => setChart(index, "size", e.target.value)}
                 />
               </label>
-              <label className="text-xs space-y-1">
-                <span className="block text-[10px] text-[#C8D2E1]">طول پا (سانتی‌متر)</span>
+              <label className="kp-admin-field">
+                <span className="kp-admin-hint">طول پا (سانتی‌متر)</span>
                 <input
                   className={box}
                   dir="ltr"
@@ -410,8 +416,8 @@ export default function AdminSettings() {
                   onChange={(e) => setChart(index, "foot_length_cm", e.target.value)}
                 />
               </label>
-              <label className="text-xs space-y-1">
-                <span className="block text-[10px] text-[#C8D2E1]">توضیح (اختیاری)</span>
+              <label className="kp-admin-field">
+                <span className="kp-admin-hint">توضیح (اختیاری)</span>
                 <input
                   className={box}
                   placeholder="مثلاً برند / قالب"
@@ -422,7 +428,7 @@ export default function AdminSettings() {
               <button
                 type="button"
                 onClick={() => removeChartRow(index)}
-                className="flex items-center justify-center gap-1 h-9 px-3 rounded border border-[#44536D] text-[10px] text-[#C8D2E1] hover:text-[#FFB3C0]"
+                className="kp-admin-btn kp-admin-btn-danger kp-admin-btn-sm"
               >
                 <Trash2 size={13} /> حذف
               </button>
@@ -431,39 +437,39 @@ export default function AdminSettings() {
         </div>
       </section>
 
-      <section className="space-y-3">
+      <section className="kp-admin-card space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-[#4DA3FF]">سوالات متداول</h2>
-            <p className="text-[10px] text-[#C8D2E1]">
+            <h2 className="kp-admin-section-title !mb-0 !text-[#4DA3FF]">سوالات متداول</h2>
+            <p className="kp-admin-hint mt-1">
               در صورت خالی بودن، سوالات پیش‌فرض سایت نمایش داده می‌شود.
             </p>
           </div>
           <button
             type="button"
             onClick={addFaq}
-            className="flex items-center gap-1.5 px-3 py-2 rounded bg-[#4DA3FF] text-[#0F1724] text-xs font-bold"
+            className="kp-admin-btn kp-admin-btn-primary kp-admin-btn-sm shrink-0"
           >
             <Plus size={14} /> افزودن سوال
           </button>
         </div>
-        <div className="space-y-3 p-4 rounded-xl bg-[#2B3544]">
+        <div className="space-y-3">
           {form.faq_items.length === 0 && (
-            <p className="text-xs text-[#C8D2E1]">
+            <p className="kp-admin-hint">
               سوالی ثبت نشده است؛ سوالات پیش‌فرض نمایش داده می‌شود.
             </p>
           )}
           {form.faq_items.map((item, index) => (
             <div
               key={index}
-              className="space-y-2 p-3 rounded-lg bg-[#1D2430]/60 border border-[#44536D]/70"
+              className="space-y-3 rounded-xl border border-[rgba(200,210,225,0.18)] bg-[#1D2430]/60 p-3"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] text-[#4DA3FF]">سوال {index + 1}</span>
+                <span className="kp-admin-badge is-info">سوال {index + 1}</span>
                 <button
                   type="button"
                   onClick={() => removeFaq(index)}
-                  className="flex items-center gap-1 text-[10px] text-[#C8D2E1] hover:text-[#FFB3C0]"
+                  className="kp-admin-btn kp-admin-btn-danger kp-admin-btn-sm"
                 >
                   <Trash2 size={13} /> حذف
                 </button>
@@ -486,12 +492,17 @@ export default function AdminSettings() {
         </div>
       </section>
 
-      <button
-        disabled={saving}
-        className="px-5 py-2.5 bg-[#4DA3FF] text-[#0F1724] rounded font-bold disabled:opacity-50"
-      >
-        {saving ? "در حال ذخیره..." : "ذخیره تنظیمات"}
-      </button>
+      <div className="kp-admin-form-actions">
+        <span className="kp-admin-form-status">تغییرات پس از ذخیره در سایت عمومی اعمال می‌شود.</span>
+        <button
+          type="submit"
+          disabled={saving}
+          className="kp-admin-btn kp-admin-btn-primary"
+        >
+          <Save size={15} />
+          {saving ? "در حال ذخیره..." : "ذخیره تنظیمات"}
+        </button>
+      </div>
     </form>
   );
 }

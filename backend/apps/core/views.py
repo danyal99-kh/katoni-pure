@@ -354,6 +354,7 @@ def _serialize_admin_product(request, product):
             {
                 "id": v.id,
                 "color": v.color,
+                "color_hex": v.color_hex,
                 "size": v.size,
                 "sku": v.sku,
                 "stock": v.stock,
@@ -448,74 +449,106 @@ def _sync_product_variants(product, request, variants_data):
     existing_by_pair = {(v.color, v.size): v for v in existing}
 
     normalized = []
+    matches = []
+    used_ids = set()
     seen_skus = set()
     seen_pairs = set()
 
     for raw in variants_data:
         if not isinstance(raw, dict):
             raise ValueError("اطلاعات هر واریانت نامعتبر است.")
+        raw_id = raw.get("id")
+        try:
+            vid = int(raw_id) if raw_id not in (None, "") else None
+        except (TypeError, ValueError):
+            vid = None
+        inst = None
+        if vid in existing_by_id and vid not in used_ids:
+            inst = existing_by_id[vid]
+
+        # در PATCH جزئی، اگر فیلدهای هویتی واریانت موجود ارسال نشده باشند
+        # همان مقادیر قبلی حفظ می‌شوند.
         color = str(raw.get("color") or "").strip()
+        if not color and inst is not None:
+            color = inst.color
         size = str(raw.get("size") or "").strip()
-        sku = str(raw.get("sku") or "").strip()
+        if not size and inst is not None:
+            size = inst.size
         if not color or not size:
             raise ValueError("رنگ و سایز برای هر واریانت الزامی است.")
         pair = (color, size)
         if pair in seen_pairs:
             raise ValueError(f"واریانت تکراری برای رنگ «{color}» و سایز «{size}».")
         seen_pairs.add(pair)
-        if sku:
-            if sku in seen_skus:
-                raise ValueError(f"SKU تکراری: {sku}")
-            seen_skus.add(sku)
+
+        color_hex = str(raw.get("color_hex") or "").strip()
+        if color_hex:
+            if not color_hex.startswith("#"):
+                color_hex = f"#{color_hex}"
+            if not re.match(r"^#[0-9A-Fa-f]{6}$", color_hex):
+                raise ValueError(
+                    f"کد رنگ HEX برای رنگ «{color or '—'}» باید به شکل #RRGGBB باشد."
+                )
+            color_hex = color_hex.upper()
+        elif inst is None:
+            color_hex = "#CCCCCC"
+
+        raw_sku = str(raw.get("sku") or "").strip()
+        if inst is None and raw_sku:
+            candidate = existing_by_sku.get(raw_sku)
+            if candidate is not None and candidate.id not in used_ids:
+                inst = candidate
+        if inst is None:
+            candidate = existing_by_pair.get(pair)
+            if candidate is not None and candidate.id not in used_ids:
+                inst = candidate
+        if inst is not None:
+            used_ids.add(inst.id)
+
+        if raw_sku:
+            sku = raw_sku
+        elif inst is not None:
+            sku = inst.sku
         else:
             sku = _generate_sku(product, seen_skus)
-            seen_skus.add(sku)
+        if sku in seen_skus:
+            raise ValueError(f"SKU تکراری: {sku}")
+        seen_skus.add(sku)
         if ProductVariant.objects.filter(sku=sku).exclude(product=product).exists():
             raise ValueError(f"SKU «{sku}» قبلاً برای محصول دیگری ثبت شده است.")
+
         try:
-            stock = int(raw.get("stock", 0) or 0)
-            price_modifier = int(raw.get("price_modifier", 0) or 0)
+            if "stock" in raw and raw.get("stock") not in (None, ""):
+                stock = int(raw.get("stock"))
+            else:
+                stock = inst.stock if inst is not None else 0
+            if "price_modifier" in raw and raw.get("price_modifier") not in (None, ""):
+                price_modifier = int(raw.get("price_modifier"))
+            else:
+                price_modifier = inst.price_modifier if inst is not None else 0
         except (TypeError, ValueError):
             raise ValueError("موجودی و تغییر قیمت واریانت باید عدد صحیح باشند.")
         if stock < 0:
             raise ValueError("موجودی واریانت نمی‌تواند منفی باشد.")
         if product.base_price + price_modifier < 0:
             raise ValueError("قیمت نهایی واریانت نمی‌تواند منفی باشد.")
+        if "is_active" in raw and raw.get("is_active") is not None:
+            is_active = _truthy(raw.get("is_active"), True)
+        else:
+            is_active = inst.is_active if inst is not None else True
         normalized.append(
             {
-                "id": raw.get("id"),
+                "id": raw_id,
                 "color": color,
+                "color_hex": color_hex,
                 "size": size,
                 "sku": sku,
                 "stock": stock,
                 "price_modifier": price_modifier,
-                "is_active": _truthy(raw.get("is_active"), True),
+                "is_active": is_active,
                 "remove_image": _truthy(raw.get("remove_image"), False),
             }
         )
-
-    # پیدا کردن واریانت‌های قبلی متناظر (با id یا SKU یا رنگ+سایز)
-    matches = []
-    used_ids = set()
-    for item in normalized:
-        inst = None
-        raw_id = item.get("id")
-        try:
-            vid = int(raw_id) if raw_id not in (None, "") else None
-        except (ValueError, TypeError):
-            vid = None
-        if vid in existing_by_id and vid not in used_ids:
-            inst = existing_by_id[vid]
-        if inst is None:
-            candidate = existing_by_sku.get(item["sku"])
-            if candidate is not None and candidate.id not in used_ids:
-                inst = candidate
-        if inst is None:
-            candidate = existing_by_pair.get((item["color"], item["size"]))
-            if candidate is not None and candidate.id not in used_ids:
-                inst = candidate
-        if inst is not None:
-            used_ids.add(inst.id)
         matches.append(inst)
 
     # حذف واریانت‌هایی که در فرم ادمین حذف شده‌اند؛ اگر در سفارش استفاده شده‌اند
@@ -547,7 +580,10 @@ def _sync_product_variants(product, request, variants_data):
             "price_modifier": item["price_modifier"],
             "is_active": item["is_active"],
         }
+        if item["color_hex"]:
+            fields["color_hex"] = item["color_hex"]
         if inst is None:
+            fields.setdefault("color_hex", "#CCCCCC")
             inst = ProductVariant.objects.create(product=product, **fields)
         else:
             if fields["stock"] < inst.reserved_stock:
@@ -1604,6 +1640,14 @@ class AdminUserDetailView(APIView):
                 if "email" in d:
                     u.email = _validate_email_value(d.get("email"))
                 if "password" in d and d.get("password"):
+                    if u.pk != request.user.pk and not is_super:
+                        return Response(
+                            {
+                                "success": False,
+                                "error": "تغییر رمز عبور سایر کاربران فقط توسط مدیر ارشد مجاز است.",
+                            },
+                            status=status.HTTP_403_FORBIDDEN,
+                        )
                     password = str(d.get("password"))
                     _validate_password_value(password)
                     u.set_password(password)
@@ -2071,7 +2115,7 @@ def _serialize_home_section_products(request, section):
         .select_related("category", "brand")
         .prefetch_related("variants__images", "placements")
     )
-    qs = annotate_final_price(qs)
+    qs = annotate_final_price(qs, available_only=True)
     qs = qs.filter(placements__section=section.key)
     from apps.catalog.homepage import section_ordering
     qs = qs.order_by(*section_ordering(section.key))

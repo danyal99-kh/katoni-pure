@@ -144,7 +144,7 @@ class ProductViewSet(viewsets.ModelViewSet):
                 brand__is_active=True,
             )
         queryset = annotate_product_metrics(queryset)
-        queryset = annotate_final_price(queryset)
+        queryset = annotate_final_price(queryset, available_only=not staff)
 
         params = self.request.query_params
         category = (params.get("category") or "").strip()
@@ -430,6 +430,7 @@ class ProductVariantViewSet(viewsets.ModelViewSet):
         if not _is_staff(self.request):
             qs = qs.filter(
                 is_active=True,
+                stock__gt=F("reserved_stock"),
                 product__status="published",
                 product__category__is_active=True,
                 product__brand__is_active=True,

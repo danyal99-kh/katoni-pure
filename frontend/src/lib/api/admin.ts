@@ -311,6 +311,7 @@ export async function updateAdminCustomer(
 export type AdminProductVariant = {
   id?: number;
   color: string;
+  color_hex?: string;
   size: string;
   sku: string;
   stock: number;

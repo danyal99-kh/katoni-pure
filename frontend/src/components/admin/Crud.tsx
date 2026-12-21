@@ -1,6 +1,8 @@
 "use client";
+
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
+import { Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import api from "@/lib/api";
 import { parseApiError } from "@/lib/api-errors";
 
@@ -18,7 +20,7 @@ type Props = { title: string; res: string; fields: Field[]; noCreate?: boolean; 
 type CrudRow = Record<string, unknown> & { id: number };
 type CrudForm = Record<string, unknown> & { id?: number };
 
-const box = "w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm";
+const box = "kp-admin-input";
 
 const formatError = (e: unknown): string => {
   const apiError = parseApiError(e);
@@ -151,11 +153,17 @@ export default function Crud({ title, res, fields, noCreate, noDelete }: Props) 
 
   const cell = (row: CrudRow, f: Field) => {
     const v = row[f.k];
-    if (f.t === "check") return v ? "✓" : "✗";
+    if (f.t === "check") {
+      return (
+        <span className={`kp-admin-badge ${v ? "is-success" : "is-muted"}`}>
+          {v ? "فعال" : "غیرفعال"}
+        </span>
+      );
+    }
     if (f.t === "select") return options(f).find((o) => o[0] === String(v))?.[1] ?? "—";
     if (f.t === "file") {
       return typeof v === "string" && v ? (
-        <Image src={v} alt="" width={48} height={48} unoptimized className="w-12 h-12 object-cover rounded" />
+        <Image src={v} alt="" width={48} height={48} unoptimized className="kp-admin-thumb" />
       ) : "—";
     }
     if (f.t === "datetime") return v ? new Date(String(v)).toLocaleString("fa-IR") : "—";
@@ -167,86 +175,183 @@ export default function Crud({ title, res, fields, noCreate, noDelete }: Props) 
   const cols = fields.filter((f) => !f.hide && f.t !== "password");
 
   return (
-    <div className="space-y-4 mb-10">
-      <div className="flex justify-between">
-        <h1 className="text-xl font-bold">{title}</h1>
+    <div className="kp-admin-page">
+      <div className="kp-admin-page-header">
+        <div>
+          <h1 className="kp-admin-title">{title}</h1>
+        </div>
         {!noCreate && (
-          <button onClick={() => { setError(""); setForm(newForm()); }}
-            className="px-4 py-2 bg-[#4DA3FF] text-[#0F1724] font-bold rounded">+ جدید</button>
-          )}
+          <button
+            type="button"
+            onClick={() => { setError(""); setForm(newForm()); }}
+            className="kp-admin-btn kp-admin-btn-primary"
+          >
+            <Plus size={16} />
+            جدید
+          </button>
+        )}
       </div>
-      {error && <p className="p-3 rounded bg-[#44536D]/30 text-sm text-right">{error}</p>}
+
+      {error && (
+        <div className="kp-admin-alert kp-admin-alert-error" role="alert">
+          <span>{error}</span>
+        </div>
+      )}
+
       {form && (
-        <div className="grid md:grid-cols-2 gap-3 p-4 bg-[#2B3544] rounded-xl text-right">
-          {fields.map((f) => {
-            const set = (v: unknown) => setForm((p) => (p ? { ...p, [f.k]: v } : p));
-            const current = form[f.k];
-            const isFile = typeof File !== "undefined" && current instanceof File;
-            const existingUrl = typeof current === "string" ? current : "";
-            const fileName = current instanceof File ? current.name : "";
-            const displayValue =
-              typeof current === "string" || typeof current === "number"
-                ? current
-                : current == null
-                  ? ""
-                  : String(current);
-            return (
-              <label key={f.k} className="text-xs space-y-1">
-                <span className="block">{f.l}{f.readOnly ? " (فقط خواندنی)" : ""}</span>
-                {f.readOnly ? (
-                  <input className={box} value={displayValue || "—"} disabled readOnly />
-                ) : f.t === "textarea" ? (
-                  <textarea className={box} rows={3} value={displayValue} onChange={(e) => set(e.target.value)} />
-                ) : f.t === "select" ? (
-                  <select className={box} value={displayValue} onChange={(e) => set(e.target.value)}>
-                    <option value="">—</option>
-                    {options(f)
-                      .filter((o) => !(f.k === "parent" && form.id != null && o[0] === String(form.id)))
-                      .map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                  </select>
-                ) : f.t === "check" ? (
-                  <input type="checkbox" checked={!!form[f.k]} onChange={(e) => set(e.target.checked)} />
-                ) : f.t === "file" ? (
-                  <div className="space-y-2">
-                    {existingUrl && !isFile && (
-                      <Image src={existingUrl} alt="" width={80} height={80} unoptimized className="w-20 h-20 object-cover rounded border border-[#44536D]" />
-                    )}
-                    <input type="file" accept="image/*" className={box}
-                      onChange={(e) => set(e.target.files?.[0])} />
-                    {isFile && <span className="block text-[#4DA3FF]">{fileName}</span>}
-                  </div>
-                ) : (
-                  <input className={box}
-                    type={f.t === "datetime" ? "datetime-local" : f.t ?? "text"}
-                    value={displayValue}
-                    onChange={(e) => set(e.target.value)} />
-                )}
-              </label>
-            );
-          })}
-          <div className="md:col-span-2 flex gap-2">
-            <button disabled={busy} onClick={save} className="px-4 py-2 bg-[#4DA3FF] text-[#0F1724] rounded font-bold">
-              {busy ? "در حال ذخیره..." : "ذخیره"}
+        <div className="kp-admin-form">
+          <div className="kp-admin-form-head">
+            <h2 className="kp-admin-section-title">
+              {form.id ? "ویرایش" : "ایجاد"} {title}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setForm(null)}
+              className="kp-admin-btn kp-admin-btn-ghost kp-admin-btn-icon"
+              aria-label="بستن فرم"
+            >
+              <X size={18} />
             </button>
-            <button onClick={() => setForm(null)} className="px-4 py-2 border rounded">انصراف</button>
+          </div>
+          <div className="kp-admin-grid kp-admin-grid-2">
+            {fields.map((f) => {
+              const set = (v: unknown) => setForm((p) => (p ? { ...p, [f.k]: v } : p));
+              const current = form[f.k];
+              const isFile = typeof File !== "undefined" && current instanceof File;
+              const existingUrl = typeof current === "string" ? current : "";
+              const fileName = current instanceof File ? current.name : "";
+              const displayValue =
+                typeof current === "string" || typeof current === "number"
+                  ? current
+                  : current == null
+                    ? ""
+                    : String(current);
+              return (
+                <label
+                  key={f.k}
+                  className={`kp-admin-field ${f.t === "textarea" ? "kp-admin-col-span-2" : ""}`}
+                >
+                  <span className="kp-admin-label">
+                    {f.l}{f.readOnly ? " (فقط خواندنی)" : ""}
+                  </span>
+                  {f.readOnly ? (
+                    <input className={box} value={displayValue || "—"} disabled readOnly />
+                  ) : f.t === "textarea" ? (
+                    <textarea className={box} rows={3} value={displayValue} onChange={(e) => set(e.target.value)} />
+                  ) : f.t === "select" ? (
+                    <select className={box} value={displayValue} onChange={(e) => set(e.target.value)}>
+                      <option value="">—</option>
+                      {options(f)
+                        .filter((o) => !(f.k === "parent" && form.id != null && o[0] === String(form.id)))
+                        .map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </select>
+                  ) : f.t === "check" ? (
+                    <span className="flex min-h-[42px] items-center gap-2">
+                      <input
+                        type="checkbox"
+                        className="kp-admin-input"
+                        checked={!!form[f.k]}
+                        onChange={(e) => set(e.target.checked)}
+                      />
+                      <span className="kp-admin-hint">{form[f.k] ? "فعال" : "غیرفعال"}</span>
+                    </span>
+                  ) : f.t === "file" ? (
+                    <div className="space-y-2">
+                      {existingUrl && !isFile && (
+                        <Image
+                          src={existingUrl}
+                          alt=""
+                          width={80}
+                          height={80}
+                          unoptimized
+                          className="kp-admin-thumb !h-20 !w-20"
+                        />
+                      )}
+                      <input type="file" accept="image/*" className={box}
+                        onChange={(e) => set(e.target.files?.[0])} />
+                      {isFile && <span className="block text-[12px] text-[#4DA3FF]">{fileName}</span>}
+                    </div>
+                  ) : (
+                    <input className={box}
+                      dir={f.t === "datetime" ? "ltr" : undefined}
+                      type={f.t === "datetime" ? "datetime-local" : f.t ?? "text"}
+                      value={displayValue}
+                      onChange={(e) => set(e.target.value)} />
+                  )}
+                </label>
+              );
+            })}
+          </div>
+          <div className="kp-admin-form-actions">
+            <div className="kp-admin-form-buttons">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={save}
+                className="kp-admin-btn kp-admin-btn-primary"
+              >
+                <Save size={15} />
+                {busy ? "در حال ذخیره..." : "ذخیره"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setForm(null)}
+                className="kp-admin-btn kp-admin-btn-ghost"
+              >
+                انصراف
+              </button>
+            </div>
           </div>
         </div>
       )}
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm text-right">
-          <thead><tr>{cols.map((f) => <th key={f.k} className="p-2">{f.l}</th>)}<th>عملیات</th></tr></thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id} className="border-t border-[#3C4A60]">
-                {cols.map((f) => <td key={f.k} className="p-2">{cell(r, f)}</td>)}
-                <td className="whitespace-nowrap">
-                  <button onClick={() => open(r)} className="p-2 text-[#4DA3FF]">ویرایش</button>
-                  {!noDelete && <button onClick={() => remove(r.id)} className="p-2 text-red-400">حذف</button>}
-                </td>
+
+      <div className="kp-admin-card kp-admin-table-card">
+        <div className="kp-admin-table-wrap">
+          <table className="kp-admin-table">
+            <thead>
+              <tr>
+                {cols.map((f) => <th key={f.k}>{f.l}</th>)}
+                <th>عملیات</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  {cols.map((f) => <td key={f.k}>{cell(r, f)}</td>)}
+                  <td>
+                    <div className="kp-admin-row-actions">
+                      <button
+                        type="button"
+                        onClick={() => open(r)}
+                        className="kp-admin-btn kp-admin-btn-outline kp-admin-btn-sm"
+                      >
+                        <Pencil size={13} />
+                        ویرایش
+                      </button>
+                      {!noDelete && (
+                        <button
+                          type="button"
+                          onClick={() => remove(r.id)}
+                          className="kp-admin-btn kp-admin-btn-danger kp-admin-btn-sm"
+                        >
+                          <Trash2 size={13} />
+                          حذف
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={cols.length + 1}>
+                    <div className="kp-admin-empty">هنوز موردی ثبت نشده است.</div>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

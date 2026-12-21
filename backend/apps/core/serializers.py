@@ -48,6 +48,7 @@ class AdminProductImageSerializer(serializers.Serializer):
 class AdminProductVariantSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     color = serializers.CharField()
+    color_hex = serializers.CharField()
     size = serializers.CharField()
     sku = serializers.CharField()
     stock = serializers.IntegerField()

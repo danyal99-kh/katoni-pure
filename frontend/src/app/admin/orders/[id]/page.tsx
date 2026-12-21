@@ -21,6 +21,7 @@ import {
   AlertCircle,
   ExternalLink,
   Copy,
+  RefreshCw,
 } from "lucide-react";
 
 const STATUS_OPTIONS: [string, string][] = [
@@ -76,8 +77,7 @@ const toLocalInput = (value?: string | null) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-const inputCls =
-  "w-full px-3 py-2.5 rounded-lg bg-[#1D2430] border border-[#44536D] text-sm text-[#FFFFFF] placeholder:text-[#AAB7C9] focus:border-[#4DA3FF] focus:outline-none";
+const inputCls = "kp-admin-input";
 
 const errorMessage = (err: unknown, fallback: string): string =>
   getResponseErrorMessage(err) || fallback;
@@ -226,21 +226,23 @@ export default function AdminOrderDetailPage() {
 
   if (loading) {
     return (
-      <div className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-10 flex flex-col items-center gap-3">
-        <span className="w-8 h-8 rounded-full border-2 border-[#4DA3FF]/25 border-t-[#4DA3FF] animate-spin" />
-        <p className="text-xs text-[#FFFFFF]/72">در حال دریافت جزئیات سفارش...</p>
+      <div className="kp-admin-card flex flex-col items-center gap-3 !p-10">
+        <span className="h-8 w-8 animate-spin rounded-full border-2 border-[#4DA3FF]/25 border-t-[#4DA3FF]" />
+        <p className="kp-admin-hint">در حال دریافت جزئیات سفارش...</p>
       </div>
     );
   }
 
   if (loadError || !order) {
     return (
-      <div className="space-y-4">
-        <Link href="/admin/orders" className="inline-flex items-center gap-2 text-xs text-[#4DA3FF]">
-          <ArrowRight size={14} />
-          بازگشت به سفارش‌ها
-        </Link>
-        <div className="p-4 rounded-xl bg-[#44536D]/20 border border-[#44536D]/40 text-sm text-[#FFD4DC]">
+      <div className="kp-admin-page">
+        <div>
+          <Link href="/admin/orders" className="kp-admin-btn kp-admin-btn-ghost kp-admin-btn-sm">
+            <ArrowRight size={14} />
+            بازگشت به سفارش‌ها
+          </Link>
+        </div>
+        <div className="kp-admin-alert kp-admin-alert-error" role="alert">
           {loadError || "سفارش یافت نشد."}
         </div>
       </div>
@@ -250,29 +252,27 @@ export default function AdminOrderDetailPage() {
   const itemsTotal = (order.items || []).reduce((sum, item) => sum + item.total_price, 0);
 
   return (
-    <div className="space-y-6 pb-14">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
+    <div className="kp-admin-page">
+      <div className="kp-admin-page-header">
         <div className="space-y-2">
-          <Link href="/admin/orders" className="inline-flex items-center gap-1.5 text-xs text-[#4DA3FF] hover:underline">
+          <Link href="/admin/orders" className="kp-admin-btn kp-admin-btn-ghost kp-admin-btn-sm -mr-2">
             <ArrowRight size={14} />
             بازگشت به فهرست سفارش‌ها
           </Link>
-          <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-xl font-bold text-[#FFFFFF]">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="kp-admin-title">
               سفارش <span dir="ltr" className="font-mono text-[#4DA3FF]">{order.order_number}</span>
             </h1>
-            <span className="px-2.5 py-1 rounded-full border border-[#4DA3FF]/35 bg-[#4DA3FF]/10 text-[10px] text-[#4DA3FF]">
+            <span className="kp-admin-badge is-info">
               {order.status_label || STATUS_OPTIONS.find(([k]) => k === order.status)?.[1] || order.status}
             </span>
-            <span className={`px-2.5 py-1 rounded-full border text-[10px] ${
-              order.payment_status === "successful"
-                ? "border-emerald-600/40 bg-emerald-600/15 text-emerald-300"
-                : "border-yellow-500/30 bg-yellow-500/10 text-yellow-300"
+            <span className={`kp-admin-badge ${
+              order.payment_status === "successful" ? "is-success" : "is-gold"
             }`}>
               {order.payment_status_label || PAYMENT_LABELS[order.payment_status] || order.payment_status}
             </span>
           </div>
-          <p className="text-[11px] text-[#FFFFFF]/70">
+          <p className="kp-admin-hint">
             ثبت‌شده در {formatDate(order.created_at)}
             {order.paid_at ? ` • تایید پرداخت: ${formatDate(order.paid_at)}` : ""}
           </p>
@@ -280,63 +280,64 @@ export default function AdminOrderDetailPage() {
         <button
           type="button"
           onClick={load}
-          className="px-3 py-2 rounded-lg bg-[#2B3544] border border-[#3C4A60] text-xs text-[#FFFFFF]/85 hover:border-[#4DA3FF] transition"
+          className="kp-admin-btn kp-admin-btn-secondary"
         >
+          <RefreshCw size={15} />
           به‌روزرسانی
         </button>
       </div>
 
       {error && (
-        <div className="p-3 rounded-lg bg-[#44536D]/20 border border-[#44536D]/40 text-sm text-[#FFD4DC] flex items-center gap-2">
-          <AlertCircle size={16} />
+        <div className="kp-admin-alert kp-admin-alert-error" role="alert">
+          <AlertCircle size={16} className="mt-0.5 shrink-0" />
           <span>{error}</span>
         </div>
       )}
       {success && (
-        <div className="p-3 rounded-lg bg-emerald-900/20 border border-emerald-600/40 text-sm text-emerald-200">
+        <div className="kp-admin-alert kp-admin-alert-success" role="status">
           {success}
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
-          <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
-            <h2 className="text-sm font-bold text-[#FFFFFF] mb-4 flex items-center gap-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className="space-y-5 lg:col-span-2">
+          <section className="kp-admin-card">
+            <h2 className="kp-admin-section-title mb-4">
               <Package size={16} className="text-[#4DA3FF]" />
               اقلام سفارش
             </h2>
-            <div className="overflow-x-auto rounded-lg border border-[#3C4A60]">
-              <table className="w-full text-xs text-right min-w-[620px]">
-                <thead className="bg-[#1D2430]/60 text-[10px] text-[#FFFFFF]/70">
+            <div className="kp-admin-table-wrap rounded-xl border border-[rgba(200,210,225,0.18)]">
+              <table className="kp-admin-table !min-w-[620px]">
+                <thead>
                   <tr>
-                    <th className="p-3 font-medium">محصول</th>
-                    <th className="p-3 font-medium">رنگ</th>
-                    <th className="p-3 font-medium">سایز</th>
-                    <th className="p-3 font-medium">تعداد</th>
-                    <th className="p-3 font-medium">قیمت واحد</th>
-                    <th className="p-3 font-medium">جمع</th>
+                    <th>محصول</th>
+                    <th>رنگ</th>
+                    <th>سایز</th>
+                    <th>تعداد</th>
+                    <th>قیمت واحد</th>
+                    <th>جمع</th>
                   </tr>
                 </thead>
                 <tbody>
                   {(order.items || []).map((item) => (
-                    <tr key={item.id} className="border-t border-[#3C4A60]">
-                      <td className="p-3 text-[#FFFFFF]">{item.product_name_snapshot || item.product_name || "—"}</td>
-                      <td className="p-3 text-[#FFFFFF]/78">{item.color || "—"}</td>
-                      <td className="p-3 text-[#FFFFFF]/78">{item.size || "—"}</td>
-                      <td className="p-3 text-[#FFFFFF]/78">{item.quantity.toLocaleString("fa-IR")}</td>
-                      <td className="p-3 text-[#FFFFFF]/78">{formatPrice(item.unit_price)}</td>
-                      <td className="p-3 text-[#4DA3FF] font-bold">{formatPrice(item.total_price)}</td>
+                    <tr key={item.id}>
+                      <td>{item.product_name_snapshot || item.product_name || "—"}</td>
+                      <td>{item.color || "—"}</td>
+                      <td>{item.size || "—"}</td>
+                      <td>{item.quantity.toLocaleString("fa-IR")}</td>
+                      <td>{formatPrice(item.unit_price)}</td>
+                      <td className="font-bold text-[#4DA3FF]">{formatPrice(item.total_price)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <div className="mt-4 mr-auto max-w-xs space-y-2 text-xs">
-              <div className="flex justify-between text-[#FFFFFF]/72">
+            <div className="mr-auto mt-4 max-w-xs space-y-2 text-[12.5px]">
+              <div className="flex justify-between text-[#C8D2E1]">
                 <span>جمع کالاها</span>
                 <span>{formatPrice(order.subtotal ?? itemsTotal)}</span>
               </div>
-              <div className="flex justify-between text-[#FFFFFF]/72">
+              <div className="flex justify-between text-[#C8D2E1]">
                 <span>هزینه ارسال</span>
                 <span>{order.shipping_cost === 0 ? "رایگان" : formatPrice(order.shipping_cost || 0)}</span>
               </div>
@@ -346,15 +347,15 @@ export default function AdminOrderDetailPage() {
                   <span>- {formatPrice(order.discount_amount)}</span>
                 </div>
               )}
-              <div className="flex justify-between pt-2 border-t border-[#3C4A60] text-[#FFFFFF] font-bold">
+              <div className="flex justify-between border-t border-[rgba(200,210,225,0.18)] pt-2 font-bold text-[#FFFFFF]">
                 <span>مبلغ نهایی</span>
                 <span className="text-[#4DA3FF]">{formatPrice(order.total_amount)}</span>
               </div>
             </div>
           </section>
 
-          <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
-            <h2 className="text-sm font-bold text-[#FFFFFF] mb-4 flex items-center gap-2">
+          <section className="kp-admin-card">
+            <h2 className="kp-admin-section-title mb-4">
               <Check size={16} className="text-[#4DA3FF]" />
               تایم‌لاین وضعیت
             </h2>
@@ -376,9 +377,9 @@ export default function AdminOrderDetailPage() {
                     }`}>
                       <Check size={11} />
                     </span>
-                    <b className="text-[11px] text-[#FFFFFF]">{step.label}</b>
+                    <b className="text-[12px] text-[#FFFFFF]">{step.label}</b>
                   </div>
-                  <small className="text-[9px] text-[#FFFFFF]/70">
+                  <small className="text-[11px] leading-6 text-[#C8D2E1]">
                     {step.at ? formatDate(step.at) : step.completed ? "انجام شده" : "در انتظار"}
                   </small>
                 </div>
@@ -386,8 +387,8 @@ export default function AdminOrderDetailPage() {
             </div>
           </section>
 
-          <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
-            <h2 className="text-sm font-bold text-[#FFFFFF] mb-4 flex items-center gap-2">
+          <section className="kp-admin-card">
+            <h2 className="kp-admin-section-title mb-4">
               <History size={16} className="text-[#4DA3FF]" />
               تاریخچه تغییر وضعیت (غیرقابل ویرایش)
             </h2>
@@ -398,16 +399,16 @@ export default function AdminOrderDetailPage() {
                     <span className="w-2 h-2 rounded-full bg-[#4DA3FF] mt-1.5 shrink-0" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <b className="text-xs text-[#FFFFFF]">
+                        <b className="text-[12.5px] text-[#FFFFFF]">
                           {item.from_status && item.from_status !== item.to_status
                             ? `${STATUS_OPTIONS.find(([k]) => k === item.from_status)?.[1] || item.from_status} ← ${item.to_status_label || STATUS_OPTIONS.find(([k]) => k === item.to_status)?.[1] || item.to_status}`
                             : item.to_status_label || STATUS_OPTIONS.find(([k]) => k === item.to_status)?.[1] || item.to_status}
                         </b>
-                        <small className="text-[10px] text-[#FFFFFF]/65">{formatDate(item.created_at)}</small>
+                        <small className="text-[11px] text-[#C8D2E1]">{formatDate(item.created_at)}</small>
                       </div>
-                      {item.note && <p className="text-[11px] text-[#FFFFFF]/75 mt-1">{item.note}</p>}
+                      {item.note && <p className="mt-1 text-[12px] leading-7 text-[#C8D2E1]">{item.note}</p>}
                       {(item.changed_by_name || item.changed_by_mobile) && (
-                        <p className="text-[10px] text-[#FFFFFF]/62 mt-1" dir="auto">
+                        <p className="mt-1 text-[11px] text-[#C8D2E1]" dir="auto">
                           تغییردهنده: {item.changed_by_name || item.changed_by_mobile}
                           {item.changed_by_name && item.changed_by_mobile ? ` (${item.changed_by_mobile})` : ""}
                         </p>
@@ -417,18 +418,18 @@ export default function AdminOrderDetailPage() {
                 ))}
               </ol>
             ) : (
-              <p className="text-xs text-[#FFFFFF]/68">تاریخچه‌ای ثبت نشده است.</p>
+              <p className="kp-admin-hint">تاریخچه‌ای ثبت نشده است.</p>
             )}
           </section>
         </div>
 
-        <div className="space-y-6">
-          <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
-            <h2 className="text-sm font-bold text-[#FFFFFF] mb-4 flex items-center gap-2">
+        <div className="space-y-5">
+          <section className="kp-admin-card">
+            <h2 className="kp-admin-section-title mb-4">
               <User size={16} className="text-[#4DA3FF]" />
               مشتری و نشانی تحویل
             </h2>
-            <dl className="space-y-2.5 text-[11px]">
+            <dl className="space-y-2.5 text-[12px]">
               <div><dt className="text-[#FFFFFF]/65">مشتری</dt><dd className="text-[#FFFFFF] mt-0.5">{order.user_name || order.guest_name || "مشتری مهمان"}</dd></div>
               <div><dt className="text-[#FFFFFF]/65">موبایل</dt><dd className="text-[#FFFFFF] mt-0.5" dir="ltr">{order.user_mobile || order.guest_mobile || "—"}</dd></div>
               {order.user_email && <div><dt className="text-[#FFFFFF]/65">ایمیل</dt><dd className="text-[#FFFFFF] mt-0.5" dir="ltr">{order.user_email}</dd></div>}
@@ -444,40 +445,40 @@ export default function AdminOrderDetailPage() {
             {order.user && (
               <Link
                 href="/admin/customers"
-                className="inline-flex mt-4 text-[11px] text-[#4DA3FF] hover:underline"
+                className="kp-admin-btn kp-admin-btn-outline kp-admin-btn-sm mt-4"
               >
                 مشاهده پرونده مشتری در بخش مشتریان
               </Link>
             )}
           </section>
 
-          <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
-            <h2 className="text-sm font-bold text-[#FFFFFF] mb-4 flex items-center gap-2">
+          <section className="kp-admin-card">
+            <h2 className="kp-admin-section-title mb-4">
               <Truck size={16} className="text-[#4DA3FF]" />
               اطلاعات ارسال و رهگیری
             </h2>
             {order.shipment?.tracking_code && (
-              <div className="mb-4 p-3 rounded-lg bg-[#1D2430] border border-[#4DA3FF]/25 space-y-2">
+              <div className="mb-4 space-y-2 rounded-xl border border-[#4DA3FF]/25 bg-[#1D2430] p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <small className="text-[10px] text-[#FFFFFF]/68">کد رهگیری ثبت‌شده</small>
+                  <small className="text-[11px] text-[#C8D2E1]">کد رهگیری ثبت‌شده</small>
                   <button
                     type="button"
                     onClick={copyTracking}
-                    className="inline-flex items-center gap-1 text-[10px] text-[#4DA3FF] hover:underline"
+                    className="kp-admin-btn kp-admin-btn-ghost kp-admin-btn-sm !h-7 !px-2"
                   >
                     <Copy size={12} />
                     {copied ? "کپی شد" : "کپی"}
                   </button>
                 </div>
-                <b className="block text-sm text-[#FFFFFF] font-mono" dir="ltr">{order.shipment.tracking_code}</b>
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="text-[10px] text-[#FFFFFF]/70">{order.shipment.carrier_label}</span>
+                <b className="block font-mono text-[13px] text-[#FFFFFF]" dir="ltr">{order.shipment.tracking_code}</b>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11.5px] text-[#C8D2E1]">{order.shipment.carrier_label}</span>
                   {order.shipment.tracking_url && (
                     <a
                       href={order.shipment.tracking_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[10px] text-cyan-300 hover:underline"
+                      className="inline-flex items-center gap-1 text-[11.5px] text-cyan-300 hover:underline"
                     >
                       پیگیری آنلاین
                       <ExternalLink size={11} />
@@ -487,8 +488,8 @@ export default function AdminOrderDetailPage() {
               </div>
             )}
             <form onSubmit={saveShipment} className="space-y-3">
-              <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
-                <span>شرکت حمل‌ونقل</span>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">شرکت حمل‌ونقل</span>
                 <select
                   className={inputCls}
                   value={shipmentForm.carrier}
@@ -499,8 +500,8 @@ export default function AdminOrderDetailPage() {
                   ))}
                 </select>
               </label>
-              <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
-                <span>کد رهگیری پستی</span>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">کد رهگیری پستی</span>
                 <input
                   dir="ltr"
                   className={inputCls}
@@ -509,8 +510,8 @@ export default function AdminOrderDetailPage() {
                   onChange={(e) => setShipmentForm({ ...shipmentForm, tracking_code: e.target.value })}
                 />
               </label>
-              <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
-                <span>تاریخ ارسال</span>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">تاریخ ارسال</span>
                 <input
                   type="datetime-local"
                   dir="ltr"
@@ -519,8 +520,8 @@ export default function AdminOrderDetailPage() {
                   onChange={(e) => setShipmentForm({ ...shipmentForm, shipped_at: e.target.value })}
                 />
               </label>
-              <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
-                <span>توضیحات ارسال (نمایش به مشتری)</span>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">توضیحات ارسال (نمایش به مشتری)</span>
                 <textarea
                   rows={2}
                   className={inputCls}
@@ -531,7 +532,7 @@ export default function AdminOrderDetailPage() {
               <button
                 type="submit"
                 disabled={savingShipment}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#4DA3FF] text-[#0F1724] text-xs font-bold disabled:opacity-50 hover:opacity-90 transition"
+                className="kp-admin-btn kp-admin-btn-primary kp-admin-btn-block"
               >
                 <Save size={14} />
                 {savingShipment ? "در حال ذخیره..." : "ذخیره اطلاعات ارسال"}
@@ -539,11 +540,11 @@ export default function AdminOrderDetailPage() {
             </form>
           </section>
 
-          <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
-            <h2 className="text-sm font-bold text-[#FFFFFF] mb-4">تغییر وضعیت سفارش</h2>
+          <section className="kp-admin-card">
+            <h2 className="kp-admin-section-title mb-4">تغییر وضعیت سفارش</h2>
             <form onSubmit={saveStatus} className="space-y-3">
-              <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
-                <span>وضعیت جدید</span>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">وضعیت جدید</span>
                 <select
                   className={inputCls}
                   value={statusForm.status}
@@ -555,8 +556,8 @@ export default function AdminOrderDetailPage() {
                 </select>
               </label>
               {statusForm.status === "cancelled" && (
-                <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
-                  <span>دلیل لغو</span>
+                <label className="kp-admin-field">
+                  <span className="kp-admin-label">دلیل لغو</span>
                   <textarea
                     rows={2}
                     className={inputCls}
@@ -565,8 +566,8 @@ export default function AdminOrderDetailPage() {
                   />
                 </label>
               )}
-              <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
-                <span>توضیح این تغییر (در تاریخچه ثبت می‌شود)</span>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">توضیح این تغییر (در تاریخچه ثبت می‌شود)</span>
                 <input
                   className={inputCls}
                   placeholder="مثلاً بسته‌بندی و تحویل به پست"
@@ -575,14 +576,14 @@ export default function AdminOrderDetailPage() {
                 />
               </label>
               {statusForm.status === "shipped" && !order.shipment?.tracking_code && (
-                <p className="text-[10px] text-[#4DA3FF] leading-6 bg-[#4DA3FF]/10 border border-[#4DA3FF]/25 rounded-lg p-2.5">
+                <p className="kp-admin-alert kp-admin-alert-info">
                   برای ثبت وضعیت «ارسال‌شده» ابتدا کد رهگیری را در بخش اطلاعات ارسال ذخیره کنید.
                 </p>
               )}
               <button
                 type="submit"
                 disabled={savingStatus || statusForm.status === order.status}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-[#4DA3FF] text-[#4DA3FF] text-xs font-bold disabled:opacity-40 hover:bg-[#4DA3FF]/10 transition"
+                className="kp-admin-btn kp-admin-btn-outline kp-admin-btn-block"
               >
                 <Save size={14} />
                 {savingStatus ? "در حال ثبت..." : statusForm.status === order.status ? "وضعیت بدون تغییر است" : "ثبت تغییر وضعیت"}
@@ -590,8 +591,8 @@ export default function AdminOrderDetailPage() {
             </form>
           </section>
 
-          <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
-            <h2 className="text-sm font-bold text-[#FFFFFF] mb-4">توضیحات داخلی مدیر</h2>
+          <section className="kp-admin-card">
+            <h2 className="kp-admin-section-title mb-4">توضیحات داخلی مدیر</h2>
             <textarea
               rows={3}
               className={inputCls}
@@ -603,7 +604,7 @@ export default function AdminOrderDetailPage() {
               type="button"
               onClick={saveAdminNote}
               disabled={savingNote}
-              className="mt-3 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#1D2430] border border-[#44536D] text-xs text-[#FFFFFF]/85 disabled:opacity-50 hover:border-[#4DA3FF] transition"
+              className="kp-admin-btn kp-admin-btn-secondary kp-admin-btn-block mt-3"
             >
               <Save size={14} />
               {savingNote ? "در حال ذخیره..." : "ذخیره توضیحات"}

@@ -31,23 +31,23 @@ const PAYMENT_OPTIONS: [string, string][] = [
 ];
 
 const statusStyles: Record<string, string> = {
-  awaiting_payment: "bg-yellow-500/10 text-yellow-300 border-yellow-500/30",
-  pending_review: "bg-sky-500/10 text-sky-300 border-sky-500/30",
-  approved: "bg-emerald-500/10 text-emerald-300 border-emerald-500/30",
-  preparing: "bg-[#4DA3FF]/10 text-[#4DA3FF] border-[#4DA3FF]/30",
-  ready_to_ship: "bg-[#4DA3FF]/15 text-[#F0D2A4] border-[#4DA3FF]/40",
-  handed_to_post: "bg-orange-500/10 text-orange-300 border-orange-500/30",
-  shipped: "bg-cyan-500/10 text-cyan-300 border-cyan-500/30",
-  delivered: "bg-emerald-600/15 text-emerald-300 border-emerald-600/40",
-  cancelled: "bg-[#44536D]/20 text-[#FFC5CF] border-[#44536D]/50",
+  awaiting_payment: "is-gold",
+  pending_review: "is-info",
+  approved: "is-success",
+  preparing: "is-info",
+  ready_to_ship: "is-info",
+  handed_to_post: "is-gold",
+  shipped: "is-info",
+  delivered: "is-success",
+  cancelled: "is-danger",
 };
 
 const paymentStyles: Record<string, string> = {
-  pending: "bg-yellow-500/10 text-yellow-300 border-yellow-500/30",
-  successful: "bg-emerald-600/15 text-emerald-300 border-emerald-600/40",
-  failed: "bg-[#44536D]/20 text-[#FFC5CF] border-[#44536D]/50",
-  cancelled: "bg-white/5 text-[#FFFFFF]/78 border-white/10",
-  refunded: "bg-purple-500/10 text-purple-300 border-purple-500/30",
+  pending: "is-gold",
+  successful: "is-success",
+  failed: "is-danger",
+  cancelled: "is-muted",
+  refunded: "is-info",
 };
 
 const statusLabel = (key: string) =>
@@ -72,8 +72,7 @@ const formatDate = (value?: string | null) => {
   });
 };
 
-const inputCls =
-  "w-full px-3 py-2.5 rounded-lg bg-[#1D2430] border border-[#44536D] text-sm text-[#FFFFFF] placeholder:text-[#AAB7C9] focus:border-[#4DA3FF] focus:outline-none";
+const inputCls = "kp-admin-input";
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
@@ -135,24 +134,25 @@ export default function AdminOrdersPage() {
   const totalPages = Math.max(1, Math.ceil(count / pageSize));
 
   return (
-    <div className="space-y-6 pb-10">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
+    <div className="kp-admin-page">
+      <div className="kp-admin-page-header">
         <div>
-          <h1 className="text-xl font-bold text-[#FFFFFF]">مدیریت سفارش‌ها</h1>
-          <p className="text-xs text-[#FFFFFF]/70 mt-1">
+          <h1 className="kp-admin-title">مدیریت سفارش‌ها</h1>
+          <p className="kp-admin-subtitle">
             جست‌وجو، فیلتر و مدیریت وضعیت، ارسال و رهگیری سفارش‌ها
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="px-3 py-1.5 rounded-lg bg-[#2B3544] border border-[#3C4A60] text-xs text-[#4DA3FF]">
+        <div className="kp-admin-form-buttons">
+          <span className="kp-admin-pill !text-[#4DA3FF]">
             {count.toLocaleString("fa-IR")} سفارش
           </span>
           <button
+            type="button"
             onClick={load}
             disabled={loading}
-            className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#2B3544] border border-[#3C4A60] text-xs text-[#FFFFFF]/85 hover:border-[#4DA3FF] transition disabled:opacity-50"
+            className="kp-admin-btn kp-admin-btn-secondary"
           >
-            <RefreshCw size={14} />
+            <RefreshCw size={15} />
             به‌روزرسانی
           </button>
         </div>
@@ -160,10 +160,10 @@ export default function AdminOrdersPage() {
 
       <form
         onSubmit={applyFilters}
-        className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-4 grid md:grid-cols-3 lg:grid-cols-6 gap-3"
+        className="kp-admin-card grid gap-4 md:grid-cols-3 lg:grid-cols-6"
       >
-        <label className="text-[11px] text-[#FFFFFF]/78 space-y-1.5 md:col-span-2">
-          <span>جست‌وجو (شماره سفارش، مشتری، موبایل)</span>
+        <label className="kp-admin-field md:col-span-2">
+          <span className="kp-admin-label">جست‌وجو (شماره سفارش، مشتری، موبایل)</span>
           <div className="relative">
             <Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#B8C4D5]" />
             <input
@@ -174,8 +174,8 @@ export default function AdminOrdersPage() {
             />
           </div>
         </label>
-        <label className="text-[11px] text-[#FFFFFF]/78 space-y-1.5">
-          <span>وضعیت سفارش</span>
+        <label className="kp-admin-field">
+          <span className="kp-admin-label">وضعیت سفارش</span>
           <select
             className={inputCls}
             value={filters.status}
@@ -187,8 +187,8 @@ export default function AdminOrdersPage() {
             ))}
           </select>
         </label>
-        <label className="text-[11px] text-[#FFFFFF]/78 space-y-1.5">
-          <span>وضعیت پرداخت</span>
+        <label className="kp-admin-field">
+          <span className="kp-admin-label">وضعیت پرداخت</span>
           <select
             className={inputCls}
             value={filters.payment_status}
@@ -200,8 +200,8 @@ export default function AdminOrdersPage() {
             ))}
           </select>
         </label>
-        <label className="text-[11px] text-[#FFFFFF]/78 space-y-1.5">
-          <span>از تاریخ</span>
+        <label className="kp-admin-field">
+          <span className="kp-admin-label">از تاریخ</span>
           <input
             type="date"
             dir="ltr"
@@ -210,8 +210,8 @@ export default function AdminOrdersPage() {
             onChange={(e) => setFilters({ ...filters, date_from: e.target.value })}
           />
         </label>
-        <label className="text-[11px] text-[#FFFFFF]/78 space-y-1.5">
-          <span>تا تاریخ</span>
+        <label className="kp-admin-field">
+          <span className="kp-admin-label">تا تاریخ</span>
           <input
             type="date"
             dir="ltr"
@@ -220,17 +220,14 @@ export default function AdminOrdersPage() {
             onChange={(e) => setFilters({ ...filters, date_to: e.target.value })}
           />
         </label>
-        <div className="md:col-span-3 lg:col-span-6 flex items-center gap-2 flex-wrap">
-          <button
-            type="submit"
-            className="px-4 py-2 rounded-lg bg-[#4DA3FF] text-[#0F1724] text-xs font-bold hover:opacity-90 transition"
-          >
+        <div className="kp-admin-form-buttons md:col-span-3 lg:col-span-6">
+          <button type="submit" className="kp-admin-btn kp-admin-btn-primary">
             اعمال فیلترها
           </button>
           <button
             type="button"
             onClick={resetFilters}
-            className="px-4 py-2 rounded-lg border border-[#44536D] text-xs text-[#FFFFFF]/80 hover:border-[#4DA3FF] transition"
+            className="kp-admin-btn kp-admin-btn-ghost"
           >
             پاک کردن فیلترها
           </button>
@@ -238,87 +235,83 @@ export default function AdminOrdersPage() {
       </form>
 
       {error && (
-        <div className="p-3 rounded-lg bg-[#44536D]/20 border border-[#44536D]/40 text-sm text-[#FFD4DC]">
+        <div className="kp-admin-alert kp-admin-alert-error" role="alert">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-10 flex flex-col items-center gap-3">
-          <span className="w-8 h-8 rounded-full border-2 border-[#4DA3FF]/25 border-t-[#4DA3FF] animate-spin" />
-          <p className="text-xs text-[#FFFFFF]/72">در حال دریافت سفارش‌ها...</p>
+        <div className="kp-admin-card flex flex-col items-center gap-3 !p-10">
+          <span className="h-8 w-8 animate-spin rounded-full border-2 border-[#4DA3FF]/25 border-t-[#4DA3FF]" />
+          <p className="kp-admin-hint">در حال دریافت سفارش‌ها...</p>
         </div>
       ) : orders.length === 0 ? (
-        <div className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-10 text-center">
-          <p className="text-sm text-[#FFFFFF]">سفارشی یافت نشد</p>
-          <p className="text-xs text-[#FFFFFF]/68 mt-2">
+        <div className="kp-admin-card !p-10 text-center">
+          <p className="text-[14px] font-semibold text-[#FFFFFF]">سفارشی یافت نشد</p>
+          <p className="kp-admin-hint mt-2">
             فیلترها را تغییر دهید یا در صورت نبود سفارش، منتظر ثبت اولین سفارش باشید.
           </p>
         </div>
       ) : (
-        <div className="bg-[#2B3544] border border-[#3C4A60] rounded-xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-right min-w-[980px]">
+        <div className="kp-admin-card kp-admin-table-card">
+          <div className="kp-admin-table-wrap">
+            <table className="kp-admin-table !min-w-[980px]">
               <thead>
-                <tr className="bg-[#1D2430]/60 text-[10px] text-[#FFFFFF]/70">
-                  <th className="p-3 font-medium">شماره سفارش</th>
-                  <th className="p-3 font-medium">مشتری</th>
-                  <th className="p-3 font-medium">مبلغ</th>
-                  <th className="p-3 font-medium">اقلام</th>
-                  <th className="p-3 font-medium">وضعیت سفارش</th>
-                  <th className="p-3 font-medium">وضعیت پرداخت</th>
-                  <th className="p-3 font-medium">رهگیری</th>
-                  <th className="p-3 font-medium">تاریخ ثبت</th>
-                  <th className="p-3 font-medium">عملیات</th>
+                <tr>
+                  <th>شماره سفارش</th>
+                  <th>مشتری</th>
+                  <th>مبلغ</th>
+                  <th>اقلام</th>
+                  <th>وضعیت سفارش</th>
+                  <th>وضعیت پرداخت</th>
+                  <th>رهگیری</th>
+                  <th>تاریخ ثبت</th>
+                  <th>عملیات</th>
                 </tr>
               </thead>
               <tbody>
                 {orders.map((o) => (
-                  <tr key={o.id} className="border-t border-[#3C4A60] hover:bg-[#1D2430]/35 transition">
-                    <td className="p-3 whitespace-nowrap font-mono text-xs text-[#4DA3FF]" dir="ltr">
+                  <tr key={o.id}>
+                    <td className="whitespace-nowrap font-mono text-[12px] text-[#4DA3FF]" dir="ltr">
                       {o.order_number}
                     </td>
-                    <td className="p-3">
-                      <div className="text-xs text-[#FFFFFF]">
+                    <td>
+                      <div className="kp-admin-cell-main">
                         {o.user_name || o.guest_name || "مشتری مهمان"}
                       </div>
-                      <div className="text-[10px] text-[#FFFFFF]/68" dir="ltr">
+                      <div className="kp-admin-cell-sub" dir="ltr">
                         {o.user_mobile || o.guest_mobile || "—"}
                       </div>
                     </td>
-                    <td className="p-3 whitespace-nowrap text-xs text-[#FFFFFF]">
-                      {formatPrice(o.total_amount)}
-                    </td>
-                    <td className="p-3 text-xs text-[#FFFFFF]/78">
-                      {o.items_count.toLocaleString("fa-IR")}
-                    </td>
-                    <td className="p-3">
-                      <span className={`inline-flex px-2.5 py-1 rounded-full border text-[10px] ${statusStyles[o.status] || "bg-white/5 text-[#FFFFFF]/78 border-white/10"}`}>
+                    <td className="whitespace-nowrap">{formatPrice(o.total_amount)}</td>
+                    <td>{o.items_count.toLocaleString("fa-IR")}</td>
+                    <td>
+                      <span className={`kp-admin-badge ${statusStyles[o.status] || "is-muted"}`}>
                         {o.status_label || statusLabel(o.status)}
                       </span>
                     </td>
-                    <td className="p-3">
-                      <span className={`inline-flex px-2.5 py-1 rounded-full border text-[10px] ${paymentStyles[o.payment_status] || "bg-white/5 text-[#FFFFFF]/78 border-white/10"}`}>
+                    <td>
+                      <span className={`kp-admin-badge ${paymentStyles[o.payment_status] || "is-muted"}`}>
                         {o.payment_status_label || paymentLabel(o.payment_status)}
                       </span>
                     </td>
-                    <td className="p-3">
+                    <td>
                       {o.shipment?.tracking_code ? (
-                        <div className="flex items-center gap-1.5 text-[10px] text-cyan-300">
-                          <Truck size={13} />
+                        <div className="flex items-center gap-1.5 text-[11.5px] text-cyan-300">
+                          <Truck size={14} />
                           <span dir="ltr">{o.shipment.tracking_code}</span>
                         </div>
                       ) : (
-                        <span className="text-[10px] text-[#FFFFFF]/60">—</span>
+                        <span className="kp-admin-cell-sub">—</span>
                       )}
                     </td>
-                    <td className="p-3 whitespace-nowrap text-[10px] text-[#FFFFFF]/72">
+                    <td className="whitespace-nowrap text-[11.5px] text-[#C8D2E1]">
                       {formatDate(o.created_at)}
                     </td>
-                    <td className="p-3 whitespace-nowrap">
+                    <td className="whitespace-nowrap">
                       <Link
                         href={`/admin/orders/${o.id}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#4DA3FF]/40 text-[#4DA3FF] text-[11px] hover:bg-[#4DA3FF]/10 transition"
+                        className="kp-admin-btn kp-admin-btn-outline kp-admin-btn-sm"
                       >
                         <Eye size={14} />
                         مدیریت سفارش
@@ -329,23 +322,25 @@ export default function AdminOrdersPage() {
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between gap-3 p-3 border-t border-[#3C4A60] flex-wrap">
-            <span className="text-[11px] text-[#FFFFFF]/70">
+          <div className="kp-admin-pagination border-t border-[rgba(200,210,225,0.18)] px-4 py-3">
+            <span>
               صفحه {page.toLocaleString("fa-IR")} از {totalPages.toLocaleString("fa-IR")}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="kp-admin-form-buttons">
               <button
+                type="button"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page <= 1}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#44536D] text-xs text-[#FFFFFF]/80 disabled:opacity-40 hover:border-[#4DA3FF] transition"
+                className="kp-admin-btn kp-admin-btn-secondary kp-admin-btn-sm"
               >
                 <ChevronRight size={14} />
                 قبلی
               </button>
               <button
+                type="button"
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page >= totalPages}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#44536D] text-xs text-[#FFFFFF]/80 disabled:opacity-40 hover:border-[#4DA3FF] transition"
+                className="kp-admin-btn kp-admin-btn-secondary kp-admin-btn-sm"
               >
                 بعدی
                 <ChevronLeft size={14} />

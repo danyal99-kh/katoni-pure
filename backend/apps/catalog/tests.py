@@ -402,7 +402,7 @@ class CatalogTests(TestCase):
             ],
         }
         response = self.client.post(reverse("product-list"), payload, format="json")
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         product = Product.objects.get(slug=response.data["slug"])
         self.assertEqual(product.variants.count(), 1)
         self.assertEqual(product.variants.first().stock, 5)
@@ -431,6 +431,451 @@ class CatalogTests(TestCase):
             format="multipart",
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+    def test_color_hex_validation_and_public_exposure(self):
+        colored = ProductVariant.objects.create(
+            product=self.product,
+            color="سفید",
+            color_hex="#112233",
+            size="42",
+            sku="NIKE-WHT-42",
+            stock=3,
+            is_active=True,
+        )
+        response = self.client.get(
+            reverse("product-detail", kwargs={"slug": self.product.slug})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        by_id = {v["id"]: v for v in response.data["variants"]}
+        self.assertEqual(by_id[colored.id]["color_hex"], "#112233")
+        self.assertEqual(by_id[self.variant.id]["color_hex"], "#CCCCCC")
+
+        colored.color_hex = "blue"
+        with self.assertRaises(ValidationError):
+            colored.full_clean()
+        colored.color_hex = "#12345"
+        with self.assertRaises(ValidationError):
+            colored.full_clean()
+
+    def test_staff_create_product_normalizes_and_validates_color_hex(self):
+        self.client.force_authenticate(self.staff)
+        payload = {
+            "name": "محصول رنگی",
+            "description": "توضیح کامل",
+            "category": self.category.id,
+            "brand": self.brand.id,
+            "gender": "unisex",
+            "base_price": 900_000,
+            "status": "published",
+            "variants": [
+                {
+                    "color": "کرم",
+                    "color_hex": "fafafa",
+                    "size": "40",
+                    "sku": "HEX-CREAM-40",
+                    "stock": 4,
+                    "is_active": True,
+                },
+                {
+                    "color": "مشکی",
+                    "color_hex": "#111111",
+                    "size": "41",
+                    "sku": "HEX-BLK-41",
+                    "stock": 0,
+                    "is_active": True,
+                },
+            ],
+        }
+        response = self.client.post(reverse("product-list"), payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        product = Product.objects.get(slug=response.data["slug"])
+        variants = {v.sku: v for v in product.variants.all()}
+        self.assertEqual(variants["HEX-CREAM-40"].color_hex, "#FAFAFA")
+        self.assertEqual(variants["HEX-BLK-41"].color_hex, "#111111")
+
+        bad_payload = dict(payload)
+        bad_payload["name"] = "محصول رنگ نامعتبر"
+        bad_payload["variants"] = [
+            {
+                "color": "سبز",
+                "color_hex": "سبز",
+                "size": "40",
+                "sku": "HEX-GREEN-40",
+                "stock": 2,
+                "is_active": True,
+            }
+        ]
+        bad = self.client.post(reverse("product-list"), bad_payload, format="json")
+        self.assertEqual(bad.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(
+            Product.objects.filter(name="محصول رنگ نامعتبر").exists()
+        )
+
+    def test_admin_product_api_persists_and_validates_color_hex(self):
+        self.client.force_authenticate(self.staff)
+        payload = {
+            "name": "محصول پنل ادمین",
+            "slug": "",
+            "description": "توضیح",
+            "category": self.category.id,
+            "brand": self.brand.id,
+            "gender": "unisex",
+            "base_price": 850_000,
+            "status": "published",
+            "placements": [],
+            "variants": [
+                {
+                    "color": "سرمه‌ای",
+                    "color_hex": "#1a2b3c",
+                    "size": "42",
+                    "sku": "PANEL-NAVY-42",
+                    "stock": 6,
+                    "is_active": True,
+                },
+                {
+                    "color": "سرمه‌ای",
+                    "color_hex": "#1A2B3C",
+                    "size": "43",
+                    "sku": "PANEL-NAVY-43",
+                    "stock": 0,
+                    "is_active": True,
+                },
+            ],
+        }
+        created = self.client.post(
+            "/api/admin/products/", payload, format="json"
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        result = created.data["result"]
+        self.assertEqual(
+            {v["color_hex"] for v in result["variants"]}, {"#1A2B3C"}
+        )
+        product = Product.objects.get(pk=result["id"])
+        self.assertEqual(product.variants.count(), 2)
+
+        bad_payload = dict(payload)
+        bad_payload["name"] = "محصول رنگ غلط پنل"
+        bad_payload["variants"] = [
+            {
+                "color": "قرمز",
+                "color_hex": "#GGGGGG",
+                "size": "40",
+                "sku": "PANEL-RED-40",
+                "stock": 1,
+                "is_active": True,
+            }
+        ]
+        bad = self.client.post(
+            "/api/admin/products/", bad_payload, format="json"
+        )
+        self.assertEqual(bad.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(
+            Product.objects.filter(name="محصول رنگ غلط پنل").exists()
+        )
+
+    def test_admin_partial_variant_patch_preserves_omitted_fields(self):
+        self.client.force_authenticate(self.staff)
+        self.variant.sku = "KEEP-SKU-41"
+        self.variant.color_hex = "#112233"
+        self.variant.stock = 10
+        self.variant.reserved_stock = 2
+        self.variant.price_modifier = 50_000
+        self.variant.save()
+
+        response = self.client.patch(
+            f"/api/admin/products/{self.product.id}/",
+            {"variants": [{"id": self.variant.id}]},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.color, "سفید")
+        self.assertEqual(self.variant.size, "41")
+        self.assertEqual(self.variant.color_hex, "#112233")
+        self.assertEqual(self.variant.sku, "KEEP-SKU-41")
+        self.assertEqual(self.variant.stock, 10)
+        self.assertEqual(self.variant.price_modifier, 50_000)
+        self.assertEqual(self.variant.reserved_stock, 2)
+        self.assertTrue(self.variant.is_active)
+
+        # تغییر صریح موجودی/تغییر قیمت اعمال می‌شود و SKU خالی قبلی حفظ می‌شود.
+        response = self.client.patch(
+            f"/api/admin/products/{self.product.id}/",
+            {
+                "variants": [
+                    {
+                        "id": self.variant.id,
+                        "stock": 8,
+                        "price_modifier": 0,
+                        "sku": "",
+                    }
+                ]
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.stock, 8)
+        self.assertEqual(self.variant.price_modifier, 0)
+        self.assertEqual(self.variant.sku, "KEEP-SKU-41")
+        self.assertEqual(self.variant.reserved_stock, 2)
+
+    def test_public_api_variant_update_preserves_sku_and_requires_new_sku(self):
+        self.client.force_authenticate(self.staff)
+        url = reverse("product-detail", kwargs={"slug": self.product.slug})
+        response = self.client.patch(
+            url,
+            {
+                "variants": [
+                    {
+                        "id": self.variant.id,
+                        "color": "سفید",
+                        "size": "41",
+                        "stock": 4,
+                    }
+                ]
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.stock, 4)
+        self.assertEqual(self.variant.sku, "NIKE-WHT-41")
+
+        response = self.client.patch(
+            url,
+            {
+                "variants": [
+                    {
+                        "id": self.variant.id,
+                        "color": "سفید",
+                        "size": "41",
+                        "stock": 4,
+                    },
+                    {"color": "مشکی", "size": "42", "stock": 2},
+                ]
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.product.variants.count(), 1)
+
+    def test_public_pricing_ignores_unavailable_variants(self):
+        from .models import ProductPlacement
+
+        hidden = ProductVariant.objects.create(
+            product=self.product,
+            color="مشکی",
+            color_hex="#000000",
+            size="42",
+            sku="HIDDEN-CHEAP-42",
+            stock=0,
+            price_modifier=-900_000,
+            is_active=True,
+        )
+        other = self._make_product(
+            name="محصول ارزان‌تر", slug="other-public-price", base_price=500_000
+        )
+        ProductVariant.objects.create(
+            product=other,
+            color="سفید",
+            size="41",
+            sku="OTHER-WHT-41",
+            stock=5,
+        )
+        ProductPlacement.objects.create(product=self.product, section="cheapest")
+        ProductPlacement.objects.create(product=other, section="cheapest")
+
+        detail = self.client.get(
+            reverse("product-detail", kwargs={"slug": self.product.slug})
+        )
+        self.assertEqual(detail.status_code, status.HTTP_200_OK)
+        self.assertEqual(detail.data["final_price"], 1_000_000)
+        self.assertEqual(detail.data["original_price"], 1_000_000)
+        self.assertEqual(
+            [v["id"] for v in detail.data["variants"]], [self.variant.id]
+        )
+
+        listing = self.client.get(reverse("product-list"), {"ordering": "price"})
+        self.assertEqual(
+            [p["id"] for p in listing.data["results"]],
+            [other.id, self.product.id],
+        )
+        filtered = self.client.get(reverse("product-list"), {"price_max": 600_000})
+        self.assertEqual(
+            [p["id"] for p in filtered.data["results"]], [other.id]
+        )
+        section = self.client.get("/api/catalog/home/cheapest/")
+        self.assertEqual(section.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [p["id"] for p in section.data["section"]["products"]],
+            [other.id, self.product.id],
+        )
+
+        # کارکنان همه واریانت‌های فعال و قیمت آن‌ها را می‌بینند.
+        self.client.force_authenticate(self.staff)
+        staff_detail = self.client.get(
+            reverse("product-detail", kwargs={"slug": self.product.slug})
+        )
+        self.assertEqual(staff_detail.data["final_price"], 100_000)
+        self.assertEqual(
+            {v["id"] for v in staff_detail.data["variants"]},
+            {self.variant.id, hidden.id},
+        )
+
+    def test_public_hides_zero_and_reserved_out_of_stock_variants(self):
+        zero = ProductVariant.objects.create(
+            product=self.product,
+            color="سفید",
+            color_hex="#FFFFFF",
+            size="42",
+            sku="NIKE-WHT-42-Z",
+            stock=0,
+            is_active=True,
+        )
+        reserved_full = ProductVariant.objects.create(
+            product=self.product,
+            color="سفید",
+            color_hex="#FFFFFF",
+            size="43",
+            sku="NIKE-WHT-43-R",
+            stock=3,
+            reserved_stock=3,
+            is_active=True,
+        )
+        detail = self.client.get(
+            reverse("product-detail", kwargs={"slug": self.product.slug})
+        )
+        self.assertEqual(detail.status_code, status.HTTP_200_OK)
+        visible_ids = {v["id"] for v in detail.data["variants"]}
+        self.assertEqual(visible_ids, {self.variant.id})
+        self.assertNotIn(zero.id, visible_ids)
+        self.assertNotIn(reserved_full.id, visible_ids)
+
+        listing = self.client.get(reverse("variant-list"))
+        self.assertEqual(listing.status_code, status.HTTP_200_OK)
+        listed = listing.data["results"] if isinstance(listing.data, dict) else listing.data
+        listed_ids = {v["id"] for v in listed}
+        self.assertIn(self.variant.id, listed_ids)
+        self.assertNotIn(zero.id, listed_ids)
+        self.assertNotIn(reserved_full.id, listed_ids)
+
+        # کارکنان همه واریانت‌ها را برای مدیریت موجودی می‌بینند.
+        self.client.force_authenticate(self.staff)
+        staff_detail = self.client.get(
+            reverse("product-detail", kwargs={"slug": self.product.slug})
+        )
+        self.assertEqual(
+            {v["id"] for v in staff_detail.data["variants"]},
+            {self.variant.id, zero.id, reserved_full.id},
+        )
+
+        # صفر شدن موجودی تنها سایز موجود هم محصول را ناموجود می‌کند.
+        self.variant.stock = 0
+        self.variant.save(update_fields=["stock"])
+        self.client.force_authenticate(None)
+        out = self.client.get(
+            reverse("product-detail", kwargs={"slug": self.product.slug})
+        )
+        self.assertEqual(out.data["variants"], [])
+        self.assertFalse(out.data["in_stock"])
+        self.assertFalse(out.data["is_purchasable"])
+
+    def test_staff_edits_size_inventory_and_deletes_size(self):
+        self.client.force_authenticate(self.staff)
+        payload = {
+            "name": "محصول چندسایز",
+            "description": "توضیح کامل",
+            "category": self.category.id,
+            "brand": self.brand.id,
+            "gender": "male",
+            "base_price": 700_000,
+            "status": "published",
+            "variants": [
+                {
+                    "color": "مشکی",
+                    "color_hex": "#000000",
+                    "size": "40",
+                    "sku": "MULTI-BLK-40",
+                    "stock": 5,
+                    "is_active": True,
+                },
+                {
+                    "color": "مشکی",
+                    "color_hex": "#000000",
+                    "size": "41",
+                    "sku": "MULTI-BLK-41",
+                    "stock": 2,
+                    "is_active": True,
+                },
+            ],
+        }
+        created = self.client.post(reverse("product-list"), payload, format="json")
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        product = Product.objects.get(slug=created.data["slug"])
+        variants = {v.size: v for v in product.variants.all()}
+        self.assertEqual(set(variants), {"40", "41"})
+
+        # صفر کردن موجودی سایز ۴۰ آن را از نمای عمومی حذف می‌کند.
+        updated = self.client.patch(
+            reverse("product-detail", kwargs={"slug": product.slug}),
+            {
+                "variants": [
+                    {
+                        "id": variants["40"].id,
+                        "color": "مشکی",
+                        "color_hex": "#000000",
+                        "size": "40",
+                        "sku": "MULTI-BLK-40",
+                        "stock": 0,
+                        "is_active": True,
+                    },
+                    {
+                        "id": variants["41"].id,
+                        "color": "مشکی",
+                        "color_hex": "#000000",
+                        "size": "41",
+                        "sku": "MULTI-BLK-41",
+                        "stock": 7,
+                        "is_active": True,
+                    },
+                ]
+            },
+            format="json",
+        )
+        self.assertEqual(updated.status_code, status.HTTP_200_OK, updated.data)
+        variants["41"].refresh_from_db()
+        self.assertEqual(variants["41"].stock, 7)
+        self.client.force_authenticate(None)
+        public_detail = self.client.get(
+            reverse("product-detail", kwargs={"slug": product.slug})
+        )
+        self.assertEqual(
+            [v["size"] for v in public_detail.data["variants"]], ["41"]
+        )
+
+        # حذف کامل سایز ۴۰ (بدون رزرو/سفارش) ممکن است.
+        self.client.force_authenticate(self.staff)
+        removed = self.client.patch(
+            reverse("product-detail", kwargs={"slug": product.slug}),
+            {
+                "variants": [
+                    {
+                        "id": variants["41"].id,
+                        "color": "مشکی",
+                        "color_hex": "#000000",
+                        "size": "41",
+                        "sku": "MULTI-BLK-41",
+                        "stock": 7,
+                        "is_active": True,
+                    }
+                ]
+            },
+            format="json",
+        )
+        self.assertEqual(removed.status_code, status.HTTP_200_OK)
+        self.assertEqual(list(product.variants.values_list("size", flat=True)), ["41"])
 
 
 class HomePlacementTests(TestCase):

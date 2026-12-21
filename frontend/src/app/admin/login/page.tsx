@@ -37,9 +37,9 @@ export default function AdminLogin() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#1D2430] px-4">
-      <div className="w-full max-w-md bg-[#2B3544] rounded-xl border border-[#3C4A60] p-8 shadow-2xl">
-        <div className="flex flex-col items-center gap-2 mb-8">
+    <div className="kp-admin-shell flex items-center justify-center px-4 py-10">
+      <div className="kp-admin-card w-full max-w-md !p-8 shadow-2xl">
+        <div className="mb-8 flex flex-col items-center gap-2">
           <Image
             src="/assets/logo-katoni.png"
             alt="KATONI PURE"
@@ -47,30 +47,31 @@ export default function AdminLogin() {
             height={120}
             className="h-16 w-auto object-contain"
           />
-          <h1 className="text-2xl font-bold text-[#FFFFFF]">ورود به پنل مدیریت</h1>
-          <p className="text-[#C8D2E1] text-xs font-medium tracking-wide">
+          <h1 className="kp-admin-title">ورود به پنل مدیریت</h1>
+          <p className="kp-admin-hint">
             KATONI PURE — MOVE BEYOND LIMITS
           </p>
         </div>
 
         {error && (
-          <div className="mb-6 p-3 rounded-lg bg-[#44536D]/10 border border-[#44536D]/30 text-[#FFFFFF]/92 text-sm flex items-center gap-2">
-            <AlertCircle size={16} strokeWidth={2} />
+          <div className="kp-admin-alert kp-admin-alert-error mb-6" role="alert">
+            <AlertCircle size={16} strokeWidth={2} className="mt-0.5 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="block text-xs font-semibold text-[#FFFFFF]/85 mb-2">
+            <label className="kp-admin-label mb-2" htmlFor="admin-mobile">
               شماره موبایل
             </label>
             <div className="relative">
-              <User size={18} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#C8D2E1]" />
+              <User size={18} strokeWidth={2} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#C8D2E1]" />
               <input
+                id="admin-mobile"
                 type="tel"
                 dir="ltr"
-                className="w-full pl-9 pr-4 py-3 bg-[#1D2430] border border-[#44536D] rounded-lg text-[#FFFFFF] focus:border-[#4DA3FF] focus:outline-none transition text-sm"
+                className="kp-admin-input !pl-10"
                 placeholder="۰۹۱۲۰۰۰۰۰۰۰"
                 value={mobile}
                 onChange={(e) => setMobile(e.target.value)}
@@ -80,14 +81,15 @@ export default function AdminLogin() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#FFFFFF]/85 mb-2">
+            <label className="kp-admin-label mb-2" htmlFor="admin-password">
               رمز عبور
             </label>
             <div className="relative">
-              <Lock size={18} strokeWidth={2} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#C8D2E1]" />
+              <Lock size={18} strokeWidth={2} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#C8D2E1]" />
               <input
+                id="admin-password"
                 type="password"
-                className="w-full pl-9 pr-4 py-3 bg-[#1D2430] border border-[#44536D] rounded-lg text-[#FFFFFF] focus:border-[#4DA3FF] focus:outline-none transition text-sm"
+                className="kp-admin-input !pl-10"
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -99,7 +101,7 @@ export default function AdminLogin() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 bg-[#4DA3FF] text-[#0F1724] font-bold rounded-lg uppercase tracking-wider text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-[#6FB5FF] transition"
+            className="kp-admin-btn kp-admin-btn-primary kp-admin-btn-block !h-12"
           >
             {loading ? (
               <>
@@ -115,8 +117,8 @@ export default function AdminLogin() {
           </button>
         </form>
 
-        <div className="mt-8 pt-6 border-t border-[#3C4A60] text-center">
-          <p className="text-xs text-[#B8C4D5]">
+        <div className="mt-8 border-t border-[rgba(200,210,225,0.18)] pt-6 text-center">
+          <p className="kp-admin-hint">
             ورود به حساب کاربری مدیر سیستم KATONI PURE
           </p>
         </div>

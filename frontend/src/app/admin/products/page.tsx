@@ -1,6 +1,15 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import {
+  Plus,
+  Trash2,
+  Save,
+  Send,
+  X,
+  Palette,
+  Image as ImageIcon,
+} from "lucide-react";
 import {
   fetchAdminProducts,
   fetchAdminProductDetail,
@@ -12,17 +21,26 @@ import {
   type AdminProduct,
   type AdminProductVariant,
 } from "@/lib/api/admin";
-import { parseApiError } from "@/lib/api-errors";
+import { getResponseErrorMessage, parseApiError } from "@/lib/api-errors";
+
+type ColorEntry = {
+  key: string;
+  name: string;
+  hex: string;
+};
 
 type Variant = {
+  key: string;
   id?: number;
   color: string;
+  color_hex: string;
   size: string;
   sku: string;
   stock: number;
+  reserved_stock?: number;
   price_modifier?: number;
   is_active?: boolean;
-  image?: File | string; // File for new upload, string (url) for existing
+  image?: File | string;
   imagePreview?: string;
   imageRemoved?: boolean;
 };
@@ -47,6 +65,7 @@ type ProductForm = {
   discount_starts_at: string;
   discount_ends_at: string;
   placements: Placement[];
+  colors: ColorEntry[];
   variants: Variant[];
 };
 
@@ -100,6 +119,67 @@ const HOME_SECTION_OPTIONS: {
   },
 ];
 
+const COLOR_PRESETS: { name: string; hex: string }[] = [
+  { name: "مشکی", hex: "#000000" },
+  { name: "سفید", hex: "#FFFFFF" },
+  { name: "خاکستری", hex: "#808080" },
+  { name: "قرمز", hex: "#DC2626" },
+  { name: "آبی", hex: "#2563EB" },
+  { name: "سبز", hex: "#16A34A" },
+  { name: "کرم", hex: "#F5F0E1" },
+];
+
+const GENDER_OPTS: [string, string][] = [
+  ["male", "مردانه"],
+  ["female", "زنانه"],
+  ["unisex", "یونیسکس"],
+];
+
+const STATUS_OPTS: [string, string][] = [
+  ["draft", "پیش‌نویس"],
+  ["published", "منتشر شده"],
+  ["inactive", "غیرفعال"],
+];
+
+let keyCounter = 0;
+function makeKey(prefix = "k"): string {
+  keyCounter += 1;
+  return `${prefix}-${Date.now().toString(36)}-${keyCounter}`;
+}
+
+const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
+
+function normalizeHex(value?: string | null): string {
+  let hex = String(value || "").trim();
+  if (!hex) return "";
+  if (!hex.startsWith("#")) hex = `#${hex}`;
+  if (!HEX_RE.test(hex)) return "";
+  return hex.toUpperCase();
+}
+
+function isValidHex(value: string): boolean {
+  return HEX_RE.test(String(value || "").trim());
+}
+
+function isLightHex(hex: string): boolean {
+  if (!isValidHex(hex)) return false;
+  const raw = hex.replace("#", "");
+  const r = parseInt(raw.slice(0, 2), 16);
+  const g = parseInt(raw.slice(2, 4), 16);
+  const b = parseInt(raw.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 > 185;
+}
+
+function swatchStyle(hex: string): React.CSSProperties {
+  const valid = isValidHex(hex);
+  return {
+    backgroundColor: valid ? hex : "transparent",
+    borderColor: isLightHex(hex)
+      ? "rgba(15, 23, 36, 0.45)"
+      : "rgba(255, 255, 255, 0.35)",
+  };
+}
+
 function toLocalDateTimeInput(value?: string | null): string {
   if (!value) return "";
   const date = new Date(value);
@@ -115,26 +195,13 @@ function toIsoOrEmpty(value: string): string {
   return date.toISOString();
 }
 
-const EMPTY_VARIANT: Variant = {
-  color: "",
-  size: "",
-  sku: "",
-  stock: 0,
-  price_modifier: 0,
-  is_active: true,
-};
-
-const GENDER_OPTS: [string, string][] = [
-  ["male", "مردانه"],
-  ["female", "زنانه"],
-  ["unisex", "یونیسکس"],
-];
-
-const STATUS_OPTS: [string, string][] = [
-  ["draft", "پیش‌نویس"],
-  ["published", "منتشر شده"],
-  ["inactive", "غیرفعال"],
-];
+function formatApiError(e: unknown, fallback = "خطایی رخ داد."): string {
+  return (
+    getResponseErrorMessage(e) ||
+    parseApiError(e).message ||
+    fallback
+  );
+}
 
 export default function AdminProducts() {
   const [rows, setRows] = useState<AdminProduct[]>([]);
@@ -143,16 +210,13 @@ export default function AdminProducts() {
   const [form, setForm] = useState<ProductForm | null>(null);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
+  const [newColor, setNewColor] = useState({ name: "", hex: "#000000" });
+  const [sizeDrafts, setSizeDrafts] = useState<Record<string, string>>({});
 
   const fail = (e: unknown) => {
-    const apiError = parseApiError(e);
-    const data = apiError.response?.data;
-    const record =
-      typeof data === "object" && data !== null
-        ? (data as Record<string, unknown>)
-        : null;
-    setError(JSON.stringify(record?.error ?? record?.detail ?? apiError.message));
+    setError(formatApiError(e));
   };
 
   const load = useCallback(async () => {
@@ -163,10 +227,14 @@ export default function AdminProducts() {
       setCategories(cats);
       const brs = await fetchAdminBrands();
       setBrands(brs);
-    } catch (e) { fail(e); }
+    } catch (e) {
+      fail(e);
+    }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const newForm = (): ProductForm => ({
     name: "",
@@ -185,20 +253,75 @@ export default function AdminProducts() {
     discount_starts_at: "",
     discount_ends_at: "",
     placements: [],
-    variants: [ { ...EMPTY_VARIANT, image: undefined } ],
+    colors: [{ key: makeKey("c"), name: "", hex: "#000000" }],
+    variants: [],
   });
 
   const openCreate = () => {
     setError("");
+    setSuccess("");
+    setNewColor({ name: "", hex: "#000000" });
+    setSizeDrafts({});
     setForm(newForm());
     setEditing(false);
   };
 
+  const closeForm = () => {
+    if (form) {
+      form.variants.forEach((v) => {
+        if (v.imagePreview?.startsWith("blob:")) URL.revokeObjectURL(v.imagePreview);
+      });
+    }
+    setForm(null);
+    setEditing(false);
+    setError("");
+  };
+
   const openEdit = async (id: number) => {
     setError("");
+    setSuccess("");
     setBusy(true);
     try {
       const p = await fetchAdminProductDetail(id);
+      const colorEntries: ColorEntry[] = [];
+      const seenColors = new Map<string, ColorEntry>();
+      const variants: Variant[] = (p.variants || []).map(
+        (v: AdminProductVariant) => {
+          const colorName = String(v.color || "").trim();
+          const hex = normalizeHex(v.color_hex) || "#CCCCCC";
+          if (colorName && !seenColors.has(colorName)) {
+            const entry: ColorEntry = {
+              key: makeKey("c"),
+              name: colorName,
+              hex,
+            };
+            seenColors.set(colorName, entry);
+            colorEntries.push(entry);
+          }
+          const imageUrl =
+            v.images?.[0]?.image_url || v.images?.[0]?.image || undefined;
+          return {
+            key: makeKey("v"),
+            id: v.id,
+            color: colorName,
+            color_hex: hex,
+            size: v.size,
+            sku: v.sku,
+            stock: Number(v.stock ?? 0),
+            reserved_stock: Number(v.reserved_stock ?? 0),
+            price_modifier: v.price_modifier ?? 0,
+            is_active: v.is_active !== false,
+            image: imageUrl,
+            imagePreview: imageUrl,
+            imageRemoved: false,
+          };
+        }
+      );
+      if (colorEntries.length === 0) {
+        colorEntries.push({ key: makeKey("c"), name: "", hex: "#000000" });
+      }
+      setNewColor({ name: "", hex: "#000000" });
+      setSizeDrafts({});
       setForm({
         id: p.id,
         name: p.name,
@@ -223,48 +346,246 @@ export default function AdminProducts() {
                 sort_order: pl.sort_order ?? 0,
               }))
             : [
-                ...(p.is_featured ? [{ section: "editor_pick", sort_order: 0 }] : []),
-                ...(p.is_bestseller ? [{ section: "bestsellers", sort_order: 0 }] : []),
+                ...(p.is_featured
+                  ? [{ section: "editor_pick", sort_order: 0 }]
+                  : []),
+                ...(p.is_bestseller
+                  ? [{ section: "bestsellers", sort_order: 0 }]
+                  : []),
                 ...(p.is_new ? [{ section: "newest", sort_order: 0 }] : []),
               ],
-        variants: (p.variants?.length ? p.variants : [null]).map((v: AdminProductVariant | null) => {
-          if (!v) return { ...EMPTY_VARIANT, image: undefined };
-          const imageUrl = v.images?.[0]?.image_url || v.images?.[0]?.image || undefined;
-          return {
-            id: v.id,
-            color: v.color,
-            size: v.size,
-            sku: v.sku,
-            stock: v.stock,
-            price_modifier: v.price_modifier ?? 0,
-            is_active: v.is_active !== false,
-            image: imageUrl,
-            imagePreview: imageUrl,
-            imageRemoved: false,
-          };
-        }),
+        colors: colorEntries,
+        variants,
       });
       setEditing(true);
-    } catch (e) { fail(e); }
-    finally { setBusy(false); }
-  };
-
-  const addVariant = () => {
-    if (!form) return;
-    setForm({ ...form, variants: [...form.variants, { ...EMPTY_VARIANT, image: undefined }] });
-  };
-
-  const removeVariant = (idx: number) => {
-    if (!form) return;
-    const next = [...form.variants];
-    next.splice(idx, 1);
-    if (next.length === 0) next.push({ ...EMPTY_VARIANT, image: undefined });
-    setForm({ ...form, variants: next });
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const setField = <K extends keyof ProductForm>(k: K, v: ProductForm[K]) => {
     if (!form) return;
     setForm({ ...form, [k]: v });
+  };
+
+  const setColorField = (key: string, field: "name" | "hex", value: string) => {
+    if (!form) return;
+    const prev = form.colors.find((c) => c.key === key);
+    if (!prev) return;
+    const oldName = prev.name.trim();
+    const nextHex = field === "hex" ? value : prev.hex;
+    const nextName = field === "name" ? value : prev.name;
+    setForm({
+      ...form,
+      colors: form.colors.map((c) =>
+        c.key === key ? { ...c, [field]: value } : c
+      ),
+      variants: form.variants.map((v) => {
+        if (v.color !== oldName) return v;
+        return {
+          ...v,
+          color: field === "name" ? nextName : v.color,
+          color_hex: field === "hex" ? nextHex : v.color_hex,
+        };
+      }),
+    });
+  };
+
+  const normalizeColorInput = (key: string) => {
+    if (!form) return;
+    setForm({
+      ...form,
+      colors: form.colors.map((c) => {
+        if (c.key !== key) return c;
+        const normalized = normalizeHex(c.hex) || c.hex.trim().toUpperCase();
+        return { ...c, hex: normalized };
+      }),
+      variants: form.variants.map((v) => {
+        const color = form.colors.find((c) => c.key === key);
+        if (!color || v.color !== color.name.trim()) return v;
+        return { ...v, color_hex: normalizeHex(color.hex) || v.color_hex };
+      }),
+    });
+  };
+
+  const addColor = () => {
+    if (!form) return;
+    const name = newColor.name.trim();
+    const hex = normalizeHex(newColor.hex);
+    if (!name) {
+      setError("نام رنگ جدید را وارد کنید.");
+      return;
+    }
+    if (!hex) {
+      setError("کد رنگ HEX باید به شکل #RRGGBB باشد.");
+      return;
+    }
+    if (
+      form.colors.some(
+        (c) => c.name.trim().toLowerCase() === name.toLowerCase()
+      )
+    ) {
+      setError(`رنگ «${name}» قبلاً تعریف شده است.`);
+      return;
+    }
+    setError("");
+    setForm({
+      ...form,
+      colors: [
+        ...form.colors.filter((c) => c.name.trim() || form.variants.some((v) => v.color === c.name.trim())),
+        { key: makeKey("c"), name, hex },
+      ],
+    });
+    setNewColor({ name: "", hex: "#000000" });
+  };
+
+  const removeColor = (key: string) => {
+    if (!form) return;
+    const color = form.colors.find((c) => c.key === key);
+    if (!color) return;
+    const name = color.name.trim();
+    const removedVariants = form.variants.filter((v) => v.color === name);
+    const hasReserved = removedVariants.some((v) => (v.id ?? 0) > 0);
+    if (hasReserved) {
+      const ok = window.confirm(
+        `با حذف رنگ «${name}» سایزهای آن نیز از محصول حذف/غیرفعال می‌شوند. ادامه می‌دهید؟`
+      );
+      if (!ok) return;
+    }
+    removedVariants.forEach((v) => {
+      if (v.imagePreview?.startsWith("blob:")) {
+        URL.revokeObjectURL(v.imagePreview);
+      }
+    });
+    setForm({
+      ...form,
+      colors: form.colors.filter((c) => c.key !== key),
+      variants: form.variants.filter((v) => v.color !== name),
+    });
+  };
+
+  const addSize = (color: ColorEntry) => {
+    if (!form) return;
+    const size = String(sizeDrafts[color.key] || "").trim();
+    const colorName = color.name.trim();
+    const hex = normalizeHex(color.hex);
+    if (!colorName) {
+      setError("ابتدا نام رنگ را وارد کنید.");
+      return;
+    }
+    if (!hex) {
+      setError(`کد رنگ HEX برای رنگ «${colorName}» باید به شکل #RRGGBB باشد.`);
+      return;
+    }
+    if (!size) {
+      setError("سایز مورد نظر را وارد کنید.");
+      return;
+    }
+    if (
+      form.variants.some(
+        (v) =>
+          v.color.trim() === colorName &&
+          v.size.trim() === size
+      )
+    ) {
+      setError(`سایز «${size}» برای رنگ «${colorName}» قبلاً ثبت شده است.`);
+      return;
+    }
+    setError("");
+    setForm({
+      ...form,
+      variants: [
+        ...form.variants,
+        {
+          key: makeKey("v"),
+          color: colorName,
+          color_hex: hex,
+          size,
+          sku: "",
+          stock: 0,
+          price_modifier: 0,
+          is_active: true,
+        },
+      ],
+    });
+    setSizeDrafts((prev) => ({ ...prev, [color.key]: "" }));
+  };
+
+  const removeVariant = (key: string) => {
+    if (!form) return;
+    const target = form.variants.find((v) => v.key === key);
+    if ((target?.reserved_stock ?? 0) > 0) {
+      const ok = window.confirm(
+        `این سایز ${target?.reserved_stock} مورد رزرو فعال دارد؛ حذف آن فقط سایز را غیرفعال می‌کند و سابقه سفارش حفظ می‌شود. ادامه می‌دهید؟`
+      );
+      if (!ok) return;
+    }
+    if (target?.imagePreview?.startsWith("blob:")) {
+      URL.revokeObjectURL(target.imagePreview);
+    }
+    setForm({
+      ...form,
+      variants: form.variants.filter((v) => v.key !== key),
+    });
+  };
+
+  const setVariantField = <K extends keyof Variant>(
+    key: string,
+    field: K,
+    value: Variant[K]
+  ) => {
+    if (!form) return;
+    setForm({
+      ...form,
+      variants: form.variants.map((v) =>
+        v.key === key ? { ...v, [field]: value } : v
+      ),
+    });
+  };
+
+  const onImageChange = (
+    key: string,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    if (!form) return;
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setForm({
+      ...form,
+      variants: form.variants.map((v) => {
+        if (v.key !== key) return v;
+        if (v.imagePreview?.startsWith("blob:")) {
+          URL.revokeObjectURL(v.imagePreview);
+        }
+        return {
+          ...v,
+          image: file,
+          imagePreview: URL.createObjectURL(file),
+          imageRemoved: false,
+        };
+      }),
+    });
+  };
+
+  const removeImage = (key: string) => {
+    if (!form) return;
+    setForm({
+      ...form,
+      variants: form.variants.map((v) => {
+        if (v.key !== key) return v;
+        if (v.imagePreview?.startsWith("blob:")) {
+          URL.revokeObjectURL(v.imagePreview);
+        }
+        return {
+          ...v,
+          image: undefined,
+          imagePreview: undefined,
+          imageRemoved: true,
+        };
+      }),
+    });
   };
 
   const togglePlacement = (section: string, checked: boolean) => {
@@ -295,77 +616,145 @@ export default function AdminProducts() {
     });
   };
 
-  const setVariantField = <K extends keyof Variant>(idx: number, k: K, v: Variant[K]) => {
-    if (!form) return;
-    const next = [...form.variants];
-    next[idx] = { ...next[idx], [k]: v };
-    setForm({ ...form, variants: next });
-  };
+  const variantsByColor = useMemo(() => {
+    const map: Record<string, Variant[]> = {};
+    if (!form) return map;
+    form.colors.forEach((c) => {
+      const name = c.name.trim();
+      map[c.key] = form.variants.filter((v) => v.color.trim() === name);
+    });
+    return map;
+  }, [form]);
 
-  const onImageChange = (idx: number, e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!form) return;
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const next = [...form.variants];
-    if (next[idx].imagePreview?.startsWith("blob:")) {
-      URL.revokeObjectURL(next[idx].imagePreview!);
+  const validate = (f: ProductForm, targetStatus: string): string | null => {
+    if (!f.name.trim()) return "نام محصول الزامی است.";
+    if (!f.category || !f.brand) return "دسته‌بندی و برند محصول الزامی است.";
+    if (!Number.isFinite(f.base_price) || f.base_price < 0) {
+      return "قیمت پایه نمی‌تواند منفی باشد.";
     }
-    next[idx] = {
-      ...next[idx],
-      image: file,
-      imagePreview: URL.createObjectURL(file),
-      imageRemoved: false,
-    };
-    setForm({ ...form, variants: next });
-  };
-
-  const removeImage = (idx: number) => {
-    if (!form) return;
-    const next = [...form.variants];
-    if (next[idx].imagePreview?.startsWith("blob:")) {
-      URL.revokeObjectURL(next[idx].imagePreview!);
+    if (
+      !Number.isInteger(f.discount_percent) ||
+      f.discount_percent < 0 ||
+      f.discount_percent > 100
+    ) {
+      return "درصد تخفیف محصول باید بین ۰ تا ۱۰۰ باشد.";
     }
-    next[idx] = {
-      ...next[idx],
-      image: undefined,
-      imagePreview: undefined,
-      imageRemoved: true,
-    };
-    setForm({ ...form, variants: next });
+    if (
+      f.discount_starts_at &&
+      f.discount_ends_at &&
+      new Date(f.discount_ends_at) <= new Date(f.discount_starts_at)
+    ) {
+      return "تاریخ پایان تخفیف باید بعد از تاریخ شروع باشد.";
+    }
+
+    if (f.colors.length === 0) return "حداقل یک رنگ برای محصول تعریف کنید.";
+    const colorNames = new Set<string>();
+    for (const color of f.colors) {
+      const name = color.name.trim();
+      if (!name) return "نام همه رنگ‌ها باید وارد شود.";
+      if (colorNames.has(name)) return `رنگ «${name}» تکراری است.`;
+      colorNames.add(name);
+      if (!isValidHex(color.hex)) {
+        return `کد رنگ HEX برای رنگ «${name}» باید به شکل #RRGGBB باشد.`;
+      }
+      if (!f.variants.some((v) => v.color.trim() === name)) {
+        return `برای رنگ «${name}» حداقل یک سایز تعریف کنید.`;
+      }
+    }
+
+    const pairs = new Set<string>();
+    const skus = new Set<string>();
+    for (const v of f.variants) {
+      const color = v.color.trim();
+      const size = v.size.trim();
+      if (!color || !size) return "رنگ و سایز برای هر سایز موجودی الزامی است.";
+      if (!colorNames.has(color)) {
+        return `رنگ «${color}» در بخش رنگ‌ها تعریف نشده است.`;
+      }
+      if (!Number.isFinite(v.stock) || v.stock < 0 || !Number.isInteger(v.stock)) {
+        return `موجودی سایز «${size}» رنگ «${color}» باید عدد صحیح نامنفی باشد.`;
+      }
+      if (v.id && v.stock < Number(v.reserved_stock ?? 0)) {
+        return `موجودی سایز «${size}» رنگ «${color}» نمی‌تواند کمتر از مقدار رزروشده (${v.reserved_stock ?? 0}) باشد.`;
+      }
+      const pair = `${color.toLowerCase()}::${size}`;
+      if (pairs.has(pair)) {
+        return `سایز «${size}» برای رنگ «${color}» تکراری است.`;
+      }
+      pairs.add(pair);
+      const sku = v.sku.trim();
+      if (sku) {
+        if (skus.has(sku)) return `SKU تکراری است: ${sku}`;
+        skus.add(sku);
+      }
+    }
+    if (targetStatus === "published") {
+      if (!f.variants.some((v) => v.is_active !== false)) {
+        return "برای انتشار محصول حداقل یک سایز فعال لازم است.";
+      }
+    }
+    return null;
   };
 
-  const buildFormData = (f: ProductForm): FormData => {
+  const buildFormData = (
+    f: ProductForm,
+    targetStatus: string
+  ): FormData => {
     const fd = new FormData();
-    fd.append("name", f.name);
-    fd.append("slug", f.slug);
+    fd.append("name", f.name.trim());
+    fd.append("slug", f.slug.trim());
     fd.append("description", f.description);
     fd.append("short_description", f.short_description);
     fd.append("category", String(f.category));
     fd.append("brand", String(f.brand));
     fd.append("gender", f.gender);
-    fd.append("base_price", String(f.base_price));
-    fd.append("status", f.status);
+    fd.append("base_price", String(Math.floor(f.base_price || 0)));
+    fd.append("status", targetStatus);
     const selectedSections = new Set(f.placements.map((pl) => pl.section));
     fd.append("is_featured", selectedSections.has("editor_pick") ? "1" : "0");
     fd.append("is_bestseller", selectedSections.has("bestsellers") ? "1" : "0");
     fd.append("is_new", selectedSections.has("newest") ? "1" : "0");
-    fd.append("discount_percent", String(f.discount_percent || 0));
+    fd.append("discount_percent", String(Math.floor(f.discount_percent || 0)));
     fd.append("discount_starts_at", toIsoOrEmpty(f.discount_starts_at));
     fd.append("discount_ends_at", toIsoOrEmpty(f.discount_ends_at));
     fd.append("placements", JSON.stringify(f.placements));
-    fd.append("variants", JSON.stringify(f.variants.map((v) => ({
-      id: v.id,
-      color: v.color,
-      size: v.size,
-      sku: v.sku,
-      stock: v.stock,
-      price_modifier: v.price_modifier ?? 0,
-      is_active: v.is_active !== false,
-      remove_image: !!v.imageRemoved,
-    }))));
 
-    // هر تصویر جدید با ایندکس همان واریانت ارسال می‌شود تا جابه‌جا نشود.
-    f.variants.forEach((v, idx) => {
+    const colorHexByName = new Map(
+      f.colors.map((c) => [c.name.trim(), normalizeHex(c.hex) || "#CCCCCC"])
+    );
+    const normalizedVariants = f.variants.map((v) => {
+      const color = v.color.trim();
+      return {
+        key: v.key,
+        id: v.id,
+        color,
+        color_hex: colorHexByName.get(color) || normalizeHex(v.color_hex) || "#CCCCCC",
+        size: v.size.trim(),
+        sku: v.sku.trim(),
+        stock: Math.max(0, Math.floor(Number(v.stock) || 0)),
+        price_modifier: Math.floor(Number(v.price_modifier) || 0),
+        is_active: v.is_active !== false,
+        image: v.image,
+        imageRemoved: !!v.imageRemoved,
+      };
+    });
+    fd.append(
+      "variants",
+      JSON.stringify(
+        normalizedVariants.map((v) => ({
+          id: v.id,
+          color: v.color,
+          color_hex: v.color_hex,
+          size: v.size,
+          sku: v.sku,
+          stock: v.stock,
+          price_modifier: v.price_modifier,
+          is_active: v.is_active,
+          remove_image: v.imageRemoved,
+        }))
+      )
+    );
+    normalizedVariants.forEach((v, idx) => {
       if (v.image instanceof File) {
         fd.append(`variant_image_${idx}`, v.image);
       }
@@ -373,455 +762,920 @@ export default function AdminProducts() {
     return fd;
   };
 
-  const save = async () => {
+  const save = async (targetStatus?: string) => {
     if (!form) return;
-    setBusy(true); setError("");
-
-    if (!form.name.trim()) {
-      setError("نام محصول الزامی است.");
-      setBusy(false);
+    const statusToSave = targetStatus || form.status;
+    const validationError = validate(form, statusToSave);
+    if (validationError) {
+      setError(validationError);
+      setSuccess("");
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
-    if (!form.category || !form.brand) {
-      setError("دسته‌بندی و برند محصول الزامی است.");
-      setBusy(false);
-      return;
-    }
-
-    if (form.discount_percent < 0 || form.discount_percent > 100) {
-      setError("درصد تخفیف محصول باید بین ۰ تا ۱۰۰ باشد.");
-      setBusy(false);
-      return;
-    }
-    if (form.discount_starts_at && form.discount_ends_at) {
-      if (new Date(form.discount_ends_at) <= new Date(form.discount_starts_at)) {
-        setError("تاریخ پایان تخفیف باید بعد از تاریخ شروع باشد.");
-        setBusy(false);
-        return;
-      }
-    }
-
-    // Validate variants have color & size
-    for (const v of form.variants) {
-      if (!v.color.trim() || !v.size.trim()) {
-        setError("رنگ و سایز برای هر واریانت الزامی است.");
-        setBusy(false);
-        return;
-      }
-    }
-
-    const fd = buildFormData(form);
-
+    setBusy(true);
+    setError("");
+    setSuccess("");
     try {
+      const fd = buildFormData(form, statusToSave);
       if (editing && form.id) {
         await updateAdminProduct(form.id, fd);
+        setSuccess("محصول با موفقیت ویرایش شد.");
       } else {
         await createAdminProduct(fd);
+        setSuccess("محصول با موفقیت ایجاد شد.");
       }
-      setForm(null);
-      setEditing(false);
-      load();
-    } catch (e) { fail(e); }
-    finally { setBusy(false); }
+      closeForm();
+      await load();
+    } catch (e) {
+      fail(e);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const remove = async (id: number) => {
     if (!confirm("حذف شود؟")) return;
+    setError("");
+    setSuccess("");
     try {
       await deleteAdminProduct(id);
-      load();
-    } catch (e) { fail(e); }
+      setSuccess("محصول حذف شد.");
+      await load();
+    } catch (e) {
+      fail(e);
+    }
   };
 
   const labelOf = (opts: [string, string][], val: string) =>
     opts.find(([v]) => v === val)?.[1] ?? val;
 
   return (
-    <div className="space-y-4 mb-10">
-      <div className="flex justify-between items-end">
+    <div className="kp-admin-page">
+      <div className="kp-admin-page-header">
         <div>
-          <h1 className="text-xl font-bold">مدیریت محصولات</h1>
-          <p className="text-sm text-[#C8D2E1]">
-            هنگام ایجاد/ویرایش محصول، توضیحات، رنگ، سایز و عکس هر واریانت را در همین صفحه ثبت کنید.
+          <h1 className="kp-admin-title">مدیریت محصولات</h1>
+          <p className="kp-admin-subtitle">
+            محصول، رنگ با کد HEX واقعی، سایز و موجودی مستقل هر سایز، تصاویر و
+            جایگاه نمایش را در همین صفحه مدیریت کنید.
           </p>
         </div>
-        <button onClick={openCreate} className="px-4 py-2 bg-[#4DA3FF] text-[#0F1724] font-bold rounded">
-          + محصول جدید
+        <button
+          type="button"
+          onClick={openCreate}
+          className="kp-admin-btn kp-admin-btn-primary"
+        >
+          <Plus size={16} />
+          محصول جدید
         </button>
       </div>
 
-      {error && <p className="p-3 rounded bg-[#44536D]/30 text-sm text-right">{error}</p>}
+      {error && (
+        <div className="kp-admin-alert kp-admin-alert-error" role="alert">
+          <span>{error}</span>
+        </div>
+      )}
+      {success && !form && (
+        <div className="kp-admin-alert kp-admin-alert-success" role="status">
+          <span>{success}</span>
+        </div>
+      )}
 
-      {/* Form */}
       {form && (
-        <div className="bg-[#2B3544] rounded-xl p-4 space-y-4">
-          <div className="grid md:grid-cols-3 gap-3 text-right">
-            <label className="text-xs font-medium block mb-1">نام محصول</label>
-            <input
-              className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
-              value={form.name} onChange={(e) => setField("name", e.target.value)}
-            />
-
-            <label className="text-xs font-medium block mb-1">Slug</label>
-            <input
-              className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
-              value={form.slug} onChange={(e) => setField("slug", e.target.value)}
-            />
-
-            <label className="text-xs font-medium block mb-1">دسته‌بندی</label>
-            <select
-              className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
-              value={form.category} onChange={(e) => setField("category", e.target.value ? Number(e.target.value) : "")}
-            >
-              <option value="">— انتخاب کنید —</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-
-            <label className="text-xs font-medium block mb-1">برند</label>
-            <select
-              className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
-              value={form.brand} onChange={(e) => setField("brand", e.target.value ? Number(e.target.value) : "")}
-            >
-              <option value="">— انتخاب کنید —</option>
-              {brands.map((b) => (
-                <option key={b.id} value={b.id}>{b.name}</option>
-              ))}
-            </select>
-
-            <label className="text-xs font-medium block mb-1">جنسیت</label>
-            <select
-              className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
-              value={form.gender} onChange={(e) => setField("gender", e.target.value)}
-            >
-              {GENDER_OPTS.map(([v, l]) => (
-                <option key={v} value={v}>{l}</option>
-              ))}
-            </select>
-
-            <label className="text-xs font-medium block mb-1">قیمت پایه (تومان)</label>
-            <input
-              type="number"
-              className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
-              value={form.base_price} onChange={(e) => setField("base_price", Number(e.target.value) || 0)}
-            />
-          </div>
-
-          <div className="grid md:grid-cols-4 gap-3">
+        <form
+          className="kp-admin-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save();
+          }}
+        >
+          <div className="kp-admin-form-head">
             <div>
-              <label className="text-xs font-medium block mb-1">وضعیت</label>
-              <select
-                className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
-                value={form.status} onChange={(e) => setField("status", e.target.value)}
-              >
-                {STATUS_OPTS.map(([v, l]) => (
-                  <option key={v} value={v}>{l}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="text-xs font-medium block mb-1">درصد تخفیف محصول</label>
-              <input
-                type="number"
-                min={0}
-                max={100}
-                className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
-                value={form.discount_percent}
-                onChange={(e) => setField("discount_percent", Number(e.target.value) || 0)}
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium block mb-1">شروع تخفیف</label>
-              <input
-                type="datetime-local"
-                className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
-                value={form.discount_starts_at}
-                onChange={(e) => setField("discount_starts_at", e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium block mb-1">پایان تخفیف</label>
-              <input
-                type="datetime-local"
-                className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
-                value={form.discount_ends_at}
-                onChange={(e) => setField("discount_ends_at", e.target.value)}
-              />
-            </div>
-          </div>
-          {form.discount_percent > 0 && (
-            <p className="text-xs text-[#C8D2E1]">
-              تخفیف {form.discount_percent}٪ در صورت فعال بودن بازه زمانی روی قیمت نهایی همه واریانت‌ها و بخش «محصولات تخفیف‌دار» اعمال می‌شود.
-            </p>
-          )}
-
-          <div className="border border-[#4DA3FF]/40 rounded p-3 space-y-3">
-            <div>
-              <div className="text-sm font-bold">جایگاه نمایش در صفحه اصلی</div>
-              <p className="text-xs text-[#C8D2E1] mt-1">
-                هر گزینه را مستقیم انتخاب کنید تا محصول در همان بخش واقعی صفحه اصلی نمایش داده شود.
+              <h2 className="kp-admin-section-title">
+                {editing ? "ویرایش محصول" : "ایجاد محصول جدید"}
+              </h2>
+              <p className="kp-admin-hint">
+                فیلدهای ستاره‌دار الزامی هستند. موجودی هر سایز مستقل است و
+                موجودی صفر یعنی آن سایز در فروشگاه نمایش داده نمی‌شود.
               </p>
             </div>
-            <div className="grid md:grid-cols-2 gap-2">
+            <button
+              type="button"
+              className="kp-admin-btn kp-admin-btn-icon kp-admin-btn-ghost"
+              onClick={closeForm}
+              aria-label="بستن فرم"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          {/* General info */}
+          <section className="kp-admin-section">
+            <h3 className="kp-admin-section-title">اطلاعات عمومی</h3>
+            <div className="kp-admin-grid kp-admin-grid-2">
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">نام محصول *</span>
+                <input
+                  className="kp-admin-input"
+                  value={form.name}
+                  onChange={(e) => setField("name", e.target.value)}
+                  placeholder="مثلاً کتانی رانینگ نایکی"
+                />
+              </label>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">Slug (اختیاری)</span>
+                <input
+                  className="kp-admin-input"
+                  dir="ltr"
+                  value={form.slug}
+                  onChange={(e) => setField("slug", e.target.value)}
+                  placeholder="auto-generated"
+                />
+              </label>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">دسته‌بندی *</span>
+                <select
+                  className="kp-admin-input"
+                  value={form.category}
+                  onChange={(e) =>
+                    setField(
+                      "category",
+                      e.target.value ? Number(e.target.value) : ""
+                    )
+                  }
+                >
+                  <option value="">— انتخاب کنید —</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">برند *</span>
+                <select
+                  className="kp-admin-input"
+                  value={form.brand}
+                  onChange={(e) =>
+                    setField("brand", e.target.value ? Number(e.target.value) : "")
+                  }
+                >
+                  <option value="">— انتخاب کنید —</option>
+                  {brands.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">جنسیت</span>
+                <select
+                  className="kp-admin-input"
+                  value={form.gender}
+                  onChange={(e) => setField("gender", e.target.value)}
+                >
+                  {GENDER_OPTS.map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">وضعیت</span>
+                <select
+                  className="kp-admin-input"
+                  value={form.status}
+                  onChange={(e) => setField("status", e.target.value)}
+                >
+                  {STATUS_OPTS.map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="kp-admin-field kp-admin-col-span-2">
+                <span className="kp-admin-label">توضیحات کوتاه</span>
+                <textarea
+                  className="kp-admin-input"
+                  rows={2}
+                  value={form.short_description}
+                  onChange={(e) => setField("short_description", e.target.value)}
+                  placeholder="توضیح کوتاه نمایش در کارت محصول"
+                />
+              </label>
+              <label className="kp-admin-field kp-admin-col-span-2">
+                <span className="kp-admin-label">توضیحات کامل</span>
+                <textarea
+                  className="kp-admin-input"
+                  rows={4}
+                  value={form.description}
+                  onChange={(e) => setField("description", e.target.value)}
+                  placeholder="توضیحات کامل محصول..."
+                />
+              </label>
+            </div>
+          </section>
+
+          {/* Price & discount */}
+          <section className="kp-admin-section">
+            <h3 className="kp-admin-section-title">قیمت و تخفیف</h3>
+            <div className="kp-admin-grid kp-admin-grid-4">
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">قیمت پایه (تومان) *</span>
+                <input
+                  type="number"
+                  min={0}
+                  className="kp-admin-input"
+                  dir="ltr"
+                  value={form.base_price}
+                  onChange={(e) =>
+                    setField("base_price", Math.max(0, Number(e.target.value) || 0))
+                  }
+                />
+              </label>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">درصد تخفیف محصول</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  className="kp-admin-input"
+                  dir="ltr"
+                  value={form.discount_percent}
+                  onChange={(e) =>
+                    setField(
+                      "discount_percent",
+                      Math.min(100, Math.max(0, Number(e.target.value) || 0))
+                    )
+                  }
+                />
+              </label>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">شروع تخفیف</span>
+                <input
+                  type="datetime-local"
+                  className="kp-admin-input"
+                  dir="ltr"
+                  value={form.discount_starts_at}
+                  onChange={(e) =>
+                    setField("discount_starts_at", e.target.value)
+                  }
+                />
+              </label>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">پایان تخفیف</span>
+                <input
+                  type="datetime-local"
+                  className="kp-admin-input"
+                  dir="ltr"
+                  value={form.discount_ends_at}
+                  onChange={(e) =>
+                    setField("discount_ends_at", e.target.value)
+                  }
+                />
+              </label>
+            </div>
+            {form.discount_percent > 0 && (
+              <p className="kp-admin-hint">
+                تخفیف {form.discount_percent}٪ در صورت فعال بودن بازه زمانی روی
+                قیمت نهایی همه واریانت‌ها و بخش «محصولات تخفیف‌دار» اعمال می‌شود.
+              </p>
+            )}
+          </section>
+
+          {/* Colors & sizes */}
+          <section className="kp-admin-section">
+            <div className="kp-admin-section-head">
+              <div>
+                <h3 className="kp-admin-section-title">
+                  <Palette size={16} /> رنگ‌ها و سایزها
+                </h3>
+                <p className="kp-admin-hint">
+                  برای هر رنگ نام و کد HEX واقعی وارد کنید؛ دایره رنگ در صفحه محصول
+                  دقیقاً از همین کد HEX ساخته می‌شود. از رنگ‌های آماده یا کد دلخواه
+                  استفاده کنید.
+                </p>
+              </div>
+            </div>
+
+            <div className="kp-admin-add-color">
+              <div className="kp-admin-presets" aria-label="رنگ‌های آماده">
+                {COLOR_PRESETS.map((preset) => (
+                  <button
+                    key={preset.hex}
+                    type="button"
+                    className="kp-admin-preset"
+                    onClick={() => setNewColor({ name: preset.name, hex: preset.hex })}
+                    title={`${preset.name} ${preset.hex}`}
+                  >
+                    <span
+                      className="kp-admin-swatch"
+                      style={swatchStyle(preset.hex)}
+                    />
+                    {preset.name}
+                  </button>
+                ))}
+              </div>
+              <div className="kp-admin-add-color-row">
+                <label className="kp-admin-field">
+                  <span className="kp-admin-label">نام رنگ جدید</span>
+                  <input
+                    className="kp-admin-input"
+                    value={newColor.name}
+                    onChange={(e) =>
+                      setNewColor({ ...newColor, name: e.target.value })
+                    }
+                    placeholder="مثلاً سرمه‌ای"
+                  />
+                </label>
+                <label className="kp-admin-field kp-admin-color-hex-field">
+                  <span className="kp-admin-label">کد HEX</span>
+                  <div className="kp-admin-color-input-wrap">
+                    <input
+                      type="color"
+                      className="kp-admin-color-picker"
+                      value={isValidHex(newColor.hex) ? newColor.hex.toLowerCase() : "#000000"}
+                      onChange={(e) =>
+                        setNewColor({
+                          ...newColor,
+                          hex: e.target.value.toUpperCase(),
+                        })
+                      }
+                      aria-label="انتخابگر رنگ"
+                    />
+                    <input
+                      className="kp-admin-input"
+                      dir="ltr"
+                      maxLength={7}
+                      value={newColor.hex}
+                      onChange={(e) =>
+                        setNewColor({ ...newColor, hex: e.target.value })
+                      }
+                      placeholder="#RRGGBB"
+                    />
+                  </div>
+                </label>
+                <span
+                  className="kp-admin-swatch kp-admin-swatch-lg"
+                  style={swatchStyle(newColor.hex)}
+                  aria-label="پیش‌نمایش رنگ"
+                />
+                <button
+                  type="button"
+                  className="kp-admin-btn kp-admin-btn-primary"
+                  onClick={addColor}
+                >
+                  <Plus size={15} />
+                  افزودن رنگ
+                </button>
+              </div>
+            </div>
+
+            <div className="kp-admin-colors-list">
+              {form.colors.map((color) => {
+                const sizes = variantsByColor[color.key] || [];
+                return (
+                  <div key={color.key} className="kp-admin-color-card">
+                    <div className="kp-admin-color-card-head">
+                      <span
+                        className="kp-admin-swatch kp-admin-swatch-lg"
+                        style={swatchStyle(color.hex)}
+                        aria-hidden
+                      />
+                      <label className="kp-admin-field">
+                        <span className="kp-admin-label">نام رنگ</span>
+                        <input
+                          className="kp-admin-input"
+                          value={color.name}
+                          onChange={(e) =>
+                            setColorField(color.key, "name", e.target.value)
+                          }
+                          placeholder="نام رنگ"
+                        />
+                      </label>
+                      <label className="kp-admin-field kp-admin-color-hex-field">
+                        <span className="kp-admin-label">کد HEX (پیش‌نمایش زنده)</span>
+                        <div className="kp-admin-color-input-wrap">
+                          <input
+                            type="color"
+                            className="kp-admin-color-picker"
+                            value={isValidHex(color.hex) ? color.hex.toLowerCase() : "#000000"}
+                            onChange={(e) =>
+                              setColorField(
+                                color.key,
+                                "hex",
+                                e.target.value.toUpperCase()
+                              )
+                            }
+                            aria-label={`انتخابگر رنگ ${color.name || ""}`}
+                          />
+                          <input
+                            className="kp-admin-input"
+                            dir="ltr"
+                            maxLength={7}
+                            value={color.hex}
+                            onChange={(e) =>
+                              setColorField(color.key, "hex", e.target.value)
+                            }
+                            onBlur={() => normalizeColorInput(color.key)}
+                            placeholder="#RRGGBB"
+                          />
+                        </div>
+                      </label>
+                      <button
+                        type="button"
+                        className="kp-admin-btn kp-admin-btn-danger kp-admin-btn-sm"
+                        onClick={() => removeColor(color.key)}
+                      >
+                        <Trash2 size={14} />
+                        حذف رنگ
+                      </button>
+                    </div>
+                    {!isValidHex(color.hex) && (
+                      <p className="kp-admin-field-error">
+                        کد رنگ HEX باید به شکل #RRGGBB باشد.
+                      </p>
+                    )}
+                    <div className="kp-admin-size-add">
+                      <label className="kp-admin-field">
+                        <span className="kp-admin-label">افزودن سایز برای این رنگ</span>
+                        <input
+                          className="kp-admin-input"
+                          value={sizeDrafts[color.key] || ""}
+                          onChange={(e) =>
+                            setSizeDrafts((prev) => ({
+                              ...prev,
+                              [color.key]: e.target.value,
+                            }))
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              addSize(color);
+                            }
+                          }}
+                          placeholder="مثلاً 42"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="kp-admin-btn kp-admin-btn-outline"
+                        onClick={() => addSize(color)}
+                      >
+                        <Plus size={15} />
+                        افزودن سایز
+                      </button>
+                    </div>
+                    <div className="kp-admin-size-chips">
+                      {sizes.length === 0 ? (
+                        <span className="kp-admin-hint">
+                          هنوز سایزی برای این رنگ تعریف نشده است.
+                        </span>
+                      ) : (
+                        sizes.map((v) => (
+                          <span key={v.key} className="kp-admin-chip">
+                            سایز {v.size || "—"}
+                            <button
+                              type="button"
+                              onClick={() => removeVariant(v.key)}
+                              aria-label={`حذف سایز ${v.size}`}
+                            >
+                              <X size={13} />
+                            </button>
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Images */}
+          <section className="kp-admin-section">
+            <h3 className="kp-admin-section-title">
+              <ImageIcon size={16} /> تصاویر واریانت‌ها
+            </h3>
+            <p className="kp-admin-hint">
+              برای هر رنگ و سایز می‌توانید یک تصویر اختصاصی بارگذاری کنید. تصویر
+              رنگ انتخاب‌شده در صفحه محصول نمایش داده می‌شود.
+            </p>
+            {form.variants.length === 0 ? (
+              <p className="kp-admin-empty">
+                پس از تعریف رنگ و افزودن سایز، تصویر هر سایز در این بخش قابل بارگذاری است.
+              </p>
+            ) : (
+              <div className="kp-admin-images-grid">
+                {form.variants.map((v) => {
+                  const colorEntry = form.colors.find(
+                    (c) => c.name.trim() === v.color.trim()
+                  );
+                  return (
+                    <div key={v.key} className="kp-admin-image-card">
+                      <div className="kp-admin-image-card-head">
+                        <span
+                          className="kp-admin-swatch"
+                          style={swatchStyle(colorEntry?.hex || v.color_hex)}
+                        />
+                        <span>
+                          {v.color || "—"} / سایز {v.size || "—"}
+                        </span>
+                      </div>
+                      {v.imagePreview ? (
+                        <>
+                          <Image
+                            src={v.imagePreview}
+                            alt="پیش‌نمایش تصویر واریانت"
+                            width={160}
+                            height={160}
+                            unoptimized
+                            className="kp-admin-image-preview"
+                          />
+                          <button
+                            type="button"
+                            className="kp-admin-btn kp-admin-btn-danger kp-admin-btn-sm"
+                            onClick={() => removeImage(v.key)}
+                          >
+                            <Trash2 size={13} />
+                            حذف تصویر
+                          </button>
+                        </>
+                      ) : (
+                        <label className="kp-admin-file-btn">
+                          <ImageIcon size={16} />
+                          انتخاب تصویر
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => onImageChange(v.key, e)}
+                          />
+                        </label>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Size inventory */}
+          <section className="kp-admin-section">
+            <h3 className="kp-admin-section-title">موجودی سایزها</h3>
+            <p className="kp-admin-hint">
+              موجودی هر رنگ و سایز مستقل است. عدد موجودی ۰ یعنی آن سایز ناموجود و
+              در صفحه محصول مخفی می‌شود. تغییرات موجودی در زمان ویرایش قابل اعمال است.
+            </p>
+            {form.variants.length === 0 ? (
+              <p className="kp-admin-empty">
+                هنوز سایزی تعریف نشده است؛ از بخش «رنگ‌ها و سایزها» سایز اضافه کنید.
+              </p>
+            ) : (
+              <div className="kp-admin-inventory">
+                <div className="kp-admin-inventory-head">
+                  <span>رنگ</span>
+                  <span>سایز</span>
+                  <span>SKU</span>
+                  <span>موجودی</span>
+                  <span>تغییر قیمت (تومان)</span>
+                  <span>فعال</span>
+                  <span>عملیات</span>
+                </div>
+                {form.variants.map((v) => {
+                  const colorEntry = form.colors.find(
+                    (c) => c.name.trim() === v.color.trim()
+                  );
+                  return (
+                    <div key={v.key} className="kp-admin-inventory-row">
+                      <div className="kp-admin-inventory-color">
+                        <span
+                          className="kp-admin-swatch"
+                          style={swatchStyle(colorEntry?.hex || v.color_hex)}
+                        />
+                        <span>{v.color || "—"}</span>
+                      </div>
+                      <label className="kp-admin-cell">
+                        <span className="kp-admin-cell-label">سایز</span>
+                        <input
+                          className="kp-admin-input"
+                          value={v.size}
+                          onChange={(e) =>
+                            setVariantField(v.key, "size", e.target.value)
+                          }
+                        />
+                      </label>
+                      <label className="kp-admin-cell">
+                        <span className="kp-admin-cell-label">SKU</span>
+                        <input
+                          className="kp-admin-input"
+                          dir="ltr"
+                          value={v.sku}
+                          onChange={(e) =>
+                            setVariantField(v.key, "sku", e.target.value)
+                          }
+                          placeholder="خودکار"
+                        />
+                      </label>
+                      <label className="kp-admin-cell">
+                        <span className="kp-admin-cell-label">
+                          موجودی
+                          {(v.reserved_stock ?? 0) > 0
+                            ? ` (رزرو: ${v.reserved_stock})`
+                            : ""}
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          className="kp-admin-input"
+                          dir="ltr"
+                          value={v.stock}
+                          onChange={(e) =>
+                            setVariantField(
+                              v.key,
+                              "stock",
+                              Math.max(0, Math.floor(Number(e.target.value) || 0))
+                            )
+                          }
+                        />
+                      </label>
+                      <label className="kp-admin-cell">
+                        <span className="kp-admin-cell-label">تغییر قیمت</span>
+                        <input
+                          type="number"
+                          className="kp-admin-input"
+                          dir="ltr"
+                          value={v.price_modifier ?? 0}
+                          onChange={(e) =>
+                            setVariantField(
+                              v.key,
+                              "price_modifier",
+                              Math.floor(Number(e.target.value) || 0)
+                            )
+                          }
+                        />
+                      </label>
+                      <label className="kp-admin-checkbox-cell">
+                        <input
+                          type="checkbox"
+                          checked={v.is_active !== false}
+                          onChange={(e) =>
+                            setVariantField(v.key, "is_active", e.target.checked)
+                          }
+                        />
+                        <span className="kp-admin-cell-label">فعال</span>
+                      </label>
+                      <button
+                        type="button"
+                        className="kp-admin-btn kp-admin-btn-danger kp-admin-btn-sm"
+                        onClick={() => removeVariant(v.key)}
+                        aria-label={`حذف سایز ${v.size}`}
+                      >
+                        <Trash2 size={14} />
+                        حذف سایز
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Homepage placements */}
+          <section className="kp-admin-section">
+            <h3 className="kp-admin-section-title">جایگاه نمایش در صفحه اصلی</h3>
+            <p className="kp-admin-hint">
+              هر گزینه را انتخاب کنید تا محصول در همان بخش واقعی صفحه اصلی نمایش
+              داده شود. بخش‌های خودکار بر اساس معیار واقعی مرتب می‌شوند.
+            </p>
+            <div className="kp-admin-placements">
               {HOME_SECTION_OPTIONS.map((section) => {
-                const placement = form.placements.find((pl) => pl.section === section.key);
+                const placement = form.placements.find(
+                  (pl) => pl.section === section.key
+                );
                 const checked = !!placement;
                 return (
                   <div
                     key={section.key}
-                    className={`rounded border p-3 transition ${
-                      checked
-                        ? "border-[#4DA3FF] bg-[#4DA3FF]/10"
-                        : "border-[#3C4A60] bg-[#1D2430]/40"
-                    }`}
+                    className={`kp-admin-placement ${checked ? "is-checked" : ""}`}
                   >
-                    <label className="flex items-start gap-2 cursor-pointer">
+                    <label className="kp-admin-placement-label">
                       <input
                         type="checkbox"
-                        className="mt-1 accent-[#4DA3FF]"
                         checked={checked}
-                        onChange={(e) => togglePlacement(section.key, e.target.checked)}
+                        onChange={(e) =>
+                          togglePlacement(section.key, e.target.checked)
+                        }
                       />
-                      <span className="flex-1">
-                        <span className="block text-xs font-semibold">{section.label}</span>
-                        <span className="block text-[11px] text-[#C8D2E1] mt-1">
-                          {section.description}
-                        </span>
+                      <span>
+                        <b>{section.label}</b>
+                        <small>{section.description}</small>
                       </span>
                     </label>
                     {checked && section.manual && (
-                      <div className="mt-2 flex items-center gap-2">
-                        <label className="text-[11px] text-[#C8D2E1]">ترتیب نمایش دستی:</label>
+                      <label className="kp-admin-placement-order">
+                        <span>ترتیب دستی:</span>
                         <input
                           type="number"
                           min={0}
-                          className="w-24 p-1 rounded bg-[#1D2430] border border-[#44536D] text-xs"
+                          className="kp-admin-input"
+                          dir="ltr"
                           value={placement?.sort_order ?? 0}
                           onChange={(e) =>
-                            setPlacementOrder(section.key, Number(e.target.value) || 0)
+                            setPlacementOrder(
+                              section.key,
+                              Number(e.target.value) || 0
+                            )
                           }
                         />
-                      </div>
+                      </label>
                     )}
                   </div>
                 );
               })}
             </div>
-            <div className="rounded bg-[#1D2430]/60 border border-[#3C4A60] p-3">
-              <div className="text-xs font-semibold mb-2">پیش‌نمایش جایگاه‌های انتخاب‌شده</div>
-              {form.placements.length === 0 ? (
-                <p className="text-xs text-[#C8D2E1]">
-                  هنوز هیچ بخشی برای نمایش این محصول انتخاب نشده است.
-                </p>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {HOME_SECTION_OPTIONS.filter((section) =>
-                    form.placements.some((pl) => pl.section === section.key)
-                  ).map((section) => {
-                    const placement = form.placements.find((pl) => pl.section === section.key);
-                    return (
-                      <span
-                        key={section.key}
-                        className="px-2 py-1 rounded bg-[#4DA3FF] text-[#0F1724] text-[11px] font-semibold"
-                      >
-                        {section.label}
-                        {section.manual ? ` (ترتیب ${placement?.sort_order ?? 0})` : ""}
-                      </span>
-                    );
-                  })}
-                </div>
+          </section>
+
+          <div className="kp-admin-form-actions">
+            <div className="kp-admin-form-status">
+              وضعیت فعلی:{" "}
+              <b>{labelOf(STATUS_OPTS, form.status)}</b>
+              {form.variants.length > 0 && (
+                <> • {form.variants.length} سایز • {form.colors.length} رنگ</>
               )}
-              <p className="text-[11px] text-[#C8D2E1] mt-2">
-                بخش‌های «محصولات تخفیف‌دار» فقط هنگام داشتن تخفیف فعال نمایش داده می‌شوند و
-                بخش‌های خودکار بر اساس معیار واقعی مرتب می‌شوند.
-              </p>
             </div>
-          </div>
-
-          <div className="border border-[#3C4A60] rounded p-3">
-            <div className="text-xs font-bold mb-2">توضیحات محصول</div>
-            <textarea
-              className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm"
-              rows={3}
-              value={form.description}
-              onChange={(e) => setField("description", e.target.value)}
-              placeholder="توضیحات کامل محصول..."
-            />
-            <textarea
-              className="w-full p-2 rounded bg-[#1D2430] border border-[#44536D] text-sm mt-2"
-              rows={2}
-              value={form.short_description}
-              onChange={(e) => setField("short_description", e.target.value)}
-              placeholder="توضیحات کوتاه..."
-            />
-          </div>
-
-          <div className="border border-[#3C4A60] rounded p-3">
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-xs font-bold">رنگ و سایز (واریانت‌ها) + عکس</span>
-              <button type="button" onClick={addVariant} className="text-xs text-[#4DA3FF] underline">
-                + افزودن واریانت
+            <div className="kp-admin-form-buttons">
+              <button
+                type="button"
+                className="kp-admin-btn kp-admin-btn-ghost"
+                onClick={closeForm}
+              >
+                انصراف
+              </button>
+              {form.status !== "published" && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="kp-admin-btn kp-admin-btn-secondary"
+                  onClick={() => save("published")}
+                >
+                  <Send size={15} />
+                  ذخیره و انتشار
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={busy}
+                className="kp-admin-btn kp-admin-btn-primary"
+              >
+                <Save size={15} />
+                {busy
+                  ? "در حال ذخیره..."
+                  : editing
+                  ? "ذخیره تغییرات"
+                  : "ذخیره محصول"}
               </button>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-right border-collapse">
-                <thead>
-                  <tr className="border-b border-[#3C4A60]">
-                    <th className="p-1 text-left">رنگ</th>
-                    <th className="p-1 text-left">سایز</th>
-                    <th className="p-1 text-left">SKU</th>
-                    <th className="p-1 text-left">موجودی</th>
-                    <th className="p-1 text-left">عکس واریانت</th>
-                    <th className="p-1 text-left">عملیات</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {form.variants.map((v, idx) => (
-                    <tr key={idx} className="border-b border-[#3C4A60]">
-                      <td className="p-1">
-                        <input
-                          className="w-full p-1 rounded bg-[#1D2430] border border-[#44536D] text-xs"
-                          value={v.color} onChange={(e) => setVariantField(idx, "color", e.target.value)}
-                        />
-                      </td>
-                      <td className="p-1">
-                        <input
-                          className="w-full p-1 rounded bg-[#1D2430] border border-[#44536D] text-xs"
-                          value={v.size} onChange={(e) => setVariantField(idx, "size", e.target.value)}
-                        />
-                      </td>
-                      <td className="p-1">
-                        <input
-                          className="w-full p-1 rounded bg-[#1D2430] border border-[#44536D] text-xs"
-                          value={v.sku} onChange={(e) => setVariantField(idx, "sku", e.target.value)}
-                        />
-                      </td>
-                      <td className="p-1">
-                        <input
-                          type="number"
-                          className="w-full p-1 rounded bg-[#1D2430] border border-[#44536D] text-xs"
-                          value={v.stock} onChange={(e) => setVariantField(idx, "stock", Number(e.target.value) || 0)}
-                        />
-                      </td>
-                      <td className="p-1">
-                        <div className="flex flex-col items-center gap-1">
-                          {v.imagePreview ? (
-                            <>
-                              <Image
-                                src={v.imagePreview}
-                                alt="preview"
-                                width={64}
-                                height={64}
-                                unoptimized
-                                className="w-16 h-16 rounded object-cover border border-[#44536D]"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => removeImage(idx)}
-                                className="text-xs text-red-400 underline"
-                              >
-                                حذف عکس
-                              </button>
-                            </>
-                          ) : (
-                            <input
-                              type="file"
-                              accept="image/*"
-                              className="w-full p-1 rounded bg-[#1D2430] border border-[#44536D] text-xs"
-                              onChange={(e) => onImageChange(idx, e)}
-                            />
-                          )}
-                        </div>
-                      </td>
-                      <td className="p-1 text-left">
-                        {form.variants.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => removeVariant(idx)}
-                            className="text-xs text-red-400 underline"
-                          >
-                            حذف
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           </div>
-
-          <div className="flex gap-2 justify-end">
-            <button onClick={() => setForm(null)} className="px-4 py-2 border rounded">انصراف</button>
-            <button disabled={busy} onClick={save} className="px-4 py-2 bg-[#4DA3FF] text-[#0F1724] rounded font-bold">
-              {busy ? "در حال ذخیره..." : "ذخیره محصول"}
-            </button>
-          </div>
-        </div>
+        </form>
       )}
 
       {/* List */}
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm text-right">
-          <thead>
-            <tr>
-              <th className="p-2">تصویر</th>
-              <th className="p-2">نام محصول</th>
-              <th className="p-2">توضیحات کوتاه</th>
-              <th className="p-2">دسته‌بندی</th>
-              <th className="p-2">برند</th>
-              <th className="p-2">قیمت پایه</th>
-              <th className="p-2">وضعیت</th>
-              <th className="p-2">تعداد واریانت</th>
-              <th className="p-2">عملیات</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => {
-              const primaryImage = r.variants?.[0]?.images?.[0]?.image_url || r.variants?.[0]?.images?.[0]?.image;
-              return (
-                <tr key={r.id} className="border-t border-[#3C4A60]">
-                  <td className="p-2">
-                    {primaryImage ? (
-                      <Image
-                        src={primaryImage}
-                        alt=""
-                        width={40}
-                        height={40}
-                        unoptimized
-                        className="w-10 h-10 rounded object-cover"
-                      />
-                    ) : (
-                      <div className="w-10 h-10 rounded bg-[#3C4A60] text-xs flex items-center justify-center">—</div>
-                    )}
-                  </td>
-                  <td className="p-2">{r.name}</td>
-                  <td className="p-2 text-[#C8D2E1] truncate max-w-[200px]">{r.short_description || "—"}</td>
-                  <td className="p-2">{r.category_name}</td>
-                  <td className="p-2">{r.brand_name}</td>
-                  <td className="p-2">{r.base_price}</td>
-                  <td className="p-2">{labelOf(STATUS_OPTS, r.status)}</td>
-                  <td className="p-2">{r.variants?.length ?? "—"}</td>
-                  <td className="p-2 whitespace-nowrap">
-                    <button
-                      onClick={() => openEdit(r.id)}
-                      className="p-2 text-[#4DA3FF] text-sm"
-                    >
-                      ویرایش
-                    </button>
-                    <button
-                      onClick={() => remove(r.id)}
-                      className="p-2 text-red-400 text-sm"
-                    >
-                      حذف
-                    </button>
+      <div className="kp-admin-card kp-admin-table-card">
+        <div className="kp-admin-table-wrap">
+          <table className="kp-admin-table">
+            <thead>
+              <tr>
+                <th>تصویر</th>
+                <th>نام محصول</th>
+                <th>دسته‌بندی / برند</th>
+                <th>قیمت پایه</th>
+                <th>رنگ‌ها و سایزها</th>
+                <th>موجودی کل</th>
+                <th>وضعیت</th>
+                <th>عملیات</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => {
+                const primaryImage =
+                  r.variants?.[0]?.images?.[0]?.image_url ||
+                  r.variants?.[0]?.images?.[0]?.image;
+                const colors: { name: string; hex: string }[] = [];
+                const seen = new Set<string>();
+                let totalStock = 0;
+                (r.variants || []).forEach((v) => {
+                  totalStock += Number(v.stock || 0);
+                  if (v.color && !seen.has(v.color)) {
+                    seen.add(v.color);
+                    colors.push({
+                      name: v.color,
+                      hex: normalizeHex(v.color_hex) || "#CCCCCC",
+                    });
+                  }
+                });
+                const sizes = (r.variants || [])
+                  .map((v) => v.size)
+                  .filter(Boolean);
+                return (
+                  <tr key={r.id}>
+                    <td>
+                      {primaryImage ? (
+                        <Image
+                          src={primaryImage}
+                          alt=""
+                          width={44}
+                          height={44}
+                          unoptimized
+                          className="kp-admin-thumb"
+                        />
+                      ) : (
+                        <div className="kp-admin-thumb kp-admin-thumb-empty">—</div>
+                      )}
+                    </td>
+                    <td>
+                      <div className="kp-admin-cell-main">{r.name}</div>
+                      <div className="kp-admin-cell-sub" dir="ltr">
+                        {r.slug}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="kp-admin-cell-main">{r.category_name}</div>
+                      <div className="kp-admin-cell-sub">{r.brand_name}</div>
+                    </td>
+                    <td dir="ltr">
+                      {Number(r.base_price || 0).toLocaleString("fa-IR")} تومان
+                    </td>
+                    <td>
+                      <div className="kp-admin-swatches">
+                        {colors.map((c) => (
+                          <span
+                            key={c.name}
+                            className="kp-admin-swatch"
+                            style={swatchStyle(c.hex)}
+                            title={`${c.name} ${c.hex}`}
+                          />
+                        ))}
+                      </div>
+                      <div className="kp-admin-cell-sub">
+                        {r.variants?.length
+                          ? `${r.variants.length.toLocaleString("fa-IR")} سایز (${sizes
+                              .slice(0, 4)
+                              .join("، ")}${sizes.length > 4 ? "…" : ""})`
+                          : "بدون سایز"}
+                      </div>
+                    </td>
+                    <td>{totalStock.toLocaleString("fa-IR")}</td>
+                    <td>
+                      <span
+                        className={`kp-admin-badge ${
+                          r.status === "published"
+                            ? "is-success"
+                            : r.status === "draft"
+                            ? "is-muted"
+                            : "is-danger"
+                        }`}
+                      >
+                        {labelOf(STATUS_OPTS, r.status)}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="kp-admin-row-actions">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(r.id)}
+                          className="kp-admin-btn kp-admin-btn-outline kp-admin-btn-sm"
+                        >
+                          ویرایش
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => remove(r.id)}
+                          className="kp-admin-btn kp-admin-btn-danger kp-admin-btn-sm"
+                        >
+                          <Trash2 size={13} />
+                          حذف
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={8}>
+                    <div className="kp-admin-empty">
+                      هنوز محصولی ثبت نشده است. با دکمه «محصول جدید» شروع کنید.
+                    </div>
                   </td>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

@@ -116,6 +116,7 @@ import {
   type Category,
   type ProductListItem,
   type ProductDetail,
+  type ProductVariant,
   type HomeSection,
 } from "@/lib/api/catalog";
 import {
@@ -240,6 +241,22 @@ const GENDER_LABELS: Record<string, string> = {
   unisex: "یونیسکس",
 };
 
+const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
+
+const variantColorHex = (variant?: { color_hex?: string } | null): string =>
+  variant?.color_hex && HEX_COLOR_RE.test(variant.color_hex)
+    ? variant.color_hex
+    : "#CCCCCC";
+
+const isLightHex = (hex: string): boolean => {
+  if (!HEX_COLOR_RE.test(hex)) return false;
+  const value = parseInt(hex.slice(1), 16);
+  const r = (value >> 16) & 255;
+  const g = (value >> 8) & 255;
+  const b = value & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.72;
+};
+
 const toProductItem = (p: ProductListItem): Product => {
   const price = p.final_price ?? p.base_price ?? 0;
   const original = p.original_price ?? p.base_price ?? 0;
@@ -289,12 +306,20 @@ const toProductDetailItem = (d: ProductDetail): Product => {
   const price = d.final_price ?? d.base_price ?? 0;
   const original = d.original_price ?? d.base_price ?? 0;
   const activeVariants = (d.variants || []).filter((v) => v.is_active !== false);
-  const inStock =
-    d.in_stock !== undefined
+  const availableVariants = activeVariants.filter(
+    (v) => (v.available_stock ?? 0) > 0
+  );
+  const hasVariants = (d.variants || []).length > 0;
+  const inStock = hasVariants
+    ? availableVariants.length > 0
+    : d.in_stock !== undefined
       ? d.in_stock
-      : activeVariants.some((v) => (v.available_stock ?? 0) > 0);
-  const purchasable =
-    d.is_purchasable !== undefined ? d.is_purchasable : inStock && price > 0;
+      : (d.available_stock ?? 0) > 0;
+  const purchasable = hasVariants
+    ? inStock && price > 0
+    : d.is_purchasable !== undefined
+      ? d.is_purchasable
+      : inStock && price > 0;
   return {
     id: d.id,
     slug: d.slug,
@@ -2863,30 +2888,45 @@ function ProductPage({
     };
   }, [slug, reload]);
 
-  const activeVariants = useMemo(
-    () => (current?.variants ?? []).filter((v) => v.is_active !== false),
+  const availableVariants = useMemo(
+    () =>
+      (current?.variants ?? []).filter(
+        (v) => v.is_active !== false && (v.available_stock ?? 0) > 0
+      ),
     [current]
   );
 
   useEffect(() => {
-    if (!activeVariants.length) return;
-    if (selectedVariantId != null && activeVariants.some((v) => v.id === selectedVariantId)) return;
-    const inStock = activeVariants.find((v) => (v.available_stock ?? 0) > 0);
-    setSelectedVariantId((inStock || activeVariants[0]).id);
-  }, [activeVariants, selectedVariantId]);
+    if (!availableVariants.length) return;
+    if (
+      selectedVariantId != null &&
+      availableVariants.some((v) => v.id === selectedVariantId)
+    ) {
+      return;
+    }
+    setSelectedVariantId(availableVariants[0].id);
+  }, [availableVariants, selectedVariantId]);
 
   const selectedVariant =
-    activeVariants.find((v) => v.id === selectedVariantId) || activeVariants[0] || null;
+    availableVariants.find((v) => v.id === selectedVariantId) ||
+    availableVariants[0] ||
+    null;
 
-  const colors = useMemo(
-    () => Array.from(new Set(activeVariants.map((v) => v.color).filter(Boolean))),
-    [activeVariants]
-  );
+  const colors = useMemo(() => {
+    const unique = new Map<string, string>();
+    availableVariants.forEach((v) => {
+      if (!v.color || unique.has(v.color)) return;
+      unique.set(v.color, variantColorHex(v));
+    });
+    return Array.from(unique.entries()).map(([name, hex]) => ({ name, hex }));
+  }, [availableVariants]);
 
   const sameColorVariants = useMemo(() => {
-    const filtered = activeVariants.filter((v) => v.color === selectedVariant?.color);
-    return filtered.length ? filtered : activeVariants;
-  }, [activeVariants, selectedVariant?.color]);
+    const filtered = availableVariants.filter(
+      (v) => v.color === selectedVariant?.color
+    );
+    return filtered.length ? filtered : availableVariants;
+  }, [availableVariants, selectedVariant?.color]);
 
   const sizes = useMemo(
     () => Array.from(new Set(sameColorVariants.map((v) => v.size).filter(Boolean))),
@@ -2900,10 +2940,12 @@ function ProductPage({
       if (url && !urls.includes(url)) urls.push(url);
     };
     add(current.primary_image);
-    activeVariants.forEach((v) => (v.images || []).forEach((img) => add(img.image_url || img.image)));
+    availableVariants.forEach((v) =>
+      (v.images || []).forEach((img) => add(img.image_url || img.image))
+    );
     add(current.image);
     return urls;
-  }, [activeVariants, current]);
+  }, [availableVariants, current]);
 
   const variantImages = useMemo(() => {
     const urls: string[] = [];
@@ -2950,23 +2992,26 @@ function ProductPage({
   const wishlisted = wishlistIds.includes(current.id);
   const compared = compareIds.includes(current.id);
 
-  const chooseColor = (color: string) => {
+  const chooseColor = (colorName: string) => {
     const match =
-      activeVariants.find((v) => v.color === color && v.size === selectedVariant?.size) ||
-      activeVariants.find((v) => v.color === color && (v.available_stock ?? 0) > 0) ||
-      activeVariants.find((v) => v.color === color);
+      availableVariants.find(
+        (v) => v.color === colorName && v.size === selectedVariant?.size
+      ) ||
+      availableVariants.find((v) => v.color === colorName);
     if (match) setSelectedVariantId(match.id);
   };
 
   const chooseSize = (size: string) => {
     const match =
-      activeVariants.find((v) => v.size === size && v.color === selectedVariant?.color) ||
-      activeVariants.find((v) => v.size === size);
+      availableVariants.find(
+        (v) => v.size === size && v.color === selectedVariant?.color
+      ) || availableVariants.find((v) => v.size === size);
     if (match) setSelectedVariantId(match.id);
   };
 
   const isPurchasable =
     !!selectedVariant && availableStock > 0 && displayPrice > 0;
+  const productOutOfStock = !selectedVariant || availableVariants.length === 0;
 
   const handleAddToCart = () => {
     if (!selectedVariant || !isPurchasable) return;
@@ -3080,18 +3125,29 @@ function ProductPage({
           {colors.length > 0 && (
             <div className="select-row">
               <b>
-                رنگ: <span>{selectedVariant?.color || colors[0]}</span>
+                رنگ:{" "}
+                <span>
+                  {selectedVariant?.color || colors[0]?.name}
+                </span>
               </b>
-              <div className="colors">
-                {colors.map((color, i) => (
-                  <button
-                    key={color}
-                    title={color}
-                    aria-label={color}
-                    className={`color-${(i % 3) + 1} ${selectedVariant?.color === color ? "selected" : ""}`}
-                    onClick={() => chooseColor(color)}
-                  />
-                ))}
+              <div className="colors" role="radiogroup" aria-label="انتخاب رنگ">
+                {colors.map(({ name, hex }) => {
+                  const selected = selectedVariant?.color === name;
+                  const light = isLightHex(hex);
+                  return (
+                    <button
+                      key={name}
+                      type="button"
+                      title={name}
+                      aria-label={name}
+                      aria-checked={selected}
+                      role="radio"
+                      className={`${selected ? "selected" : ""} ${light ? "is-light" : ""}`}
+                      style={{ backgroundColor: hex }}
+                      onClick={() => chooseColor(name)}
+                    />
+                  );
+                })}
               </div>
             </div>
           )}
@@ -3106,15 +3162,17 @@ function ProductPage({
               <div className="detail-sizes">
                 {sizes.map((size) => {
                   const variantForSize = sameColorVariants.find((v) => v.size === size);
-                  const unavailable = !variantForSize || (variantForSize.available_stock ?? 0) <= 0;
+                  const unavailable =
+                    !variantForSize || (variantForSize.available_stock ?? 0) <= 0;
                   return (
                     <button
+                      key={size}
+                      type="button"
                       className={selectedVariant?.size === size ? "selected" : ""}
                       onClick={() => chooseSize(size)}
                       disabled={unavailable}
                       title={unavailable ? "ناموجود" : undefined}
                       style={unavailable ? { opacity: 0.4, cursor: "not-allowed" } : undefined}
-                      key={size}
                     >
                       {toFaDigits(size)}
                     </button>
@@ -3123,13 +3181,20 @@ function ProductPage({
               </div>
             </>
           )}
+          {productOutOfStock && (
+            <div className="product-unavailable" role="status">
+              این محصول در حال حاضر ناموجود است؛ به‌زودی دوباره موجود می‌شود.
+            </div>
+          )}
           <button
+            type="button"
             className="add-cart"
             disabled={!isPurchasable}
             onClick={handleAddToCart}
             style={!isPurchasable ? { opacity: 0.55, cursor: "not-allowed" } : undefined}
           >
-            <Icon name="bag" /> {!isPurchasable ? "ناموجود" : "افزودن به سبد خرید"}
+            <Icon name="bag" />{" "}
+            {!isPurchasable ? "ناموجود" : "افزودن به سبد خرید"}
             <span>{formatPrice(displayPrice)}</span>
           </button>
           <button
@@ -6100,14 +6165,32 @@ function StorefrontInner() {
   };
 
   const addToCart = (product: Product) => {
-    const variant =
-      product.variantId != null
-        ? undefined
-        : product.variants?.find(
-            (v) => v.is_active !== false && (v.available_stock ?? 0) > 0
-          ) ||
-          product.variants?.find((v) => v.is_active !== false) ||
-          product.variants?.[0];
+    const variants = product.variants ?? [];
+    let variant: ProductVariant | undefined;
+    if (product.variantId != null) {
+      const explicit = variants.find((v) => v.id === product.variantId);
+      if (explicit) {
+        if (explicit.is_active === false || (explicit.available_stock ?? 0) <= 0) {
+          show("این سایز/رنگ در حال حاضر ناموجود است");
+          return;
+        }
+        variant = explicit;
+      } else if ((product.stockAvailable ?? 0) <= 0 || product.inStock === false) {
+        show("این محصول در حال حاضر ناموجود است");
+        return;
+      }
+    } else if (variants.length > 0) {
+      variant = variants.find(
+        (v) => v.is_active !== false && (v.available_stock ?? 0) > 0
+      );
+      if (!variant) {
+        show("این محصول در حال حاضر ناموجود است");
+        return;
+      }
+    } else if (product.inStock === false || (product.stockAvailable ?? 1) <= 0) {
+      show("این محصول در حال حاضر ناموجود است");
+      return;
+    }
     const item: Product = variant
       ? {
           ...product,
@@ -6119,9 +6202,13 @@ function StorefrontInner() {
           quantity: 1,
         }
       : { ...product, quantity: 1 };
-    if (!item.variantId) {
+    if (variants.length > 0 && !item.variantId) {
       show("ابتدا رنگ و سایز محصول را از صفحه محصول انتخاب کنید");
       if (item.slug) router.push(`/products/${encodeURIComponent(item.slug)}`);
+      return;
+    }
+    if (item.stockAvailable != null && item.stockAvailable <= 0) {
+      show("این محصول در حال حاضر ناموجود است");
       return;
     }
     const key = cartItemKey(item);

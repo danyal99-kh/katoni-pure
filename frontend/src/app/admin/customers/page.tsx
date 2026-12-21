@@ -65,8 +65,7 @@ const formatDate = (value?: string | null) => {
 const errorMessage = (err: unknown, fallback: string): string =>
   getResponseErrorMessage(err) || fallback;
 
-const inputCls =
-  "w-full px-3 py-2.5 rounded-lg bg-[#1D2430] border border-[#44536D] text-sm text-[#FFFFFF] placeholder:text-[#AAB7C9] focus:border-[#4DA3FF] focus:outline-none";
+const inputCls = "kp-admin-input";
 
 export default function AdminCustomersPage() {
   const [customers, setCustomers] = useState<AdminCustomer[]>([]);
@@ -199,8 +198,8 @@ export default function AdminCustomersPage() {
 
   if (selected || detailLoading) {
     return (
-      <div className="space-y-6 pb-14">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
+      <div className="kp-admin-page">
+        <div className="kp-admin-page-header">
           <div className="space-y-2">
             <button
               type="button"
@@ -210,154 +209,150 @@ export default function AdminCustomersPage() {
                 setSuccess("");
                 load();
               }}
-              className="inline-flex items-center gap-1.5 text-xs text-[#4DA3FF] hover:underline"
+              className="kp-admin-btn kp-admin-btn-ghost kp-admin-btn-sm -mr-2"
             >
               <ArrowRight size={14} />
               بازگشت به فهرست مشتریان
             </button>
-            <h1 className="text-xl font-bold text-[#FFFFFF]">
+            <h1 className="kp-admin-title">
               پرونده مشتری {selected ? `— ${selected.full_name || selected.mobile}` : ""}
             </h1>
           </div>
         </div>
 
         {detailLoading ? (
-          <div className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-10 flex flex-col items-center gap-3">
-            <span className="w-8 h-8 rounded-full border-2 border-[#4DA3FF]/25 border-t-[#4DA3FF] animate-spin" />
-            <p className="text-xs text-[#FFFFFF]/72">در حال دریافت اطلاعات مشتری...</p>
+          <div className="kp-admin-card flex flex-col items-center gap-3 !p-10">
+            <span className="h-8 w-8 animate-spin rounded-full border-2 border-[#4DA3FF]/25 border-t-[#4DA3FF]" />
+            <p className="kp-admin-hint">در حال دریافت اطلاعات مشتری...</p>
           </div>
         ) : selected ? (
           <>
             {detailError && (
-              <div className="p-3 rounded-lg bg-[#44536D]/20 border border-[#44536D]/40 text-sm text-[#FFD4DC] flex items-center gap-2">
-                <AlertCircle size={16} />
+              <div className="kp-admin-alert kp-admin-alert-error" role="alert">
+                <AlertCircle size={16} className="mt-0.5 shrink-0" />
                 <span>{detailError}</span>
               </div>
             )}
             {success && (
-              <div className="p-3 rounded-lg bg-emerald-900/20 border border-emerald-600/40 text-sm text-emerald-200 flex items-center gap-2">
-                <CheckCircle2 size={16} />
+              <div className="kp-admin-alert kp-admin-alert-success" role="status">
+                <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
                 <span>{success}</span>
               </div>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2 space-y-6">
-                <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
-                  <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
-                    <h2 className="text-sm font-bold text-[#FFFFFF] flex items-center gap-2">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+              <div className="space-y-5 lg:col-span-2">
+                <section className="kp-admin-card">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="kp-admin-section-title !mb-0">
                       <ShoppingCart size={16} className="text-[#4DA3FF]" />
                       سفارش‌ها و سابقه خرید
                     </h2>
-                    <span className="text-[11px] text-[#FFFFFF]/68">
+                    <span className="kp-admin-hint">
                       {selected.orders?.length.toLocaleString("fa-IR") || "۰"} سفارش
                     </span>
                   </div>
                   {selected.orders && selected.orders.length > 0 ? (
                     <div className="space-y-4">
                       {selected.orders.map((o) => (
-                        <article key={o.id} className="rounded-lg border border-[#3C4A60] bg-[#1D2430]/40 p-4">
-                          <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
+                        <article key={o.id} className="rounded-xl border border-[rgba(200,210,225,0.18)] bg-[#1D2430]/40 p-4">
+                          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                             <div>
-                              <span className="font-mono text-xs text-[#4DA3FF]" dir="ltr">{o.order_number}</span>
-                              <p className="text-[10px] text-[#FFFFFF]/65 mt-1">{formatDate(o.created_at)}</p>
+                              <span className="font-mono text-[12px] text-[#4DA3FF]" dir="ltr">{o.order_number}</span>
+                              <p className="kp-admin-hint mt-1">{formatDate(o.created_at)}</p>
                             </div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="px-2 py-0.5 rounded-full border border-[#4DA3FF]/30 bg-[#4DA3FF]/10 text-[10px] text-[#4DA3FF]">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="kp-admin-badge is-info">
                                 {o.status_label || STATUS_OPTIONS.find(([k]) => k === o.status)?.[1] || o.status}
                               </span>
-                              <span className={`px-2 py-0.5 rounded-full border text-[10px] ${
-                                o.payment_status === "successful"
-                                  ? "border-emerald-600/40 bg-emerald-600/15 text-emerald-300"
-                                  : "border-yellow-500/30 bg-yellow-500/10 text-yellow-300"
+                              <span className={`kp-admin-badge ${
+                                o.payment_status === "successful" ? "is-success" : "is-gold"
                               }`}>
                                 {o.payment_status_label || PAYMENT_LABELS[o.payment_status] || o.payment_status}
                               </span>
                               <Link
                                 href={`/admin/orders/${o.id}`}
-                                className="text-[10px] text-[#4DA3FF] hover:underline"
+                                className="kp-admin-btn kp-admin-btn-outline kp-admin-btn-sm"
                               >
                                 مدیریت سفارش
                               </Link>
                             </div>
                           </div>
-                          <div className="overflow-x-auto rounded-lg border border-[#3C4A60]">
-                            <table className="w-full text-[11px] text-right min-w-[520px]">
-                              <thead className="bg-[#1D2430] text-[10px] text-[#FFFFFF]/65">
+                          <div className="kp-admin-table-wrap rounded-xl border border-[rgba(200,210,225,0.18)]">
+                            <table className="kp-admin-table !min-w-[520px]">
+                              <thead>
                                 <tr>
-                                  <th className="p-2 font-medium">محصول</th>
-                                  <th className="p-2 font-medium">رنگ</th>
-                                  <th className="p-2 font-medium">سایز</th>
-                                  <th className="p-2 font-medium">تعداد</th>
-                                  <th className="p-2 font-medium">قیمت واحد</th>
-                                  <th className="p-2 font-medium">جمع</th>
+                                  <th>محصول</th>
+                                  <th>رنگ</th>
+                                  <th>سایز</th>
+                                  <th>تعداد</th>
+                                  <th>قیمت واحد</th>
+                                  <th>جمع</th>
                                 </tr>
                               </thead>
                               <tbody>
                                 {(o.items || []).map((item) => (
-                                  <tr key={item.id} className="border-t border-[#3C4A60]">
-                                    <td className="p-2 text-[#FFFFFF]">{item.product_name_snapshot || item.product_name || "—"}</td>
-                                    <td className="p-2 text-[#FFFFFF]/75">{item.color || "—"}</td>
-                                    <td className="p-2 text-[#FFFFFF]/75">{item.size || "—"}</td>
-                                    <td className="p-2 text-[#FFFFFF]/75">{item.quantity.toLocaleString("fa-IR")}</td>
-                                    <td className="p-2 text-[#FFFFFF]/75">{formatPrice(item.unit_price)}</td>
-                                    <td className="p-2 text-[#4DA3FF]">{formatPrice(item.total_price)}</td>
+                                  <tr key={item.id}>
+                                    <td>{item.product_name_snapshot || item.product_name || "—"}</td>
+                                    <td>{item.color || "—"}</td>
+                                    <td>{item.size || "—"}</td>
+                                    <td>{item.quantity.toLocaleString("fa-IR")}</td>
+                                    <td>{formatPrice(item.unit_price)}</td>
+                                    <td className="font-semibold text-[#4DA3FF]">{formatPrice(item.total_price)}</td>
                                   </tr>
                                 ))}
                               </tbody>
                             </table>
                           </div>
-                          <div className="flex items-center justify-between gap-3 mt-3 flex-wrap">
-                            <span className="text-[10px] text-[#FFFFFF]/68">
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                            <span className="kp-admin-hint">
                               گیرنده: {o.guest_name || "—"}
                             </span>
-                            <b className="text-xs text-[#4DA3FF]">مبلغ نهایی: {formatPrice(o.total_amount)}</b>
+                            <b className="text-[12.5px] text-[#4DA3FF]">مبلغ نهایی: {formatPrice(o.total_amount)}</b>
                           </div>
                         </article>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-[#FFFFFF]/68 py-5 text-center">این مشتری هنوز سفارشی ثبت نکرده است.</p>
+                    <p className="kp-admin-empty">این مشتری هنوز سفارشی ثبت نکرده است.</p>
                   )}
                 </section>
 
-                <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
-                  <h2 className="text-sm font-bold text-[#FFFFFF] mb-4 flex items-center gap-2">
+                <section className="kp-admin-card">
+                  <h2 className="kp-admin-section-title mb-4">
                     <MapPin size={16} className="text-[#4DA3FF]" />
                     آدرس‌های ذخیره‌شده
                   </h2>
                   {selected.addresses && selected.addresses.length > 0 ? (
                     <div className="grid md:grid-cols-2 gap-3">
                       {selected.addresses.map((a) => (
-                        <div key={a.id} className="rounded-lg border border-[#3C4A60] bg-[#1D2430]/40 p-3">
-                          <div className="flex items-center justify-between gap-2 mb-2">
-                            <b className="text-xs text-[#FFFFFF]">{a.title || "آدرس"}</b>
+                        <div key={a.id} className="rounded-xl border border-[rgba(200,210,225,0.18)] bg-[#1D2430]/40 p-3">
+                          <div className="mb-2 flex items-center justify-between gap-2">
+                            <b className="text-[12.5px] text-[#FFFFFF]">{a.title || "آدرس"}</b>
                             {a.is_default && (
-                              <span className="text-[9px] px-2 py-0.5 rounded-full border border-[#4DA3FF]/35 text-[#4DA3FF]">
-                                پیش‌فرض
-                              </span>
+                              <span className="kp-admin-badge is-info">پیش‌فرض</span>
                             )}
                           </div>
-                          <p className="text-[11px] text-[#FFFFFF]/78 leading-6">
+                          <p className="text-[12px] leading-7 text-[#E7ECF4]">
                             {a.recipient_name || "—"} {a.recipient_mobile ? `• ${a.recipient_mobile}` : ""}
                           </p>
-                          <p className="text-[11px] text-[#FFFFFF]/70 leading-6">
+                          <p className="text-[12px] leading-7 text-[#C8D2E1]">
                             {[a.province, a.city, a.address].filter(Boolean).join("، ")}
                           </p>
-                          <p className="text-[10px] text-[#FFFFFF]/62 mt-1" dir="ltr">{a.postal_code}</p>
+                          <p className="kp-admin-hint mt-1" dir="ltr">{a.postal_code}</p>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-[#FFFFFF]/68 py-3">آدرسی ثبت نشده است.</p>
+                    <p className="kp-admin-hint py-3">آدرسی ثبت نشده است.</p>
                   )}
                 </section>
               </div>
 
-              <div className="space-y-6">
-                <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
-                  <h2 className="text-sm font-bold text-[#FFFFFF] mb-4">اطلاعات حساب</h2>
-                  <dl className="space-y-2.5 text-[11px]">
+              <div className="space-y-5">
+                <section className="kp-admin-card">
+                  <h2 className="kp-admin-section-title mb-4">اطلاعات حساب</h2>
+                  <dl className="space-y-2.5 text-[12px]">
                     <div className="flex items-center gap-2 text-[#FFFFFF]">
                       <Phone size={13} className="text-[#4DA3FF]" />
                       <span dir="ltr">{selected.mobile}</span>
@@ -371,39 +366,33 @@ export default function AdminCustomersPage() {
                       <span>عضویت: {formatDate(selected.date_joined)}</span>
                     </div>
                     <div className="text-[#FFFFFF]/80">آخرین ورود: {formatDate(selected.last_login)}</div>
-                    <div className="flex items-center justify-between pt-2 border-t border-[#3C4A60]">
-                      <span className="text-[#FFFFFF]/68">وضعیت حساب</span>
-                      <span className={`px-2.5 py-1 rounded-full border text-[10px] ${
-                        selected.is_active
-                          ? "border-emerald-600/40 bg-emerald-600/15 text-emerald-300"
-                          : "border-[#44536D]/50 bg-[#44536D]/20 text-[#FFC5CF]"
-                      }`}>
+                    <div className="flex items-center justify-between border-t border-[rgba(200,210,225,0.18)] pt-2">
+                      <span className="text-[#C8D2E1]">وضعیت حساب</span>
+                      <span className={`kp-admin-badge ${selected.is_active ? "is-success" : "is-danger"}`}>
                         {selected.is_active ? "فعال" : "غیرفعال"}
                       </span>
                     </div>
                   </dl>
-                  <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-[#3C4A60] text-center">
+                  <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[rgba(200,210,225,0.18)] pt-4 text-center">
                     <div>
-                      <p className="text-[10px] text-[#FFFFFF]/65">کل سفارش‌ها</p>
-                      <b className="text-sm text-[#FFFFFF]">{selected.order_count.toLocaleString("fa-IR")}</b>
+                      <p className="kp-admin-hint">کل سفارش‌ها</p>
+                      <b className="text-[13px] text-[#FFFFFF]">{selected.order_count.toLocaleString("fa-IR")}</b>
                     </div>
                     <div>
-                      <p className="text-[10px] text-[#FFFFFF]/65">خرید موفق</p>
-                      <b className="text-sm text-emerald-300">{selected.successful_orders.toLocaleString("fa-IR")}</b>
+                      <p className="kp-admin-hint">خرید موفق</p>
+                      <b className="text-[13px] text-emerald-300">{selected.successful_orders.toLocaleString("fa-IR")}</b>
                     </div>
                     <div>
-                      <p className="text-[10px] text-[#FFFFFF]/65">مجموع خرید</p>
-                      <b className="text-[11px] text-[#4DA3FF]">{formatPrice(selected.total_spent)}</b>
+                      <p className="kp-admin-hint">مجموع خرید</p>
+                      <b className="text-[11.5px] text-[#4DA3FF]">{formatPrice(selected.total_spent)}</b>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={toggleActive}
                     disabled={actionBusy || selected.is_staff}
-                    className={`mt-4 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition disabled:opacity-45 ${
-                      selected.is_active
-                        ? "border border-[#44536D]/60 bg-[#44536D]/15 text-[#FFC5CF] hover:bg-[#44536D]/25"
-                        : "bg-[#4DA3FF] text-[#0F1724] hover:opacity-90"
+                    className={`kp-admin-btn kp-admin-btn-block mt-4 ${
+                      selected.is_active ? "kp-admin-btn-danger" : "kp-admin-btn-primary"
                     }`}
                   >
                     {selected.is_active ? <UserX size={14} /> : <UserCheck size={14} />}
@@ -414,33 +403,33 @@ export default function AdminCustomersPage() {
                       : "فعال کردن حساب مشتری"}
                   </button>
                   {selected.is_staff && (
-                    <p className="text-[10px] text-[#FFFFFF]/62 mt-2 leading-6">
+                    <p className="kp-admin-hint mt-2">
                       وضعیت فعال/غیرفعال حساب مدیران از این بخش قابل تغییر نیست.
                     </p>
                   )}
                 </section>
 
-                <section className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-5">
-                  <h2 className="text-sm font-bold text-[#FFFFFF] mb-4">ویرایش مشخصات</h2>
+                <section className="kp-admin-card">
+                  <h2 className="kp-admin-section-title mb-4">ویرایش مشخصات</h2>
                   <div className="space-y-3">
-                    <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
-                      <span>نام</span>
+                    <label className="kp-admin-field">
+                      <span className="kp-admin-label">نام</span>
                       <input
                         className={inputCls}
                         value={profileForm.first_name}
                         onChange={(e) => setProfileForm({ ...profileForm, first_name: e.target.value })}
                       />
                     </label>
-                    <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
-                      <span>نام خانوادگی</span>
+                    <label className="kp-admin-field">
+                      <span className="kp-admin-label">نام خانوادگی</span>
                       <input
                         className={inputCls}
                         value={profileForm.last_name}
                         onChange={(e) => setProfileForm({ ...profileForm, last_name: e.target.value })}
                       />
                     </label>
-                    <label className="block text-[11px] text-[#FFFFFF]/78 space-y-1.5">
-                      <span>ایمیل</span>
+                    <label className="kp-admin-field">
+                      <span className="kp-admin-label">ایمیل</span>
                       <input
                         dir="ltr"
                         type="email"
@@ -453,7 +442,7 @@ export default function AdminCustomersPage() {
                       type="button"
                       onClick={saveProfile}
                       disabled={actionBusy}
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-[#4DA3FF] text-[#4DA3FF] text-xs font-bold disabled:opacity-50 hover:bg-[#4DA3FF]/10 transition"
+                      className="kp-admin-btn kp-admin-btn-outline kp-admin-btn-block"
                     >
                       <Save size={14} />
                       {actionBusy ? "در حال ذخیره..." : "ذخیره مشخصات"}
@@ -469,24 +458,25 @@ export default function AdminCustomersPage() {
   }
 
   return (
-    <div className="space-y-6 pb-10">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
+    <div className="kp-admin-page">
+      <div className="kp-admin-page-header">
         <div>
-          <h1 className="text-xl font-bold text-[#FFFFFF]">مشتریان</h1>
-          <p className="text-xs text-[#FFFFFF]/70 mt-1">
+          <h1 className="kp-admin-title">مشتریان</h1>
+          <p className="kp-admin-subtitle">
             فهرست حساب‌های مشتریان، سابقه خرید، سفارش‌ها و مدیریت فعال/غیرفعال بودن حساب
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="px-3 py-1.5 rounded-lg bg-[#2B3544] border border-[#3C4A60] text-xs text-[#4DA3FF]">
+        <div className="kp-admin-form-buttons">
+          <span className="kp-admin-pill !text-[#4DA3FF]">
             {count.toLocaleString("fa-IR")} مشتری
           </span>
           <button
+            type="button"
             onClick={load}
             disabled={loading}
-            className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#2B3544] border border-[#3C4A60] text-xs text-[#FFFFFF]/85 hover:border-[#4DA3FF] transition disabled:opacity-50"
+            className="kp-admin-btn kp-admin-btn-secondary"
           >
-            <RefreshCw size={14} />
+            <RefreshCw size={15} />
             به‌روزرسانی
           </button>
         </div>
@@ -494,10 +484,10 @@ export default function AdminCustomersPage() {
 
       <form
         onSubmit={applyFilters}
-        className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-4 grid md:grid-cols-4 gap-3"
+        className="kp-admin-card grid gap-4 md:grid-cols-4"
       >
-        <label className="text-[11px] text-[#FFFFFF]/78 space-y-1.5 md:col-span-2">
-          <span>جست‌وجو (نام، موبایل، ایمیل)</span>
+        <label className="kp-admin-field md:col-span-2">
+          <span className="kp-admin-label">جست‌وجو (نام، موبایل، ایمیل)</span>
           <div className="relative">
             <Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#B8C4D5]" />
             <input
@@ -508,8 +498,8 @@ export default function AdminCustomersPage() {
             />
           </div>
         </label>
-        <label className="text-[11px] text-[#FFFFFF]/78 space-y-1.5">
-          <span>وضعیت حساب</span>
+        <label className="kp-admin-field">
+          <span className="kp-admin-label">وضعیت حساب</span>
           <select
             className={inputCls}
             value={filters.is_active}
@@ -520,17 +510,14 @@ export default function AdminCustomersPage() {
             <option value="false">غیرفعال</option>
           </select>
         </label>
-        <div className="flex items-end gap-2">
-          <button
-            type="submit"
-            className="px-4 py-2.5 rounded-lg bg-[#4DA3FF] text-[#0F1724] text-xs font-bold hover:opacity-90 transition"
-          >
+        <div className="kp-admin-form-buttons items-end">
+          <button type="submit" className="kp-admin-btn kp-admin-btn-primary">
             اعمال فیلتر
           </button>
           <button
             type="button"
             onClick={resetFilters}
-            className="px-3 py-2.5 rounded-lg border border-[#44536D] text-xs text-[#FFFFFF]/80 hover:border-[#4DA3FF] transition"
+            className="kp-admin-btn kp-admin-btn-ghost"
           >
             پاک کردن
           </button>
@@ -538,62 +525,56 @@ export default function AdminCustomersPage() {
       </form>
 
       {error && (
-        <div className="p-3 rounded-lg bg-[#44536D]/20 border border-[#44536D]/40 text-sm text-[#FFD4DC]">
-          {error}
-        </div>
+        <div className="kp-admin-alert kp-admin-alert-error" role="alert">{error}</div>
       )}
 
       {loading ? (
-        <div className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-10 flex flex-col items-center gap-3">
-          <span className="w-8 h-8 rounded-full border-2 border-[#4DA3FF]/25 border-t-[#4DA3FF] animate-spin" />
-          <p className="text-xs text-[#FFFFFF]/72">در حال دریافت مشتریان...</p>
+        <div className="kp-admin-card flex flex-col items-center gap-3 !p-10">
+          <span className="h-8 w-8 animate-spin rounded-full border-2 border-[#4DA3FF]/25 border-t-[#4DA3FF]" />
+          <p className="kp-admin-hint">در حال دریافت مشتریان...</p>
         </div>
       ) : customers.length === 0 ? (
-        <div className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-10 text-center">
-          <p className="text-sm text-[#FFFFFF]">مشتری‌ای یافت نشد</p>
-          <p className="text-xs text-[#FFFFFF]/68 mt-2">فیلترها را تغییر دهید یا هنوز مشتری ثبت‌نام نکرده است.</p>
+        <div className="kp-admin-card text-center !p-10">
+          <p className="text-[14px] font-semibold text-[#FFFFFF]">مشتری‌ای یافت نشد</p>
+          <p className="kp-admin-hint mt-2">فیلترها را تغییر دهید یا هنوز مشتری ثبت‌نام نکرده است.</p>
         </div>
       ) : (
-        <div className="bg-[#2B3544] border border-[#3C4A60] rounded-xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-right min-w-[900px]">
+        <div className="kp-admin-card kp-admin-table-card">
+          <div className="kp-admin-table-wrap">
+            <table className="kp-admin-table !min-w-[900px]">
               <thead>
-                <tr className="bg-[#1D2430]/60 text-[10px] text-[#FFFFFF]/70">
-                  <th className="p-3 font-medium">مشتری</th>
-                  <th className="p-3 font-medium">موبایل</th>
-                  <th className="p-3 font-medium">ایمیل</th>
-                  <th className="p-3 font-medium">سفارش‌ها</th>
-                  <th className="p-3 font-medium">خرید موفق</th>
-                  <th className="p-3 font-medium">مجموع خرید</th>
-                  <th className="p-3 font-medium">تاریخ عضویت</th>
-                  <th className="p-3 font-medium">وضعیت</th>
-                  <th className="p-3 font-medium">عملیات</th>
+                <tr>
+                  <th>مشتری</th>
+                  <th>موبایل</th>
+                  <th>ایمیل</th>
+                  <th>سفارش‌ها</th>
+                  <th>خرید موفق</th>
+                  <th>مجموع خرید</th>
+                  <th>تاریخ عضویت</th>
+                  <th>وضعیت</th>
+                  <th>عملیات</th>
                 </tr>
               </thead>
               <tbody>
                 {customers.map((c) => (
-                  <tr key={c.id} className="border-t border-[#3C4A60] hover:bg-[#1D2430]/35 transition">
-                    <td className="p-3 text-xs text-[#FFFFFF]">{c.full_name || "—"}</td>
-                    <td className="p-3 text-xs text-[#FFFFFF]/78" dir="ltr">{c.mobile}</td>
-                    <td className="p-3 text-xs text-[#FFFFFF]/70" dir="ltr">{c.email || "—"}</td>
-                    <td className="p-3 text-xs text-[#FFFFFF]/78">{c.order_count.toLocaleString("fa-IR")}</td>
-                    <td className="p-3 text-xs text-emerald-300">{c.successful_orders.toLocaleString("fa-IR")}</td>
-                    <td className="p-3 text-xs text-[#4DA3FF] whitespace-nowrap">{formatPrice(c.total_spent)}</td>
-                    <td className="p-3 text-[10px] text-[#FFFFFF]/70 whitespace-nowrap">{formatDate(c.date_joined)}</td>
-                    <td className="p-3">
-                      <span className={`inline-flex px-2.5 py-1 rounded-full border text-[10px] ${
-                        c.is_active
-                          ? "border-emerald-600/40 bg-emerald-600/15 text-emerald-300"
-                          : "border-[#44536D]/50 bg-[#44536D]/20 text-[#FFC5CF]"
-                      }`}>
+                  <tr key={c.id}>
+                    <td className="font-semibold">{c.full_name || "—"}</td>
+                    <td dir="ltr">{c.mobile}</td>
+                    <td dir="ltr">{c.email || "—"}</td>
+                    <td>{c.order_count.toLocaleString("fa-IR")}</td>
+                    <td className="text-emerald-300">{c.successful_orders.toLocaleString("fa-IR")}</td>
+                    <td className="whitespace-nowrap font-semibold text-[#4DA3FF]">{formatPrice(c.total_spent)}</td>
+                    <td className="whitespace-nowrap text-[11.5px] text-[#C8D2E1]">{formatDate(c.date_joined)}</td>
+                    <td>
+                      <span className={`kp-admin-badge ${c.is_active ? "is-success" : "is-danger"}`}>
                         {c.is_active ? "فعال" : "غیرفعال"}
                       </span>
                     </td>
-                    <td className="p-3 whitespace-nowrap">
+                    <td className="whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => openCustomer(c.id)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#4DA3FF]/40 text-[#4DA3FF] text-[11px] hover:bg-[#4DA3FF]/10 transition"
+                        className="kp-admin-btn kp-admin-btn-outline kp-admin-btn-sm"
                       >
                         <Eye size={14} />
                         مشاهده پرونده
@@ -604,22 +585,24 @@ export default function AdminCustomersPage() {
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between gap-3 p-3 border-t border-[#3C4A60] flex-wrap">
-            <span className="text-[11px] text-[#FFFFFF]/70">
+          <div className="kp-admin-pagination border-t border-[rgba(200,210,225,0.18)] px-4 py-3">
+            <span>
               صفحه {page.toLocaleString("fa-IR")} از {totalPages.toLocaleString("fa-IR")}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="kp-admin-form-buttons">
               <button
+                type="button"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page <= 1}
-                className="px-3 py-1.5 rounded-lg border border-[#44536D] text-xs text-[#FFFFFF]/80 disabled:opacity-40 hover:border-[#4DA3FF] transition"
+                className="kp-admin-btn kp-admin-btn-secondary kp-admin-btn-sm"
               >
                 قبلی
               </button>
               <button
+                type="button"
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page >= totalPages}
-                className="px-3 py-1.5 rounded-lg border border-[#44536D] text-xs text-[#FFFFFF]/80 disabled:opacity-40 hover:border-[#4DA3FF] transition"
+                className="kp-admin-btn kp-admin-btn-secondary kp-admin-btn-sm"
               >
                 بعدی
               </button>

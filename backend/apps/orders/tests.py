@@ -481,6 +481,44 @@ class OrderTests(TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
+    def test_non_super_staff_cannot_change_other_user_password(self):
+        other_staff = User.objects.create_user(
+            mobile="09120000021",
+            password="SI_SECRET_PASSWORD_STAFF2X",
+            is_staff=True,
+        )
+        self.client.force_authenticate(other_staff)
+
+        response = self.client.patch(
+            f"/api/admin/users/{self.user.id}/",
+            {"password": "SI_SECRET_PASSWORD_NEW9"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.check_password("SI_SECRET_PASSWORD_NEW9"))
+
+        # تغییر رمز خود کاربر کارمند مجاز است.
+        response = self.client.patch(
+            f"/api/admin/users/{other_staff.id}/",
+            {"password": "SI_SECRET_PASSWORD_NEW9"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        other_staff.refresh_from_db()
+        self.assertTrue(other_staff.check_password("SI_SECRET_PASSWORD_NEW9"))
+
+        # مدیر ارشد می‌تواند رمز کاربر عادی را بازنشانی کند.
+        self.client.force_authenticate(self.staff)
+        response = self.client.patch(
+            f"/api/admin/users/{self.user.id}/",
+            {"password": "SI_SECRET_PASSWORD_NEW8"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("SI_SECRET_PASSWORD_NEW8"))
+
     def test_admin_cannot_move_unpaid_order_to_post_payment_status(self):
         order_data = self._create_order()
         self.client.force_authenticate(self.staff)
@@ -820,3 +858,84 @@ class OrderTests(TestCase):
             format="json",
         )
         self.assertEqual(forbidden.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_reserved_stock_exhaustion_blocks_second_order(self):
+        self.variant.stock = 2
+        self.variant.save(update_fields=["stock"])
+        first = self.client.post(
+            "/api/orders/",
+            self._payload(items=[{"variant": self.variant.id, "quantity": 2}]),
+            format="json",
+        )
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+
+        second = self.client.post(
+            "/api/orders/",
+            self._payload(
+                items=[{"variant": self.variant.id, "quantity": 1}],
+                guest_mobile="09120000099",
+            ),
+            format="json",
+        )
+        self.assertEqual(second.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Order.objects.count(), 1)
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.reserved_stock, 2)
+
+        public_detail = self.client.get(
+            f"/api/catalog/products/{self.product.slug}/"
+        )
+        self.assertEqual(public_detail.status_code, status.HTTP_200_OK)
+        self.assertEqual(public_detail.data["variants"], [])
+        self.assertFalse(public_detail.data["in_stock"])
+        self.assertFalse(public_detail.data["is_purchasable"])
+
+        order = Order.objects.get(pk=first.data["id"])
+        cancel_order(order, reason="لغو برای آزادسازی")
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.reserved_stock, 0)
+        public_after = self.client.get(
+            f"/api/catalog/products/{self.product.slug}/"
+        )
+        self.assertEqual(len(public_after.data["variants"]), 1)
+
+    def test_paid_order_records_final_stock_for_each_size_independently(self):
+        other_size = ProductVariant.objects.create(
+            product=self.product,
+            color="نقره‌ای",
+            color_hex="#C0C0C0",
+            size="40",
+            sku="ADIDAS-SLV-40",
+            stock=4,
+            is_active=True,
+        )
+        response = self.client.post(
+            "/api/orders/",
+            self._payload(
+                items=[
+                    {"variant": self.variant.id, "quantity": 2},
+                    {"variant": other_size.id, "quantity": 3},
+                ]
+            ),
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.variant.refresh_from_db()
+        other_size.refresh_from_db()
+        self.assertEqual(self.variant.reserved_stock, 2)
+        self.assertEqual(other_size.reserved_stock, 3)
+
+        order = Order.objects.get(pk=response.data["id"])
+        confirm_order_paid(order)
+        self.variant.refresh_from_db()
+        other_size.refresh_from_db()
+        self.assertEqual(self.variant.stock, 8)
+        self.assertEqual(other_size.stock, 1)
+        self.assertEqual(self.variant.reserved_stock, 0)
+        self.assertEqual(other_size.reserved_stock, 0)
+
+        # سایز ۴۰ موجود است و سایز ۳۹ هنوز قابل خرید است؛ هر دو در نمای عمومی می‌مانند.
+        public_detail = self.client.get(f"/api/catalog/products/{self.product.slug}/")
+        self.assertEqual(
+            {v["size"] for v in public_detail.data["variants"]}, {"39", "40"}
+        )

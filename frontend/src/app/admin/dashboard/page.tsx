@@ -106,25 +106,25 @@ export default function Dashboard() {
     return (
       <div className="flex flex-col items-center justify-center h-[400px]">
         <div className="animate-pulse rounded-full h-12 w-12 bg-[#4DA3FF]"></div>
-        <p className="mt-4 text-[#FFFFFF]/85 text-sm">بارگذاری داشبورد...</p>
+        <p className="kp-admin-hint mt-4">بارگذاری داشبورد...</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-center justify-between">
+    <div className="kp-admin-page">
+      <div className="kp-admin-page-header">
         <div>
-          <h1 className="text-2xl font-bold text-[#FFFFFF]">داشبورد مدیریت</h1>
-          <p className="text-[#FFFFFF]/72 text-sm">
+          <h1 className="kp-admin-title">داشبورد مدیریت</h1>
+          <p className="kp-admin-subtitle">
             بررسی کلی وضعیت فروشگاه KATONI PURE
           </p>
         </div>
-        <div className="flex gap-2">
-          <Link href="/" className="px-4 py-2 bg-[#2B3544] text-[#FFFFFF]/85 rounded-lg text-sm hover:bg-[#44536D]/50 transition">
+        <div className="kp-admin-form-buttons">
+          <Link href="/" className="kp-admin-btn kp-admin-btn-secondary">
             مشاهده سایت
           </Link>
-          <Link href="/admin/orders" className="px-4 py-2 bg-[#2B3544] text-[#FFFFFF]/85 rounded-lg text-sm hover:bg-[#44536D]/50 transition">
+          <Link href="/admin/orders" className="kp-admin-btn kp-admin-btn-outline">
             سفارش‌ها
           </Link>
         </div>
@@ -134,24 +134,24 @@ export default function Dashboard() {
         {cards.map((card) => (
           <div
             key={card.title}
-            className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-6 hover:border-[#4DA3FF]/50 transition"
+            className="kp-admin-card transition hover:border-[#4DA3FF]/50"
           >
             <div className="flex items-center justify-between mb-4">
               <div className="p-3 rounded-lg bg-[#1D2430]/50 text-[#4DA3FF]">
                 <card.icon size={20} strokeWidth={2} />
               </div>
             </div>
-            <p className="text-xs text-[#B8C4D5] uppercase tracking-wider font-semibold mb-1">
+            <p className="mb-1 text-[12px] font-semibold tracking-wide text-[#C8D2E1]">
               {card.title}
             </p>
             <p className="text-3xl font-bold text-[#FFFFFF]">{card.value}</p>
-            <p className="text-xs text-[#FFFFFF]/72 mt-1">{card.subtitle}</p>
+            <p className="kp-admin-hint mt-1">{card.subtitle}</p>
             {card.trend && (
-              <div className="mt-4 pt-3 border-t border-[#3C4A60] flex items-center gap-1">
-                <span className="text-[10px] font-semibold text-[#4DA3FF]">
+              <div className="mt-4 flex items-center gap-1 border-t border-[rgba(200,210,225,0.18)] pt-3">
+                <span className="text-[11px] font-semibold text-[#4DA3FF]">
                   {card.trend.value}
                 </span>
-                <span className="text-[10px] text-[#B8C4D5]">{card.trend.label}</span>
+                <span className="text-[11px] text-[#B8C4D5]">{card.trend.label}</span>
               </div>
             )}
           </div>
@@ -159,39 +159,39 @@ export default function Dashboard() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-6">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-sm font-bold text-[#FFFFFF]">سفارش‌های اخیر</h2>
-            <Link href="/admin/orders" className="text-xs text-[#4DA3FF] hover:underline">
+        <div className="kp-admin-card">
+          <div className="mb-5 flex items-center justify-between gap-3">
+            <h2 className="kp-admin-section-title !mb-0">سفارش‌های اخیر</h2>
+            <Link href="/admin/orders" className="kp-admin-btn kp-admin-btn-ghost kp-admin-btn-sm">
               مشاهده همه <span>→</span>
             </Link>
           </div>
           {recentOrders.length === 0 ? (
-            <p className="text-sm text-[#FFFFFF]/72">هنوز سفارشی ثبت نشده است.</p>
+            <p className="kp-admin-hint">هنوز سفارشی ثبت نشده است.</p>
           ) : (
             <div className="space-y-4">
               {recentOrders.slice(0, 3).map((order, i) => (
                 <Link
                   key={order.id}
                   href={`/admin/orders/${order.id}`}
-                  className="flex items-center justify-between p-3 rounded-lg border border-[#3C4A60]/50 hover:border-[#4DA3FF]/40 transition"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-[rgba(200,210,225,0.14)] p-3 no-underline transition hover:border-[#4DA3FF]/50 hover:bg-[#4DA3FF]/5"
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-full bg-[#1D2430] flex items-center justify-center text-xs font-bold text-[#4DA3FF]">
                       {i + 1}
                     </div>
                     <div>
-                      <p className="text-sm text-[#FFFFFF]">سفارش #{order.order_number}</p>
-                      <p className="text-[10px] text-[#B8C4D5]" dir="ltr">
+                      <p className="text-[13px] font-semibold text-[#FFFFFF]">سفارش #{order.order_number}</p>
+                      <p className="text-[11.5px] text-[#B8C4D5]" dir="ltr">
                         {order.user_mobile || order.guest_mobile || order.guest_name || "—"}
                       </p>
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-sm font-bold text-[#FFFFFF]">
+                    <p className="text-[13px] font-bold text-[#FFFFFF]">
                       {formatPrice(order.total_amount)}
                     </p>
-                    <span className="text-[10px] text-[#4DA3FF] font-medium">
+                    <span className="text-[11px] font-medium text-[#4DA3FF]">
                       {ORDER_STATUS_LABELS[order.status] || order.status}
                     </span>
                   </div>
@@ -201,36 +201,36 @@ export default function Dashboard() {
           )}
         </div>
 
-        <div className="bg-[#2B3544] border border-[#3C4A60] rounded-xl p-6">
-          <h2 className="text-sm font-bold text-[#FFFFFF] mb-6">عملیات سریع</h2>
+        <div className="kp-admin-card">
+          <h2 className="kp-admin-section-title mb-5">عملیات سریع</h2>
           <div className="grid grid-cols-2 gap-4">
-            <Link href="/admin/products" className="flex flex-col items-center gap-2 p-4 rounded-lg border border-[#3C4A60] hover:border-[#4DA3FF] hover:bg-[#4DA3FF]/10 transition group">
+            <Link href="/admin/products" className="group flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-xl border border-[rgba(200,210,225,0.18)] p-4 text-decoration-none transition hover:border-[#4DA3FF] hover:bg-[#4DA3FF]/10">
               <Package size={24} strokeWidth={2} className="text-[#FFFFFF]/85 group-hover:text-[#4DA3FF]" />
-              <span className="text-[10px] font-semibold text-[#FFFFFF]/85 group-hover:text-[#4DA3FF]">
+              <span className="text-[12px] font-semibold text-[#FFFFFF]/90 group-hover:text-[#4DA3FF]">
                 افزودن محصول
               </span>
             </Link>
-            <Link href="/admin/orders" className="flex flex-col items-center gap-2 p-4 rounded-lg border border-[#3C4A60] hover:border-[#4DA3FF] hover:bg-[#4DA3FF]/10 transition group">
+            <Link href="/admin/orders" className="group flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-xl border border-[rgba(200,210,225,0.18)] p-4 text-decoration-none transition hover:border-[#4DA3FF] hover:bg-[#4DA3FF]/10">
               <ShoppingCart size={24} strokeWidth={2} className="text-[#FFFFFF]/85 group-hover:text-[#4DA3FF]" />
-              <span className="text-[10px] font-semibold text-[#FFFFFF]/85 group-hover:text-[#4DA3FF]">
+              <span className="text-[12px] font-semibold text-[#FFFFFF]/90 group-hover:text-[#4DA3FF]">
                 بررسی سفارشات
               </span>
             </Link>
-            <Link href="/admin/customers" className="flex flex-col items-center gap-2 p-4 rounded-lg border border-[#3C4A60] hover:border-[#4DA3FF] hover:bg-[#4DA3FF]/10 transition group">
+            <Link href="/admin/customers" className="group flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-xl border border-[rgba(200,210,225,0.18)] p-4 text-decoration-none transition hover:border-[#4DA3FF] hover:bg-[#4DA3FF]/10">
               <Users size={24} strokeWidth={2} className="text-[#FFFFFF]/85 group-hover:text-[#4DA3FF]" />
-              <span className="text-[10px] font-semibold text-[#FFFFFF]/85 group-hover:text-[#4DA3FF]">
+              <span className="text-[12px] font-semibold text-[#FFFFFF]/90 group-hover:text-[#4DA3FF]">
                 مشتریان و خریدها
               </span>
             </Link>
-            <Link href="/admin/discounts" className="flex flex-col items-center gap-2 p-4 rounded-lg border border-[#3C4A60] hover:border-[#4DA3FF] hover:bg-[#4DA3FF]/10 transition group">
+            <Link href="/admin/discounts" className="group flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-xl border border-[rgba(200,210,225,0.18)] p-4 text-decoration-none transition hover:border-[#4DA3FF] hover:bg-[#4DA3FF]/10">
               <Tag size={24} strokeWidth={2} className="text-[#FFFFFF]/85 group-hover:text-[#4DA3FF]" />
-              <span className="text-[10px] font-semibold text-[#FFFFFF]/85 group-hover:text-[#4DA3FF]">
+              <span className="text-[12px] font-semibold text-[#FFFFFF]/90 group-hover:text-[#4DA3FF]">
                 کد تخفیف جدید
               </span>
             </Link>
-            <Link href="/admin/banners" className="flex flex-col items-center gap-2 p-4 rounded-lg border border-[#3C4A60] hover:border-[#4DA3FF] hover:bg-[#4DA3FF]/10 transition group">
+            <Link href="/admin/banners" className="group flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-xl border border-[rgba(200,210,225,0.18)] p-4 text-decoration-none transition hover:border-[#4DA3FF] hover:bg-[#4DA3FF]/10">
               <LucideImage size={24} strokeWidth={2} className="text-[#FFFFFF]/85 group-hover:text-[#4DA3FF]" />
-              <span className="text-[10px] font-semibold text-[#FFFFFF]/85 group-hover:text-[#4DA3FF]">
+              <span className="text-[12px] font-semibold text-[#FFFFFF]/90 group-hover:text-[#4DA3FF]">
                 آپلود بنر
               </span>
             </Link>

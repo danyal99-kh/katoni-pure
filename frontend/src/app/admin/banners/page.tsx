@@ -60,8 +60,7 @@ const PLACEMENT_LABELS: Record<string, string> = Object.fromEntries(
 
 const DEFAULT_INTERVAL_MS = 5000;
 
-const box =
-  "w-full p-2.5 rounded-lg bg-[#1D2430] border border-[#44536D] text-sm text-[#FFFFFF] placeholder:text-[#C8D2E1] focus:border-[#4DA3FF] focus:outline-none";
+const box = "kp-admin-input";
 
 function toLocalInput(value: string): string {
   if (!value) return "";
@@ -114,17 +113,17 @@ function getScheduleStatus(banner: {
   start_date: string;
   end_date: string;
 }) {
-  if (!banner.is_active) return { label: "غیرفعال", tone: "text-[#FFFFFF]/68 bg-[#FFFFFF]/10" };
+  if (!banner.is_active) return { label: "غیرفعال", tone: "is-muted" };
   const now = Date.now();
   const start = new Date(banner.start_date).getTime();
   const end = new Date(banner.end_date).getTime();
   if (!Number.isNaN(end) && end < now) {
-    return { label: "منقضی شده", tone: "text-red-200 bg-[#44536D]/40" };
+    return { label: "منقضی شده", tone: "is-danger" };
   }
   if (!Number.isNaN(start) && start > now) {
-    return { label: "زمان‌بندی‌شده", tone: "text-[#0F1724] bg-[#4DA3FF]" };
+    return { label: "زمان‌بندی‌شده", tone: "is-info" };
   }
-  return { label: "در حال نمایش", tone: "text-emerald-200 bg-emerald-900/50" };
+  return { label: "در حال نمایش", tone: "is-success" };
 }
 
 function slideSortOrder(banner: Pick<AdminBanner, "priority" | "sort_order">): number {
@@ -567,11 +566,11 @@ export default function AdminBannersPage() {
     );
 
   return (
-    <div className="space-y-5 mb-10">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold">مدیریت بنرها و اسلایدهای صفحه اصلی</h1>
-          <p className="text-sm text-[#C8D2E1] mt-1 leading-7">
+    <div className="kp-admin-page">
+      <div className="kp-admin-page-header">
+        <div className="max-w-4xl">
+          <h1 className="kp-admin-title">مدیریت بنرها و اسلایدهای صفحه اصلی</h1>
+          <p className="kp-admin-subtitle">
             برای هر جایگاه بنر می‌توانید چند اسلاید اضافه کنید؛ اسلایدهای فعال و
             در بازه زمانی هر جایگاه به ترتیب اولویت و با فاصله زمانی تعیین‌شده
             (پیش‌فرض ۵ ثانیه) به‌صورت خودکار و مستقل از سایر جایگاه‌ها می‌چرخند.
@@ -582,45 +581,45 @@ export default function AdminBannersPage() {
         <button
           type="button"
           onClick={() => openCreate()}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#4DA3FF] text-[#0F1724] font-bold rounded-lg text-sm"
+          className="kp-admin-btn kp-admin-btn-primary"
         >
-          <Plus size={18} /> اسلاید جدید
+          <Plus size={16} /> اسلاید جدید
         </button>
       </div>
 
       {error && (
-        <p className="p-3 rounded-lg bg-[#44536D]/30 border border-[#44536D]/40 text-sm flex items-start gap-2">
-          <AlertCircle size={18} className="mt-0.5 shrink-0" />
+        <div className="kp-admin-alert kp-admin-alert-error" role="alert">
+          <AlertCircle size={17} className="mt-0.5 shrink-0" />
           <span>{error}</span>
-        </p>
+        </div>
       )}
       {success && (
-        <p className="p-3 rounded-lg bg-emerald-900/40 border border-emerald-700/40 text-sm text-emerald-200 flex items-start gap-2">
-          <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
+        <div className="kp-admin-alert kp-admin-alert-success" role="status">
+          <CheckCircle2 size={17} className="mt-0.5 shrink-0" />
           <span>{success}</span>
-        </p>
+        </div>
       )}
 
       {form && (
         <div className="grid xl:grid-cols-[1.35fr_1fr] gap-4 items-start">
-          <div className="bg-[#2B3544] rounded-xl p-4 space-y-4 min-w-0">
+          <div className="kp-admin-card space-y-4 min-w-0">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-bold">
+              <h2 className="kp-admin-section-title !mb-0">
                 {form.id ? `ویرایش اسلاید #${form.id}` : "ایجاد اسلاید جدید"}
               </h2>
               <button
                 type="button"
                 onClick={closeForm}
-                className="p-1.5 rounded hover:bg-[#1D2430] text-[#C8D2E1] hover:text-[#FFFFFF]"
+                className="kp-admin-btn kp-admin-btn-ghost kp-admin-btn-icon"
                 aria-label="بستن فرم"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="grid md:grid-cols-2 gap-3">
-              <label className="text-xs space-y-1.5">
-                <span className="block font-medium">عنوان داخلی (برای مدیریت) *</span>
+            <div className="kp-admin-grid kp-admin-grid-2">
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">عنوان داخلی (برای مدیریت) *</span>
                 <input
                   className={box}
                   value={form.title}
@@ -628,8 +627,8 @@ export default function AdminBannersPage() {
                   placeholder="مثلاً کمپین کالکشن پاییز"
                 />
               </label>
-              <label className="text-xs space-y-1.5">
-                <span className="block font-medium">جایگاه نمایش *</span>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">جایگاه نمایش *</span>
                 <select
                   className={box}
                   value={form.placement}
@@ -643,12 +642,12 @@ export default function AdminBannersPage() {
                     </option>
                   ))}
                 </select>
-                <span className="block text-[10px] text-[#C8D2E1] leading-5">
+                <span className="kp-admin-hint">
                   {placementHint}
                 </span>
               </label>
-              <label className="text-xs space-y-1.5">
-                <span className="block font-medium">عنوان نمایشی</span>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">عنوان نمایشی</span>
                 <input
                   className={box}
                   value={form.display_title}
@@ -656,8 +655,8 @@ export default function AdminBannersPage() {
                   placeholder="اگر خالی باشد از عنوان داخلی استفاده می‌شود"
                 />
               </label>
-              <label className="text-xs space-y-1.5">
-                <span className="block font-medium">متن دکمه</span>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">متن دکمه</span>
                 <input
                   className={box}
                   value={form.button_text}
@@ -665,8 +664,8 @@ export default function AdminBannersPage() {
                   placeholder="مثلاً مشاهده کالکشن"
                 />
               </label>
-              <label className="text-xs space-y-1.5">
-                <span className="block font-medium">لینک دکمه</span>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">لینک دکمه</span>
                 <input
                   className={box}
                   dir="ltr"
@@ -675,8 +674,8 @@ export default function AdminBannersPage() {
                   placeholder="/shop یا https://..."
                 />
               </label>
-              <label className="text-xs space-y-1.5">
-                <span className="block font-medium">ترتیب نمایش اسلاید (عدد کوچک‌تر = زودتر)</span>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">ترتیب نمایش اسلاید (عدد کوچک‌تر = زودتر)</span>
                 <input
                   className={box}
                   type="number"
@@ -688,8 +687,8 @@ export default function AdminBannersPage() {
                   }
                 />
               </label>
-              <label className="text-xs space-y-1.5 md:col-span-2">
-                <span className="block font-medium">فاصله چرخش اسلایدهای این جایگاه (میلی‌ثانیه)</span>
+              <label className="kp-admin-field md:col-span-2">
+                <span className="kp-admin-label">فاصله چرخش اسلایدهای این جایگاه (میلی‌ثانیه)</span>
                 <input
                   className={box}
                   type="number"
@@ -705,13 +704,13 @@ export default function AdminBannersPage() {
                     )
                   }
                 />
-                <span className="block text-[10px] text-[#C8D2E1] leading-5">
+                <span className="kp-admin-hint">
                   پیش‌فرض ۵۰۰۰ میلی‌ثانیه (۵ ثانیه)؛ با ذخیره برای همه اسلایدهای
                   همین جایگاه اعمال می‌شود.
                 </span>
               </label>
-              <label className="text-xs space-y-1.5 md:col-span-2">
-                <span className="block font-medium">توضیح نمایشی</span>
+              <label className="kp-admin-field md:col-span-2">
+                <span className="kp-admin-label">توضیح نمایشی</span>
                 <textarea
                   className={box}
                   rows={3}
@@ -720,8 +719,8 @@ export default function AdminBannersPage() {
                   placeholder="توضیح کوتاه زیر عنوان اسلاید"
                 />
               </label>
-              <label className="text-xs space-y-1.5">
-                <span className="block font-medium">تاریخ و ساعت شروع *</span>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">تاریخ و ساعت شروع *</span>
                 <input
                   className={box}
                   type="datetime-local"
@@ -730,8 +729,8 @@ export default function AdminBannersPage() {
                   onChange={(e) => setField("start_date", e.target.value)}
                 />
               </label>
-              <label className="text-xs space-y-1.5">
-                <span className="block font-medium">تاریخ و ساعت پایان *</span>
+              <label className="kp-admin-field">
+                <span className="kp-admin-label">تاریخ و ساعت پایان *</span>
                 <input
                   className={box}
                   type="datetime-local"
@@ -742,9 +741,9 @@ export default function AdminBannersPage() {
               </label>
             </div>
 
-            <div className="grid md:grid-cols-2 gap-3">
-              <div className="rounded-lg border border-[#44536D] p-3 space-y-2">
-                <span className="block text-xs font-medium">
+            <div className="kp-admin-grid kp-admin-grid-2">
+              <div className="rounded-xl border border-[rgba(200,210,225,0.18)] p-3 space-y-2">
+                <span className="kp-admin-label">
                   تصویر دسکتاپ {form.id ? "" : "*"}
                 </span>
                 <div className="h-32 rounded-lg overflow-hidden border border-[#3C4A60] bg-[#1D2430]">
@@ -758,17 +757,17 @@ export default function AdminBannersPage() {
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/gif"
-                  className="block w-full text-xs text-[#FFFFFF]/85 file:mr-3 file:px-3 file:py-1.5 file:rounded file:border-0 file:bg-[#4DA3FF] file:text-[#0F1724] file:font-bold"
+                  className="kp-admin-input kp-admin-file block w-full"
                   onChange={(e) =>
                     setField("image_desktop_file", e.target.files?.[0] || null)
                   }
                 />
-                <span className="block text-[10px] text-[#C8D2E1]">
+                <span className="kp-admin-hint">
                   JPEG، PNG، WEBP یا GIF — حداکثر ۵ مگابایت
                 </span>
               </div>
-              <div className="rounded-lg border border-[#44536D] p-3 space-y-2">
-                <span className="block text-xs font-medium">تصویر موبایل (اختیاری)</span>
+              <div className="rounded-xl border border-[rgba(200,210,225,0.18)] p-3 space-y-2">
+                <span className="kp-admin-label">تصویر موبایل (اختیاری)</span>
                 <div className="h-32 rounded-lg overflow-hidden border border-[#3C4A60] bg-[#1D2430]">
                   <PreviewImage
                     file={form.image_mobile_file}
@@ -780,18 +779,18 @@ export default function AdminBannersPage() {
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/gif"
-                  className="block w-full text-xs text-[#FFFFFF]/85 file:mr-3 file:px-3 file:py-1.5 file:rounded file:border-0 file:bg-[#4DA3FF] file:text-[#0F1724] file:font-bold"
+                  className="kp-admin-input kp-admin-file block w-full"
                   onChange={(e) =>
                     setField("image_mobile_file", e.target.files?.[0] || null)
                   }
                 />
-                <span className="block text-[10px] text-[#C8D2E1]">
+                <span className="kp-admin-hint">
                   اگر انتخاب نشود، در موبایل همان تصویر دسکتاپ نمایش داده می‌شود.
                 </span>
               </div>
             </div>
 
-            <label className="inline-flex items-center gap-2 text-xs font-medium">
+            <label className="flex items-center gap-2 text-[12px] font-medium text-[#E7ECF4]">
               <input
                 type="checkbox"
                 className="accent-[#4DA3FF]"
@@ -800,76 +799,68 @@ export default function AdminBannersPage() {
               />
               فعال باشد (در صورت قرار گرفتن در بازه زمانی در اسلایدر جایگاه نمایش داده می‌شود)
             </label>
-            <p className="text-[11px] text-[#4DA3FF] leading-6">
+            <p className="kp-admin-alert kp-admin-alert-info">
               اسلایدهای فعال یک جایگاه با هم اسلایدر همان جایگاه را می‌سازند؛
               ترتیب نمایش با عدد «ترتیب نمایش» و زمان چرخش با فاصله زمانی همین
               جایگاه کنترل می‌شود. اگر فقط یک اسلاید فعال باشد، بدون فلش و نشانگر
               نمایش داده می‌شود.
             </p>
 
-            <div className="flex flex-wrap gap-2 pt-1">
+            <div className="kp-admin-form-buttons pt-1">
               <button
                 type="button"
                 disabled={busy}
                 onClick={save}
-                className="px-5 py-2.5 bg-[#4DA3FF] text-[#0F1724] rounded-lg font-bold text-sm disabled:opacity-50"
+                className="kp-admin-btn kp-admin-btn-primary"
               >
                 {busy ? "در حال ذخیره..." : form.is_active ? "ذخیره و انتشار" : "ذخیره پیش‌نویس"}
               </button>
               <button
                 type="button"
                 onClick={closeForm}
-                className="px-4 py-2.5 border border-[#44536D] rounded-lg text-sm hover:border-[#4DA3FF]"
+                className="kp-admin-btn kp-admin-btn-ghost"
               >
                 انصراف
               </button>
             </div>
           </div>
 
-          <div className="bg-[#2B3544] rounded-xl p-4 space-y-3 xl:sticky xl:top-24">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-bold text-sm flex items-center gap-2">
-                <Eye size={17} className="text-[#4DA3FF]" /> پیش‌نمایش اسلایدها قبل از انتشار
+          <div className="kp-admin-card space-y-3 xl:sticky xl:top-24">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="kp-admin-section-title !mb-0">
+                <Eye size={16} className="text-[#4DA3FF]" /> پیش‌نمایش اسلایدها قبل از انتشار
               </h2>
-              <div className="flex rounded-lg overflow-hidden border border-[#44536D]">
+              <div className="kp-admin-segmented !mb-0">
                 <button
                   type="button"
                   onClick={() => setPreviewMode("desktop")}
-                  className={`px-3 py-1 text-[11px] ${
-                    previewMode === "desktop"
-                      ? "bg-[#4DA3FF] text-[#0F1724] font-bold"
-                      : "text-[#FFFFFF]/78"
-                  }`}
+                  className={previewMode === "desktop" ? "is-active" : ""}
                 >
                   دسکتاپ
                 </button>
                 <button
                   type="button"
                   onClick={() => setPreviewMode("mobile")}
-                  className={`px-3 py-1 text-[11px] ${
-                    previewMode === "mobile"
-                      ? "bg-[#4DA3FF] text-[#0F1724] font-bold"
-                      : "text-[#FFFFFF]/78"
-                  }`}
+                  className={previewMode === "mobile" ? "is-active" : ""}
                 >
                   موبایل
                 </button>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2 text-[10px]">
-              <span className="px-2 py-1 rounded bg-[#1D2430] border border-[#44536D]">
+            <div className="flex flex-wrap gap-2">
+              <span className="kp-admin-badge is-muted">
                 {PLACEMENT_LABELS[form.placement] || form.placement}
               </span>
               {previewSchedule && (
-                <span className={`px-2 py-1 rounded ${previewSchedule.tone}`}>
+                <span className={`kp-admin-badge ${previewSchedule.tone}`}>
                   {previewSchedule.label}
                 </span>
               )}
-              <span className="px-2 py-1 rounded bg-[#1D2430] border border-[#44536D]">
+              <span className="kp-admin-badge is-muted">
                 ترتیب: {Number(form.priority || 0).toLocaleString("fa-IR")}
               </span>
-              <span className="px-2 py-1 rounded bg-[#1D2430] border border-[#44536D]">
+              <span className="kp-admin-badge is-muted">
                 {previewSlides.length.toLocaleString("fa-IR")} اسلاید در جایگاه
               </span>
             </div>
@@ -882,10 +873,10 @@ export default function AdminBannersPage() {
                       key={slide.key}
                       type="button"
                       onClick={() => setPreviewIndex(index)}
-                      className={`px-2 py-1 rounded text-[10px] border max-w-full truncate ${
+                      className={`kp-admin-btn kp-admin-btn-sm max-w-full truncate ${
                         index === previewIndex
-                          ? "bg-[#4DA3FF] text-[#0F1724] border-[#4DA3FF] font-bold"
-                          : "bg-[#1D2430] text-[#FFFFFF]/80 border-[#44536D]"
+                          ? "kp-admin-btn-primary"
+                          : "kp-admin-btn-secondary"
                       }`}
                     >
                       {index + 1}. {slide.title}
@@ -894,12 +885,12 @@ export default function AdminBannersPage() {
                   ))}
                 </div>
                 {activePreview && (
-                  <div className="flex items-center justify-between gap-2 text-[10px] text-[#C8D2E1]">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-[#C8D2E1]">
                     <button
                       type="button"
                       onClick={previewPrev}
                       disabled={previewSlides.length <= 1}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#44536D] disabled:opacity-40"
+                      className="kp-admin-btn kp-admin-btn-secondary kp-admin-btn-sm"
                     >
                       <ChevronRight size={13} /> قبلی
                     </button>
@@ -912,7 +903,7 @@ export default function AdminBannersPage() {
                       type="button"
                       onClick={previewNext}
                       disabled={previewSlides.length <= 1}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#44536D] disabled:opacity-40"
+                      className="kp-admin-btn kp-admin-btn-secondary kp-admin-btn-sm"
                     >
                       بعدی <ChevronLeft size={13} />
                     </button>
@@ -1057,7 +1048,7 @@ export default function AdminBannersPage() {
               )}
             </div>
 
-            <p className="text-[10px] text-[#C8D2E1] leading-5">
+            <p className="kp-admin-hint">
               این پیش‌نمایش اسلایدهای فعال همان جایگاه را همراه با تغییرات فعلی
               فرم نشان می‌دهد؛ پس از ذخیره، اسلاید در صورت فعال بودن و قرار گرفتن
               در بازه زمانی روی صفحه اصلی نمایش داده می‌شود.
@@ -1068,7 +1059,7 @@ export default function AdminBannersPage() {
 
       <div className="space-y-4">
         {loading && rows.length === 0 ? (
-          <div className="bg-[#2B3544] rounded-xl p-4 text-sm text-[#C8D2E1]">
+          <div className="kp-admin-card kp-admin-hint">
             در حال دریافت اسلایدها...
           </div>
         ) : (
@@ -1079,28 +1070,28 @@ export default function AdminBannersPage() {
             return (
               <div
                 key={group.value}
-                className="bg-[#2B3544] rounded-xl overflow-hidden border border-[#3C4A60]"
+                className="kp-admin-card kp-admin-table-card"
               >
-                <div className="p-4 border-b border-[#3C4A60] flex flex-wrap items-start justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[rgba(200,210,225,0.18)] p-4">
                   <div className="min-w-0">
-                    <h2 className="font-bold flex flex-wrap items-center gap-2">
+                    <h2 className="kp-admin-section-title !mb-1">
                       {group.label}
-                      <span className="text-[10px] font-normal px-2 py-0.5 rounded bg-[#1D2430] border border-[#44536D] text-[#FFFFFF]/80">
+                      <span className="kp-admin-badge is-muted">
                         {group.slides.length.toLocaleString("fa-IR")} اسلاید
                       </span>
                     </h2>
-                    <p className="text-[11px] text-[#C8D2E1] mt-1 leading-6">
+                    <p className="kp-admin-hint">
                       {group.hint}
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[10px] px-2 py-1 rounded bg-[#1D2430] border border-[#44536D] text-[#FFFFFF]/78">
+                  <div className="kp-admin-form-buttons">
+                    <span className="kp-admin-pill">
                       چرخش: {interval.toLocaleString("fa-IR")} میلی‌ثانیه
                     </span>
                     <button
                       type="button"
                       onClick={() => openCreate(group.value)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#4DA3FF] text-[#0F1724] font-bold text-xs"
+                      className="kp-admin-btn kp-admin-btn-primary kp-admin-btn-sm"
                     >
                       <Plus size={15} /> افزودن اسلاید
                     </button>
@@ -1108,31 +1099,28 @@ export default function AdminBannersPage() {
                 </div>
 
                 {group.slides.length === 0 ? (
-                  <p className="p-4 text-sm text-[#C8D2E1]">
+                  <p className="kp-admin-empty">
                     هنوز اسلایدی برای این جایگاه ثبت نشده است.
                   </p>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm text-right min-w-[980px]">
+                  <div className="kp-admin-table-wrap">
+                    <table className="kp-admin-table !min-w-[980px]">
                       <thead>
-                        <tr className="text-xs text-[#C8D2E1] border-b border-[#3C4A60]">
-                          <th className="p-3">ترتیب</th>
-                          <th className="p-3">تصاویر</th>
-                          <th className="p-3">عنوان</th>
-                          <th className="p-3">بازه نمایش</th>
-                          <th className="p-3">وضعیت / فعال</th>
-                          <th className="p-3">عملیات</th>
+                        <tr>
+                          <th>ترتیب</th>
+                          <th>تصاویر</th>
+                          <th>عنوان</th>
+                          <th>بازه نمایش</th>
+                          <th>وضعیت / فعال</th>
+                          <th>عملیات</th>
                         </tr>
                       </thead>
                       <tbody>
                         {group.slides.map((banner, index) => {
                           const status = getScheduleStatus(banner);
                           return (
-                            <tr
-                              key={banner.id}
-                              className="border-b border-[#3C4A60] align-top"
-                            >
-                              <td className="p-3 text-xs text-[#FFFFFF]/85 whitespace-nowrap">
+                            <tr key={banner.id} className="align-top">
+                              <td className="whitespace-nowrap">
                                 <div className="flex items-center gap-1">
                                   <button
                                     type="button"
@@ -1140,7 +1128,7 @@ export default function AdminBannersPage() {
                                     onClick={() =>
                                       moveSlide(group.value, banner, -1)
                                     }
-                                    className="p-1 rounded border border-[#44536D] disabled:opacity-30"
+                                    className="kp-admin-btn kp-admin-btn-secondary kp-admin-btn-icon"
                                     aria-label="انتقال به بالا"
                                   >
                                     <ArrowUp size={13} />
@@ -1153,7 +1141,7 @@ export default function AdminBannersPage() {
                                     onClick={() =>
                                       moveSlide(group.value, banner, 1)
                                     }
-                                    className="p-1 rounded border border-[#44536D] disabled:opacity-30"
+                                    className="kp-admin-btn kp-admin-btn-secondary kp-admin-btn-icon"
                                     aria-label="انتقال به پایین"
                                   >
                                     <ArrowDown size={13} />
@@ -1163,7 +1151,7 @@ export default function AdminBannersPage() {
                                   </span>
                                 </div>
                               </td>
-                              <td className="p-3">
+                              <td>
                                 <div className="flex items-start gap-2">
                                   <div className="w-24 h-14 rounded-lg overflow-hidden border border-[#44536D] bg-[#1D2430]">
                                     {banner.image_desktop ? (
@@ -1199,31 +1187,29 @@ export default function AdminBannersPage() {
                                   </div>
                                 </div>
                               </td>
-                              <td className="p-3">
-                                <div className="font-medium">{banner.title}</div>
+                              <td>
+                                <div className="kp-admin-cell-main">{banner.title}</div>
                                 {banner.display_title && (
-                                  <div className="text-[11px] text-[#C8D2E1] mt-0.5">
+                                  <div className="kp-admin-hint mt-0.5">
                                     نمایشی: {banner.display_title}
                                   </div>
                                 )}
                                 {banner.link_url && (
                                   <div
                                     dir="ltr"
-                                    className="text-[10px] text-[#4DA3FF] mt-1 text-left truncate max-w-[220px]"
+                                    className="mt-1 max-w-[220px] truncate text-left text-[11px] text-[#4DA3FF]"
                                   >
                                     {banner.link_url}
                                   </div>
                                 )}
                               </td>
-                              <td className="p-3 text-[11px] leading-6 text-[#FFFFFF]/85">
+                              <td className="whitespace-nowrap text-[11.5px] leading-6 text-[#C8D2E1]">
                                 <div>از: {formatDate(banner.start_date)}</div>
                                 <div>تا: {formatDate(banner.end_date)}</div>
                               </td>
-                              <td className="p-3">
+                              <td>
                                 <div className="space-y-2">
-                                  <span
-                                    className={`inline-block px-2 py-1 rounded text-[10px] ${status.tone}`}
-                                  >
+                                  <span className={`kp-admin-badge ${status.tone}`}>
                                     {status.label}
                                   </span>
                                   <div>
@@ -1231,10 +1217,10 @@ export default function AdminBannersPage() {
                                       type="button"
                                       disabled={busy}
                                       onClick={() => toggleActive(banner)}
-                                      className={`px-2 py-1 rounded text-[10px] border disabled:opacity-50 ${
+                                      className={`kp-admin-btn kp-admin-btn-sm ${
                                         banner.is_active
-                                          ? "border-emerald-700/50 text-emerald-200 bg-emerald-900/30"
-                                          : "border-[#44536D] text-[#FFFFFF]/75"
+                                          ? "kp-admin-btn-danger"
+                                          : "kp-admin-btn-secondary"
                                       }`}
                                     >
                                       {banner.is_active
@@ -1244,22 +1230,24 @@ export default function AdminBannersPage() {
                                   </div>
                                 </div>
                               </td>
-                              <td className="p-3 whitespace-nowrap">
-                                <button
-                                  type="button"
-                                  onClick={() => openEdit(banner)}
-                                  className="inline-flex items-center gap-1.5 p-1.5 text-[#4DA3FF] text-xs"
-                                >
-                                  <Pencil size={14} /> ویرایش
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() => remove(banner.id)}
-                                  className="inline-flex items-center gap-1.5 p-1.5 text-red-400 text-xs disabled:opacity-50"
-                                >
-                                  <Trash2 size={14} /> حذف
-                                </button>
+                              <td className="whitespace-nowrap">
+                                <div className="kp-admin-form-buttons">
+                                  <button
+                                    type="button"
+                                    onClick={() => openEdit(banner)}
+                                    className="kp-admin-btn kp-admin-btn-outline kp-admin-btn-sm"
+                                  >
+                                    <Pencil size={14} /> ویرایش
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => remove(banner.id)}
+                                    className="kp-admin-btn kp-admin-btn-danger kp-admin-btn-sm"
+                                  >
+                                    <Trash2 size={14} /> حذف
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           );
