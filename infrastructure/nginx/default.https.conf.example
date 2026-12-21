@@ -28,6 +28,13 @@ server {
         root /var/www/certbot;
     }
 
+    # Local health check used by the nginx container healthcheck.
+    location = /nginx-health {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
     location / {
         return 301 https://$host$request_uri;
     }
@@ -54,7 +61,14 @@ server {
     gzip_min_length 1024;
     gzip_types text/plain text/css text/xml application/json application/javascript application/xml+rss image/svg+xml;
 
-    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    # Local health check used by the nginx container healthcheck.
+    location = /nginx-health {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
@@ -63,7 +77,7 @@ server {
     location /media/ {
         alias /var/www/media/;
         add_header Cache-Control "public, max-age=31536000";
-        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-Frame-Options "SAMEORIGIN" always;
         add_header Referrer-Policy "strict-origin-when-cross-origin" always;
@@ -74,7 +88,7 @@ server {
     location /static/ {
         alias /var/www/static/;
         add_header Cache-Control "public, max-age=31536000";
-        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-Frame-Options "SAMEORIGIN" always;
         add_header Referrer-Policy "strict-origin-when-cross-origin" always;
@@ -92,7 +106,7 @@ server {
         proxy_connect_timeout 10s;
         proxy_read_timeout 60s;
         add_header Cache-Control "public, max-age=31536000, immutable";
-        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header X-Frame-Options "SAMEORIGIN" always;
         add_header Referrer-Policy "strict-origin-when-cross-origin" always;

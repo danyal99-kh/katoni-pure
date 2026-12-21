@@ -1,6 +1,6 @@
 import { MetadataRoute } from "next";
 
-const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://213.176.21.199";
+const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://katoni-pure.ir";
 
 export default function robots(): MetadataRoute.Robots {
   return {
