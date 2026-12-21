@@ -3012,6 +3012,7 @@ body { overflow-x: clip; }
   gap: clamp(12px, 1.8vw, 22px);
 }
 .product-card {
+  position: relative;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -3019,9 +3020,22 @@ body { overflow-x: clip; }
   border: 1px solid rgba(255, 255, 255, .07);
   border-radius: 6px;
   overflow: hidden;
+  cursor: pointer;
   transition: border-color .2s ease;
 }
 .product-card:hover { border-color: rgba(var(--kp-rgb-accent), .4); }
+.product-card-link {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  border-radius: inherit;
+}
+.product-card-link:focus-visible {
+  outline: 2px solid var(--color-brand-gold);
+  outline-offset: -2px;
+}
+.product-card:focus-within { border-color: rgba(var(--kp-rgb-accent), .55); }
 .product-image {
   position: relative;
   aspect-ratio: 4 / 5;
@@ -3029,11 +3043,6 @@ body { overflow-x: clip; }
   overflow: hidden;
   background: var(--kp-field);
   cursor: pointer;
-}
-.product-image-link {
-  display: block;
-  width: 100%;
-  height: 100%;
 }
 .product-image img {
   width: 100%;
@@ -3213,7 +3222,8 @@ body { overflow-x: clip; }
   border-bottom: 1px solid rgba(255, 255, 255, .2);
   transition: color .2s, border-color .2s;
 }
-.product-detail-link:hover {
+.product-detail-link:hover,
+.product-card:hover .product-detail-link {
   color: var(--color-brand-gold);
   border-color: var(--color-brand-gold);
 }
@@ -4413,7 +4423,8 @@ html[dir="rtl"] .basketball-visual::after {
 .product-card .quick-add { background: rgba(var(--kp-rgb-bg), 0.88); border-color: rgba(var(--kp-rgb-accent),.42); color: #fff; border-radius: 8px; }
 .product-card .quick-add:hover:not(:disabled) { background: var(--kp-accent); color: var(--kp-on-accent); }
 .product-detail-link { color: #C7D3E5; border-bottom-color: rgba(var(--kp-rgb-muted),.3); }
-.product-detail-link:hover { color: var(--kp-accent); border-color: var(--kp-accent); }
+.product-detail-link:hover,
+.product-card:hover .product-detail-link { color: var(--kp-accent); border-color: var(--kp-accent); }
 
 .inner-page { padding-inline: clamp(16px, 4vw, 44px); max-width: 1400px; }
 .page-heading { border-bottom-color: var(--kp-border); }

@@ -172,6 +172,39 @@ const toFaDigits = (value: string | number) =>
 
 const FALLBACK_PRODUCT_IMAGE = "/assets/placeholder-product.svg";
 
+function ProductImage({
+  src,
+  alt,
+  fallback = FALLBACK_PRODUCT_IMAGE,
+  unoptimized = true,
+  onError,
+  ...props
+}: Omit<React.ComponentProps<typeof Image>, "src" | "alt" | "onError"> & {
+  src?: string | null;
+  alt: string;
+  fallback?: string;
+  onError?: React.ComponentProps<typeof Image>["onError"];
+}) {
+  const resolved = src || fallback;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  useEffect(() => {
+    setFailedSrc(null);
+  }, [resolved]);
+  const failed = failedSrc === resolved;
+  return (
+    <Image
+      {...props}
+      src={failed ? fallback : resolved}
+      alt={alt}
+      unoptimized={unoptimized}
+      onError={(event) => {
+        if (!failed && resolved !== fallback) setFailedSrc(resolved);
+        onError?.(event);
+      }}
+    />
+  );
+}
+
 const ORDER_STATUS_LABELS: Record<string, string> = {
   awaiting_payment: "در انتظار پرداخت",
   pending_review: "در انتظار بررسی",
@@ -635,9 +668,6 @@ function Header({
       <header className="header">
         <div className="nav-wrap">
           <div className="header-start">
-            <button className="logo" onClick={() => go("home")} aria-label="صفحه اصلی KATONI PURE — MOVE BEYOND LIMITS">
-              <BrandLockup />
-            </button>
             <button
               className="mobile-button"
               aria-label="باز کردن فهرست"
@@ -645,6 +675,9 @@ function Header({
               onClick={() => setMenu(true)}
             >
               <Icon name="menu" />
+            </button>
+            <button className="logo" onClick={() => go("home")} aria-label="صفحه اصلی KATONI PURE — MOVE BEYOND LIMITS">
+              <BrandLockup />
             </button>
           </div>
           <nav className="desktop-nav" aria-label="ناوبری اصلی">
@@ -900,13 +933,11 @@ function SectionHeader({
 /* ==================== PRODUCT CARD ==================== */
 function ProductCard({
   product,
-  onOpen,
   onAdd,
   onToggleWish,
   liked = false,
 }: {
   product: Product;
-  onOpen: () => void;
   onAdd: () => void;
   onToggleWish: () => void;
   liked?: boolean;
@@ -927,28 +958,25 @@ function ProductCard({
     ? `/products/${encodeURIComponent(product.slug)}`
     : "/shop";
   const categoryLabel = product.category || product.category_name || "";
-  const openLink = (event: React.MouseEvent) => {
-    event.preventDefault();
-    onOpen();
-  };
 
   return (
     <article className={`product-card${outOfStock ? " out-of-stock" : ""}`}>
+      <Link
+        href={href}
+        className="product-card-link"
+        prefetch
+        aria-label={`مشاهده جزئیات ${product.name}`}
+      />
       <div className="product-image">
-        <a
-          className="product-image-link"
-          href={href}
-          aria-label={`مشاهده جزئیات ${product.name}`}
-          onClick={openLink}
-        >
-          <Image
-            src={product.image || FALLBACK_PRODUCT_IMAGE}
-            alt={product.name}
-            width={900}
-            height={1125}
-            className="object-cover w-full h-full"
-          />
-        </a>
+        <ProductImage
+          src={product.image}
+          alt={product.name}
+          width={900}
+          height={1125}
+          loading="lazy"
+          decoding="async"
+          className="object-cover w-full h-full"
+        />
         <div className="product-badges">
           {product.badge && <span className="product-badge">{product.badge}</span>}
           {outOfStock && <span className="stock-badge out">ناموجود</span>}
@@ -985,11 +1013,7 @@ function ProductCard({
       </div>
       <div className="product-info">
         {categoryLabel && <p className="product-category">{categoryLabel}</p>}
-        <h3>
-          <a href={href} onClick={openLink}>
-            {product.name}
-          </a>
-        </h3>
+        <h3>{product.name}</h3>
         <div className="price">
           {product.price > 0 ? (
             <>
@@ -1000,9 +1024,9 @@ function ProductCard({
             <strong className="price-unavailable">قیمت ثبت نشده</strong>
           )}
         </div>
-        <a className="product-detail-link" href={href} onClick={openLink}>
+        <span className="product-detail-link">
           مشاهده جزئیات <Icon name="arrow" size={14} />
-        </a>
+        </span>
       </div>
     </article>
   );
@@ -1695,14 +1719,12 @@ function CategoryMedia({ image, name }: { image?: string; name: string }) {
 /* ==================== HOME ==================== */
 function Home({
   go,
-  openProduct,
   addToCart,
   toggleWish,
   wishlistIds,
   settings,
 }: {
   go: (p: Page) => void;
-  openProduct: (p: Product) => void;
   addToCart: (p: Product) => void;
   toggleWish: (p: Product) => void;
   wishlistIds: number[];
@@ -1945,7 +1967,6 @@ function Home({
             <ProductCard
               key={p.id}
               product={p}
-              onOpen={() => openProduct(p)}
               onAdd={() => addToCart(p)}
               onToggleWish={() => toggleWish(p)}
               liked={wishlistIds.includes(p.id)}
@@ -2171,7 +2192,6 @@ function Home({
               <ProductCard
                 key={`basketball-${p.id}`}
                 product={p}
-                onOpen={() => openProduct(p)}
                 onAdd={() => addToCart(p)}
                 onToggleWish={() => toggleWish(p)}
                 liked={wishlistIds.includes(p.id)}
@@ -2413,13 +2433,11 @@ function CategoriesIndex({ go }: { go: (p: Page) => void }) {
 
 /* ==================== SHOP ==================== */
 function Shop({
-  openProduct,
   addToCart,
   toggleWish,
   categorySlug,
   wishlistIds,
 }: {
-  openProduct: (p: Product) => void;
   addToCart: (p: Product) => void;
   toggleWish: (p: Product) => void;
   categorySlug?: string;
@@ -2812,7 +2830,6 @@ function Shop({
                 <ProductCard
                   key={p.id}
                   product={p}
-                  onOpen={() => openProduct(p)}
                   onAdd={() => addToCart(p)}
                   onToggleWish={() => toggleWish(p)}
                   liked={wishlistIds.includes(p.id)}
@@ -3041,12 +3058,12 @@ function ProductPage({
                 onClick={() => setMainImage(img)}
                 key={`${img}-${i}`}
               >
-                <Image src={img} alt={current.name} width={160} height={160} className="object-cover w-full h-full" unoptimized />
+                <ProductImage src={img} alt={current.name} width={160} height={160} className="object-cover w-full h-full" />
               </button>
             ))}
           </div>
           <div className="main-photo">
-            <Image src={displayImage} alt={current.name} width={900} height={1000} className="object-cover w-full h-full" unoptimized />
+            <ProductImage src={displayImage} alt={current.name} width={900} height={1000} className="object-cover w-full h-full" />
             <button
               aria-label="افزودن به علاقه‌مندی"
               onClick={() => toggleWish(current)}
@@ -3355,8 +3372,8 @@ function Cart({
               const qty = p.quantity || 1;
               return (
                 <article key={key}>
-                  <Image
-                    src={p.image || FALLBACK_PRODUCT_IMAGE}
+                  <ProductImage
+                    src={p.image}
                     alt={p.name}
                     width={250}
                     height={250}
@@ -4075,7 +4092,7 @@ function Checkout({
           <h2>سفارش شما</h2>
           {items.map((p) => (
             <div className="mini-item" key={cartItemKey(p)}>
-              <Image src={p.image || FALLBACK_PRODUCT_IMAGE} alt={p.name} width={110} height={110} className="object-cover w-full h-full" />
+              <ProductImage src={p.image} alt={p.name} width={110} height={110} className="object-cover w-full h-full" />
               <span>
                 {p.name}
                 <small>
@@ -4406,7 +4423,7 @@ function Wishlist({
         {items.map((p) => (
           <article key={p.id} className="product-card">
             <div className="product-image" onClick={() => openProduct(p)}>
-              <Image src={p.image || FALLBACK_PRODUCT_IMAGE} alt={p.name} width={900} height={900} className="object-cover w-full h-full" />
+              <ProductImage src={p.image} alt={p.name} width={900} height={900} loading="lazy" decoding="async" className="object-cover w-full h-full" />
               <button className="heart liked" onClick={(e) => {
                 e.stopPropagation();
                 removeFromWish(p.id);
@@ -5702,12 +5719,13 @@ function Account({
                       {wishlist.map((p) => (
                         <article key={p.id} className="wishlist-item account-card">
                           <button type="button" className="wishlist-thumb" onClick={() => openProduct(p)}>
-                            <Image
-                              src={p.image || FALLBACK_PRODUCT_IMAGE}
+                            <ProductImage
+                              src={p.image}
                               alt={p.name}
                               width={92}
                               height={92}
-                              unoptimized
+                              loading="lazy"
+                              decoding="async"
                             />
                           </button>
                           <div className="wishlist-info">
@@ -6307,7 +6325,6 @@ function StorefrontInner() {
     if (page === "shop") {
       return (
         <Shop
-          openProduct={openProduct}
           addToCart={addToCart}
           toggleWish={toggleWish}
           categorySlug={categorySlug}
@@ -6415,7 +6432,6 @@ function StorefrontInner() {
     return (
       <Home
         go={go}
-        openProduct={openProduct}
         addToCart={addToCart}
         toggleWish={toggleWish}
         wishlistIds={wishlistIds}
