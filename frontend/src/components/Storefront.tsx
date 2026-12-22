@@ -5891,6 +5891,11 @@ function Newsletter() {
 }
 
 /* ==================== FOOTER ==================== */
+const ENAMAD_SEAL_ID = "9414887";
+const ENAMAD_SEAL_CODE = "Y5PlOakqCHZys1IOz8kxT4M6tuUhOBYZ";
+const ENAMAD_VERIFY_URL = `https://trustseal.enamad.ir/?id=${ENAMAD_SEAL_ID}&Code=${ENAMAD_SEAL_CODE}`;
+const ENAMAD_LOGO_URL = `https://trustseal.enamad.ir/logo.aspx?id=${ENAMAD_SEAL_ID}&Code=${ENAMAD_SEAL_CODE}`;
+
 function Footer({ go, settings }: { go: (p: Page) => void; settings: PublicStoreSettings | null }) {
   const router = useRouter();
   const phone = settings?.phone || "";
@@ -5952,6 +5957,26 @@ function Footer({ go, settings }: { go: (p: Page) => void; settings: PublicStore
               ))}
             </div>
           )}
+          <div className="enamad-trust">
+            <span className="enamad-trust-label">نماد اعتماد الکترونیکی</span>
+            <a
+              className="enamad-seal"
+              href={ENAMAD_VERIFY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              referrerPolicy="origin"
+              aria-label="مشاهده و اعتبارسنجی نماد اعتماد الکترونیکی اینماد"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- official eNamad seal must load from its exact external URL */}
+              <img
+                {...({ code: ENAMAD_SEAL_CODE } as Record<string, string>)}
+                src={ENAMAD_LOGO_URL}
+                alt="نماد اعتماد الکترونیکی اینماد"
+                referrerPolicy="origin"
+                style={{ cursor: "pointer" }}
+              />
+            </a>
+          </div>
         </div>
         <div>
           <h3>خرید</h3>

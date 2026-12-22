@@ -3548,6 +3548,49 @@ footer {
   transition: background .2s, color .2s;
 }
 .socials a:hover { background: var(--color-brand-gold); color: var(--kp-bg); }
+.enamad-trust {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 18px;
+}
+.enamad-trust-label {
+  color: rgba(255, 255, 255, .56);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+.enamad-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 10px;
+  border: 1px solid rgba(var(--kp-rgb-accent), .34);
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, .97), rgba(231, 238, 250, .92));
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .22);
+  text-decoration: none;
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.enamad-seal:hover {
+  transform: translateY(-2px);
+  border-color: var(--kp-accent);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .3), 0 0 0 3px rgba(var(--kp-rgb-accent), .12);
+}
+.enamad-seal img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 104px;
+  max-height: 104px;
+  object-fit: contain;
+}
+@media (max-width: 760px) {
+  .enamad-trust { margin-top: 14px; }
+  .enamad-seal { padding: 7px 9px; border-radius: 10px; }
+  .enamad-seal img { max-width: 88px; max-height: 88px; }
+}
 .footer-bottom {
   max-width: 1320px;
   margin: 0 auto;
