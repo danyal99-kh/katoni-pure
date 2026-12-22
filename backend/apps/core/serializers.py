@@ -173,6 +173,7 @@ class AdminBrandSerializer(serializers.Serializer):
     slug = serializers.CharField()
     logo = serializers.CharField(allow_null=True)
     is_active = serializers.BooleanField()
+    sort_order = serializers.IntegerField()
 
 
 class AdminBrandListResponseSerializer(serializers.Serializer):
@@ -190,6 +191,7 @@ class AdminBrandWriteSerializer(serializers.Serializer):
     slug = serializers.CharField(required=False, allow_blank=True, max_length=120)
     logo = serializers.FileField(required=False, allow_null=True)
     is_active = serializers.BooleanField(required=False)
+    sort_order = serializers.IntegerField(required=False, min_value=0)
 
 
 class AdminBrandCreateRequestSerializer(AdminBrandWriteSerializer):

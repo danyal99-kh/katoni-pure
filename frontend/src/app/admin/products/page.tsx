@@ -149,6 +149,30 @@ function makeKey(prefix = "k"): string {
 
 const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
 
+function normalizeDigits(value: string): string {
+  return value
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+}
+
+const SIZE_TOKEN_RE = /^[A-Za-z0-9\u0600-\u06FF][A-Za-z0-9.\-+\u0600-\u06FF]{0,19}$/;
+
+function parseSizesInput(raw: string): string[] {
+  const tokens = normalizeDigits(String(raw || ""))
+    .split(/[\s,،;؛|]+/)
+    .map((token) => token.trim())
+    .filter((token) => token && SIZE_TOKEN_RE.test(token));
+  const seen = new Set<string>();
+  const result: string[] = [];
+  tokens.forEach((token) => {
+    const key = token.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push(token);
+  });
+  return result;
+}
+
 function normalizeHex(value?: string | null): string {
   let hex = String(value || "").trim();
   if (!hex) return "";
@@ -468,7 +492,7 @@ export default function AdminProducts() {
 
   const addSize = (color: ColorEntry) => {
     if (!form) return;
-    const size = String(sizeDrafts[color.key] || "").trim();
+    const sizes = parseSizesInput(sizeDrafts[color.key] || "");
     const colorName = color.name.trim();
     const hex = normalizeHex(color.hex);
     if (!colorName) {
@@ -479,18 +503,20 @@ export default function AdminProducts() {
       setError(`کد رنگ HEX برای رنگ «${colorName}» باید به شکل #RRGGBB باشد.`);
       return;
     }
-    if (!size) {
-      setError("سایز مورد نظر را وارد کنید.");
+    if (sizes.length === 0) {
+      setError("سایز مورد نظر را وارد کنید. می‌توانید چند سایز را با کاما یا فاصله جدا کنید.");
       return;
     }
-    if (
-      form.variants.some(
-        (v) =>
-          v.color.trim() === colorName &&
-          v.size.trim() === size
-      )
-    ) {
-      setError(`سایز «${size}» برای رنگ «${colorName}» قبلاً ثبت شده است.`);
+    const existingSizes = new Set(
+      form.variants
+        .filter((v) => v.color.trim() === colorName)
+        .map((v) => v.size.trim().toLowerCase())
+    );
+    const newSizes = sizes.filter((size) => !existingSizes.has(size.toLowerCase()));
+    if (newSizes.length === 0) {
+      setError(
+        `همه سایزهای واردشده برای رنگ «${colorName}» قبلاً ثبت شده‌اند.`
+      );
       return;
     }
     setError("");
@@ -498,7 +524,7 @@ export default function AdminProducts() {
       ...form,
       variants: [
         ...form.variants,
-        {
+        ...newSizes.map((size) => ({
           key: makeKey("v"),
           color: colorName,
           color_hex: hex,
@@ -507,7 +533,7 @@ export default function AdminProducts() {
           stock: 0,
           price_modifier: 0,
           is_active: true,
-        },
+        })),
       ],
     });
     setSizeDrafts((prev) => ({ ...prev, [color.key]: "" }));
@@ -1138,6 +1164,8 @@ export default function AdminProducts() {
             <div className="kp-admin-colors-list">
               {form.colors.map((color) => {
                 const sizes = variantsByColor[color.key] || [];
+                const sizeDraft = sizeDrafts[color.key] || "";
+                const parsedSizes = parseSizesInput(sizeDraft);
                 return (
                   <div key={color.key} className="kp-admin-color-card">
                     <div className="kp-admin-color-card-head">
@@ -1202,10 +1230,13 @@ export default function AdminProducts() {
                     )}
                     <div className="kp-admin-size-add">
                       <label className="kp-admin-field">
-                        <span className="kp-admin-label">افزودن سایز برای این رنگ</span>
-                        <input
+                        <span className="kp-admin-label">
+                          افزودن سایزها برای این رنگ (با کاما، فاصله یا خط جدید جدا کنید)
+                        </span>
+                        <textarea
                           className="kp-admin-input"
-                          value={sizeDrafts[color.key] || ""}
+                          rows={2}
+                          value={sizeDraft}
                           onChange={(e) =>
                             setSizeDrafts((prev) => ({
                               ...prev,
@@ -1213,13 +1244,21 @@ export default function AdminProducts() {
                             }))
                           }
                           onKeyDown={(e) => {
-                            if (e.key === "Enter") {
+                            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
                               e.preventDefault();
                               addSize(color);
                             }
                           }}
-                          placeholder="مثلاً 42"
+                          placeholder={"مثلاً: 40، 41، 42، 43، 44\nیا در هر خط یک سایز"}
                         />
+                        {sizeDraft.trim() && (
+                          <span className="kp-admin-hint">
+                            سایزهای شناسایی‌شده ({parsedSizes.length.toLocaleString("fa-IR")}):{" "}
+                            {parsedSizes.length
+                              ? parsedSizes.join("، ")
+                              : "سایز معتبری تشخیص داده نشد"}
+                          </span>
+                        )}
                       </label>
                       <button
                         type="button"
@@ -1227,7 +1266,7 @@ export default function AdminProducts() {
                         onClick={() => addSize(color)}
                       >
                         <Plus size={15} />
-                        افزودن سایز
+                        افزودن سایزها
                       </button>
                     </div>
                     <div className="kp-admin-size-chips">

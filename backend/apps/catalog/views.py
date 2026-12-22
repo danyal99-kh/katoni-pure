@@ -94,7 +94,7 @@ class BrandViewSet(viewsets.ModelViewSet):
     lookup_field = "slug"
 
     def get_queryset(self):
-        qs = Brand.objects.all().order_by("name")
+        qs = Brand.objects.all().order_by("sort_order", "name")
         if not _is_staff(self.request):
             qs = qs.filter(is_active=True)
         return qs

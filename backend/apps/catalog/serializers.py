@@ -100,7 +100,7 @@ class BrandSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Brand
-        fields = ["id", "name", "slug", "logo", "is_active"]
+        fields = ["id", "name", "slug", "logo", "is_active", "sort_order"]
         extra_kwargs = {"slug": {"required": False, "allow_blank": True}}
 
     def validate_name(self, value):

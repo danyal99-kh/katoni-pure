@@ -3592,7 +3592,7 @@ footer {
   .brand-lockup .brand-tagline { font-size: 6.5px; letter-spacing: .2em; }
   .desktop-nav { display: none !important; }
   .mobile-button { display: grid; width: 38px; height: 38px; }
-  .nav-actions { gap: 0; margin-inline-start: auto; }
+  .nav-actions { gap: 0; margin-inline-start: 0; margin-left: 0; margin-right: auto; }
   .nav-actions button { width: 37px; height: 37px; }
   .nav-actions .desktop-icon { display: none !important; }
   .nav-actions .cart-icon { margin-inline-start: 2px; }
@@ -4049,10 +4049,33 @@ html[dir="rtl"] .home-hero::before {
   text-transform: uppercase;
 }
 .katoni-brands-head a { color: var(--kp-accent); font-size: 12px; font-weight: 700; text-decoration: none; }
-.katoni-brands-row {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
+.katoni-brands-marquee {
+  position: relative;
+  overflow: hidden;
+  padding: 4px 0 8px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.katoni-brands-track {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  width: max-content;
+  animation: kpBrandsMarquee 28s linear infinite;
+  will-change: transform;
+}
+.katoni-brands-marquee:hover .katoni-brands-track { animation-play-state: paused; }
+@keyframes kpBrandsMarquee {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+.katoni-brands-track .katoni-brand-logo {
+  flex: 0 0 172px;
+  margin-right: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .katoni-brands-track { animation: none; }
+  .katoni-brands-marquee { overflow-x: auto; }
 }
 .katoni-brand-logo {
   min-height: 82px;
@@ -4067,6 +4090,27 @@ html[dir="rtl"] .home-hero::before {
   cursor: pointer;
   transition: transform .2s, border-color .2s, background .2s, box-shadow .2s;
 }
+.brand-logo-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 46px;
+  height: 36px;
+  padding: 0 9px;
+  border-radius: 10px;
+  border: 1px solid rgba(var(--kp-rgb-accent), 0.35);
+  background: rgba(var(--kp-rgb-accent), 0.1);
+  color: var(--kp-accent);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  direction: ltr;
+}
+.brand-showcase-card .brand-logo-fallback {
+  min-width: 58px;
+  height: 44px;
+  font-size: 14px;
+}
 .katoni-brand-logo:hover {
   transform: translateY(-3px);
   border-color: rgba(var(--kp-rgb-accent), 0.5);
@@ -4079,11 +4123,11 @@ html[dir="rtl"] .home-hero::before {
   width: auto;
   height: auto;
   object-fit: contain;
-  filter: brightness(0) invert(1);
-  opacity: .85;
+  opacity: 1;
   transition: filter .2s, opacity .2s;
 }
-.katoni-brand-logo:hover img { filter: brightness(0) invert(1) drop-shadow(0 0 12px rgba(var(--kp-rgb-accent),.5)); opacity: 1; }
+.katoni-brand-logo img.is-mono { filter: brightness(0) invert(1); opacity: .85; }
+.katoni-brand-logo:hover img.is-mono { filter: brightness(0) invert(1) drop-shadow(0 0 12px rgba(var(--kp-rgb-accent),.5)); opacity: 1; }
 .katoni-brand-logo .brand-name-text { color: #DCE6F5; font-size: 11px; font-weight: 600; }
 
 /* ---------- Sections ---------- */
@@ -4392,11 +4436,11 @@ html[dir="rtl"] .basketball-visual::after {
   width: auto;
   height: auto;
   object-fit: contain;
-  filter: brightness(0) invert(1);
-  opacity: .88;
+  opacity: 1;
   transition: opacity .2s, filter .2s;
 }
-.brand-showcase-card:hover img { opacity: 1; filter: brightness(0) invert(1) drop-shadow(0 0 14px rgba(var(--kp-rgb-accent), 0.55)); }
+.brand-showcase-card img.is-mono { filter: brightness(0) invert(1); opacity: .88; }
+.brand-showcase-card:hover img.is-mono { opacity: 1; filter: brightness(0) invert(1) drop-shadow(0 0 14px rgba(var(--kp-rgb-accent), 0.55)); }
 .brand-showcase-card strong { font-size: 13px; font-weight: 700; letter-spacing: .02em; }
 .brand-showcase-card span { color: var(--kp-accent); font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
 .brand-showcase-card small { color: var(--kp-muted); font-size: 9px; direction: ltr; letter-spacing: .08em; }
@@ -4629,7 +4673,7 @@ footer {
   .brand-showcase-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
-  .katoni-brands-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .katoni-brands-track .katoni-brand-logo { flex-basis: 152px; }
   .basketball-showcase { grid-template-columns: 1fr; }
   .basketball-visual { min-height: 0; aspect-ratio: 16 / 10; }
   .basketball-visual::after { background: linear-gradient(0deg, var(--kp-field), transparent 65%) !important; }
@@ -4645,7 +4689,7 @@ footer {
   .home-hero-copy { font-size: 12px; line-height: 1.95; }
   .banner-controls-hero { left: 18px; bottom: 18px; }
   .katoni-brands { padding: 22px 14px 0; }
-  .katoni-brands-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .katoni-brands-track .katoni-brand-logo { flex-basis: 142px; margin-right: 9px; }
   .katoni-brand-logo { min-height: 66px; padding: 12px 10px; }
   .katoni-brand-logo img { max-height: 28px; max-width: 88px; }
   .specialty-grid {
@@ -5931,6 +5975,13 @@ textarea.kp-admin-input { resize: vertical; min-height: 84px; }
   flex-direction: column;
 }
 .kp-admin-overlay { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .6); }
+@media (max-width: 767px) {
+  .kp-admin-sidebar { display: none !important; }
+}
+@media (min-width: 768px) {
+  .kp-admin-drawer,
+  .kp-admin-overlay { display: none !important; }
+}
 
 /* Admin page helpers for CRUD/list screens */
 .kp-admin-toolbar {

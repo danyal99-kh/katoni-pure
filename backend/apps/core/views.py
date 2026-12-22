@@ -983,6 +983,7 @@ def _serialize_admin_brand(request, b):
         "slug": b.slug,
         "logo": _media_url(request, b.logo),
         "is_active": b.is_active,
+        "sort_order": b.sort_order,
     }
 
 
@@ -994,7 +995,7 @@ class AdminBrandListView(APIView):
 
     @extend_schema(operation_id="admin_brands_list", responses=AdminBrandListResponseSerializer)
     def get(self, request):
-        qs = Brand.objects.all().order_by("name")
+        qs = Brand.objects.all().order_by("sort_order", "name")
         data = [_serialize_admin_brand(request, b) for b in qs]
         return Response({"success": True, "results": data})
 
@@ -1018,6 +1019,10 @@ class AdminBrandListView(APIView):
                     slug=str(d.get("slug") or "").strip(),
                     logo=logo or None,
                     is_active=_truthy(d.get("is_active", True), True),
+                    sort_order=_ensure_nonnegative(
+                        _int_value(d.get("sort_order"), "ترتیب نمایش", 0),
+                        "ترتیب نمایش",
+                    ),
                 )
         except (ValueError, IntegrityError) as exc:
             message = str(exc)
@@ -1063,6 +1068,11 @@ class AdminBrandDetailView(APIView):
                     b.logo = logo
                 if "is_active" in d:
                     b.is_active = _truthy(d.get("is_active"), True)
+                if "sort_order" in d:
+                    b.sort_order = _ensure_nonnegative(
+                        _int_value(d.get("sort_order"), "ترتیب نمایش", b.sort_order),
+                        "ترتیب نمایش",
+                    )
                 b.save()
         except (ValueError, IntegrityError) as exc:
             message = str(exc)

@@ -61,6 +61,10 @@ export default function AdminShell({
     setUser(getAdminUser());
   }, [router, pathname]);
 
+  useEffect(() => {
+    setMobileMenu(false);
+  }, [pathname]);
+
   const handleLogout = () => {
     adminLogout();
     router.replace("/admin/login");

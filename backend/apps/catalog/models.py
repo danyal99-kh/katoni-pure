@@ -55,12 +55,13 @@ class Brand(models.Model):
     slug = models.SlugField(max_length=120, unique=True, verbose_name="شناسه URLs")
     logo = models.ImageField(upload_to="brands/", blank=True, null=True, verbose_name="لوگو برند")
     is_active = models.BooleanField(default=True, verbose_name="فعال")
+    sort_order = models.PositiveIntegerField(default=0, verbose_name="ترتیب نمایش")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         verbose_name = "برند"
         verbose_name_plural = "برندها"
-        ordering = ["name"]
+        ordering = ["sort_order", "name"]
 
     def __str__(self):
         return self.name

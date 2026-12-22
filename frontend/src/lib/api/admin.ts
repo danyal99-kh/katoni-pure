@@ -428,7 +428,9 @@ export type AdminBrand = {
   id: number;
   name: string;
   slug: string;
+  logo?: string | null;
   is_active: boolean;
+  sort_order?: number;
 };
 
 export async function fetchAdminBrands(): Promise<AdminBrand[]> {

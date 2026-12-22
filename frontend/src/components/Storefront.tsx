@@ -474,19 +474,51 @@ const brandify = (value?: string | null): string => {
     .replace(/فروین/g, "KATONI PURE");
 };
 
-type FeaturedBrand = {
+type DisplayBrand = {
+  id?: number;
   name: string;
   slug: string;
-  logo: string;
+  logo?: string;
 };
 
-const FEATURED_BRANDS: FeaturedBrand[] = [
-  { name: "Nike", slug: "nike", logo: "/assets/brands/nike.svg" },
-  { name: "Jordan", slug: "jordan", logo: "/assets/brands/jordan.svg" },
-  { name: "Adidas", slug: "adidas", logo: "/assets/brands/adidas.svg" },
-  { name: "Puma", slug: "puma", logo: "/assets/brands/puma.svg" },
-  { name: "Under Armour", slug: "under-armour", logo: "/assets/brands/under-armour.svg" },
-];
+function resolveBrandLogo(brand: { logo?: string }): string {
+  return String(brand.logo || "").trim();
+}
+
+function BrandLogo({
+  brand,
+  width = 110,
+  height = 38,
+}: {
+  brand: Pick<DisplayBrand, "name" | "slug" | "logo">;
+  width?: number;
+  height?: number;
+}) {
+  const src = resolveBrandLogo(brand);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  if (!src || failed) {
+    return (
+      <span className="brand-logo-fallback" aria-hidden="true">
+        {String(brand.name || brand.slug || "K").trim().slice(0, 2).toUpperCase()}
+      </span>
+    );
+  }
+  const mono = src.startsWith("/assets/brands/");
+  return (
+    <Image
+      src={src}
+      alt={`لوگوی ${brand.name}`}
+      width={width}
+      height={height}
+      unoptimized
+      loading="lazy"
+      decoding="async"
+      className={mono ? "brand-logo-img is-mono" : "brand-logo-img"}
+      onError={() => setFailed(true)}
+    />
+  );
+}
 
 type SpecialtyCategory = {
   key: string;
@@ -543,51 +575,6 @@ const SPECIALTY_CATEGORIES: SpecialtyCategory[] = [
     image: "/assets/categories/lifestyle.jpg",
     query: "اسپرت",
     match: ["روزمره", "اسپرت", "lifestyle", "casual"],
-  },
-];
-
-const KATONI_HERO_SLIDES: RenderableBannerSlide[] = [
-  {
-    id: -101,
-    key: "katoni-hero-basketball",
-    title: "MOVE BEYOND LIMITS",
-    display_title: "MOVE BEYOND LIMITS",
-    description:
-      "کالکشن کفش بسکتبال KATONI PURE؛ ساخته‌شده برای رقابت، جهش و عبور از مرزها. بازی رو متفاوت شروع کن.",
-    button_text: "کالکشن بسکتبال",
-    image_desktop: "/assets/hero/hero-basketball.jpg",
-    image_mobile: "/assets/hero/hero-basketball.jpg",
-    link_url: "/shop?search=%D8%A8%D8%B3%DA%A9%D8%AA%D8%A8%D8%A7%D9%84",
-    sort_order: 0,
-    priority: 10,
-  },
-  {
-    id: -102,
-    key: "katoni-hero-running",
-    title: "قدرت در هر قدم.",
-    display_title: "قدرت در هر قدم.",
-    description:
-      "کفش‌های رانینگ و تمرینی با فناوری روز دنیا؛ سبک، سریع و بی‌محدودیت. انتخاب حرفه‌ای‌ها.",
-    button_text: "مشاهده کالکشن رانینگ",
-    image_desktop: "/assets/hero/hero-running.jpg",
-    image_mobile: "/assets/hero/hero-running.jpg",
-    link_url: "/shop?search=%D8%B1%D8%A7%D9%86%DB%8C%D9%86%DA%AF",
-    sort_order: 1,
-    priority: 9,
-  },
-  {
-    id: -103,
-    key: "katoni-hero-beyond",
-    title: "برای رقابت ساخته شدی.",
-    display_title: "برای رقابت ساخته شدی.",
-    description:
-      "از زمین بسکتبال تا خیابان؛ جدیدترین کالکشن کفش‌های ورزشی KATONI PURE وارد شد.",
-    button_text: "ورود به فروشگاه",
-    image_desktop: "/assets/hero/hero-beyond.jpg",
-    image_mobile: "/assets/hero/hero-beyond.jpg",
-    link_url: "/shop",
-    sort_order: 2,
-    priority: 8,
   },
 ];
 
@@ -1318,10 +1305,7 @@ function HeroBannerSlider({
   onNavigate: (event: React.MouseEvent<HTMLAnchorElement>, href: string) => void;
   onShop: () => void;
 }) {
-  const slides = useMemo(
-    () => [...KATONI_HERO_SLIDES, ...prepareBannerSlides(banner)],
-    [banner]
-  );
+  const slides = useMemo(() => prepareBannerSlides(banner), [banner]);
   const carousel = useBannerSlides(slides, banner?.interval_ms);
 
   if (!carousel.count) {
@@ -1821,6 +1805,15 @@ function Home({
     return map;
   }, [banners]);
 
+  const displayBrands = useMemo<DisplayBrand[]>(
+    () =>
+      brands.map((brand) => ({
+        ...brand,
+        logo: resolveBrandLogo(brand),
+      })),
+    [brands]
+  );
+
   if (loading) {
     return (
       <main className="home-page">
@@ -2029,27 +2022,6 @@ function Home({
   if (discountedSection) usedSectionKeys.add(discountedSection.key);
   const remainingSections = sections.filter((section) => !usedSectionKeys.has(section.key));
 
-  const collectionPromos = [
-    {
-      key: "basketball",
-      eyebrow: "BASKETBALL COLLECTION",
-      title: "برای رقابت ساخته شدی.",
-      description: "کفش‌های بسکتبال با پشتیبانی و واکنش سریع برای تسلط بر زمین.",
-      cta: "ورود به کالکشن بسکتبال",
-      image: "/assets/collections/basketball-collection.jpg",
-      href: "/shop?search=%D8%A8%D8%B3%DA%A9%D8%AA%D8%A8%D8%A7%D9%84",
-    },
-    {
-      key: "running",
-      eyebrow: "RUNNING COLLECTION",
-      title: "قدرت در هر قدم.",
-      description: "سبک، سریع و آماده برای دویدن؛ کالکشن رانینگ و تمرین KATONI PURE.",
-      cta: "مشاهده کالکشن رانینگ",
-      image: "/assets/collections/running-collection.jpg",
-      href: "/shop?search=%D8%B1%D8%A7%D9%86%DB%8C%D9%86%DA%AF",
-    },
-  ];
-
   const hasAnyShowcase =
     Boolean(bestsellersSection) ||
     Boolean(newestSection) ||
@@ -2066,25 +2038,36 @@ function Home({
       />
 
       {/* 3. Brand strip */}
-      <section className="katoni-brands" aria-label="برندهای معتبر ورزشی">
-        <div className="katoni-brands-head">
-          <span>OFFICIAL PERFORMANCE BRANDS</span>
-          <Link href="/shop" prefetch={false}>مشاهده همه محصولات</Link>
-        </div>
-        <div className="katoni-brands-row">
-          {FEATURED_BRANDS.map((brand) => (
-            <button
-              type="button"
-              key={brand.slug}
-              className="katoni-brand-logo"
-              aria-label={`خرید محصولات ${brand.name}`}
-              onClick={() => router.push(resolveBrandHref(brand.name, brand.slug))}
-            >
-              <Image src={brand.logo} alt={`لوگوی ${brand.name}`} width={110} height={38} loading="lazy" decoding="async" />
-            </button>
-          ))}
-        </div>
-      </section>
+      {displayBrands.length > 0 && (
+        <section className="katoni-brands" aria-label="برندهای معتبر ورزشی">
+          <div className="katoni-brands-head">
+            <span>OFFICIAL PERFORMANCE BRANDS</span>
+            <Link href="/shop" prefetch={false}>مشاهده همه محصولات</Link>
+          </div>
+          <div className="katoni-brands-marquee" dir="ltr">
+            <div className="katoni-brands-track">
+              {[...displayBrands, ...displayBrands].map((brand, index) => {
+                const isClone = index >= displayBrands.length;
+                return (
+                  <button
+                    type="button"
+                    key={`${brand.slug}-${index}`}
+                    className="katoni-brand-logo"
+                    aria-label={`خرید محصولات ${brand.name}`}
+                    aria-hidden={isClone || undefined}
+                    tabIndex={isClone ? -1 : undefined}
+                    onClick={() => {
+                      if (!isClone) router.push(resolveBrandHref(brand.name, brand.slug));
+                    }}
+                  >
+                    <BrandLogo brand={brand} width={110} height={38} />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
       {trustItems.length > 0 && (
         <section className="trust-strip" aria-label="اطلاعات خرید و ارسال">
@@ -2208,37 +2191,17 @@ function Home({
       {newestSection && renderHomeSection(newestSection)}
 
       {/* 8. Promo banners / special collections */}
-      <section
-        className="home-section kp-collections-section"
-        aria-labelledby="home-collections-title"
-      >
-        <SectionHeader
-          eyebrow="SPECIAL COLLECTIONS"
-          title="کالکشن‌های ویژه"
-          titleId="home-collections-title"
-          description="برای هر زمین و هر هدف، یک انتخاب حرفه‌ای."
-        />
-        <div className="kp-promos">
-          {collectionPromos.map((promo) => (
-            <Link
-              key={promo.key}
-              href={promo.href}
-              className="kp-promo-card"
-              prefetch={false}
-            >
-              <Image src={promo.image} alt={promo.title} width={800} height={600} loading="lazy" decoding="async" />
-              <span className="kp-promo-copy">
-                <small>{promo.eyebrow}</small>
-                <strong>{promo.title}</strong>
-                <span>{promo.description}</span>
-                <i>
-                  {promo.cta} <Icon name="arrow" size={15} />
-                </i>
-              </span>
-            </Link>
-          ))}
-        </div>
-        {promoBanners.length > 0 && (
+      {promoBanners.length > 0 && (
+        <section
+          className="home-section kp-collections-section"
+          aria-labelledby="home-collections-title"
+        >
+          <SectionHeader
+            eyebrow="SPECIAL COLLECTIONS"
+            title="کالکشن‌های ویژه"
+            titleId="home-collections-title"
+            description="برای هر زمین و هر هدف، یک انتخاب حرفه‌ای."
+          />
           <div className={`home-promo-grid${promoBanners.length === 1 ? " single" : ""}`}>
             {promoBanners.map((banner) => (
               <PromoBannerCard
@@ -2248,8 +2211,8 @@ function Home({
               />
             ))}
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       {editorialBanner && editorialHasImage && (
         <EditorialBannerCarousel
@@ -2276,35 +2239,37 @@ function Home({
       )}
 
       {/* 10. Shop by brand */}
-      <section className="home-section home-brands" aria-labelledby="home-brands-title">
-        <SectionHeader
-          eyebrow="SHOP BY BRAND"
-          title="انتخاب بر اساس برند"
-          titleId="home-brands-title"
-          description="برند مورد علاقه‌ات را انتخاب کن و کالکشن آن را ببین."
-          action="همه محصولات"
-          actionHref="/shop"
-          actionIcon="left"
-        />
-        <div className="brand-showcase-grid">
-          {FEATURED_BRANDS.map((brand) => (
-            <button
-              type="button"
-              key={`showcase-${brand.slug}`}
-              className="brand-showcase-card"
-              aria-label={`مشاهده محصولات ${brand.name}`}
-              onClick={() => router.push(resolveBrandHref(brand.name, brand.slug))}
-            >
-              <Image src={brand.logo} alt={`لوگوی ${brand.name}`} width={112} height={44} loading="lazy" decoding="async" />
-              <strong>{brand.name}</strong>
-              <small>{brand.slug.toUpperCase()}</small>
-              <span>
-                مشاهده محصولات <Icon name="left" size={13} />
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
+      {displayBrands.length > 0 && (
+        <section className="home-section home-brands" aria-labelledby="home-brands-title">
+          <SectionHeader
+            eyebrow="SHOP BY BRAND"
+            title="انتخاب بر اساس برند"
+            titleId="home-brands-title"
+            description="برند مورد علاقه‌ات را انتخاب کن و کالکشن آن را ببین."
+            action="همه محصولات"
+            actionHref="/shop"
+            actionIcon="left"
+          />
+          <div className="brand-showcase-grid">
+            {displayBrands.map((brand) => (
+              <button
+                type="button"
+                key={`showcase-${brand.id ?? brand.slug}`}
+                className="brand-showcase-card"
+                aria-label={`مشاهده محصولات ${brand.name}`}
+                onClick={() => router.push(resolveBrandHref(brand.name, brand.slug))}
+              >
+                <BrandLogo brand={brand} width={112} height={44} />
+                <strong>{brand.name}</strong>
+                <small>{brand.slug.toUpperCase()}</small>
+                <span>
+                  مشاهده محصولات <Icon name="left" size={13} />
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <Newsletter />
     </main>
