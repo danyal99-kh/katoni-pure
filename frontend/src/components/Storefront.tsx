@@ -6363,7 +6363,6 @@ function Footer({ settings }: { go?: (p: Page) => void; settings: PublicStoreSet
               className="enamad-seal"
               href={ENAMAD_VERIFY_URL}
               target="_blank"
-              rel="noopener noreferrer"
               referrerPolicy="origin"
               aria-label="مشاهده و اعتبارسنجی نماد اعتماد الکترونیکی اینماد"
             >
@@ -6371,7 +6370,7 @@ function Footer({ settings }: { go?: (p: Page) => void; settings: PublicStoreSet
               <img
                 {...({ code: ENAMAD_SEAL_CODE } as Record<string, string>)}
                 src={ENAMAD_LOGO_URL}
-                alt="نماد اعتماد الکترونیکی اینماد"
+                alt=""
                 referrerPolicy="origin"
                 style={{ cursor: "pointer" }}
               />
