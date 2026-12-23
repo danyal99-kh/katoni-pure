@@ -24,7 +24,12 @@ async function fetchBackend<T>(
 ): Promise<T | null> {
   try {
     const res = await fetch(`${backendUrl()}${path}`, {
-      headers: { Accept: "application/json" },
+      headers: {
+        Accept: "application/json",
+        // Django در تولید SECURE_SSL_REDIRECT دارد؛ این درخواست داخلی روی HTTP است
+        // اما پشت پروکسی TLS انجام می‌شود و باید HTTPS تلقی شود.
+        "X-Forwarded-Proto": "https",
+      },
       next: { revalidate },
     });
     if (!res.ok) return null;
@@ -115,7 +120,10 @@ export async function getProductResult(
     const res = await fetch(
       `${backendUrl()}/api/catalog/products/${encodeURIComponent(cleanSlug)}/`,
       {
-        headers: { Accept: "application/json" },
+        headers: {
+          Accept: "application/json",
+          "X-Forwarded-Proto": "https",
+        },
         next: { revalidate: 60 },
       }
     );
