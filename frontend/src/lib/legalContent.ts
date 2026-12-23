@@ -409,6 +409,14 @@ export const DEFAULT_FAQ: FaqEntry[] = [
   },
 ];
 
+export function getFaqItems(settings?: { faq_items?: Array<{ question: string; answer: string }> } | null): FaqEntry[] {
+  const customRaw = Array.isArray(settings?.faq_items) ? settings.faq_items : [];
+  const customItems = customRaw.filter(
+    (item): item is FaqEntry => Boolean(item?.question && item?.answer)
+  );
+  return customItems.length > 0 ? customItems : DEFAULT_FAQ;
+}
+
 export const DEFAULT_SIZE_GUIDE: ContentSection[] = [
   {
     title: "راهنمای اندازه‌گیری طول پا",

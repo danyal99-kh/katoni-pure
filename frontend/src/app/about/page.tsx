@@ -1,12 +1,32 @@
 import type { Metadata } from "next";
 import Storefront from "@/components/Storefront";
+import JsonLd from "@/components/seo/JsonLd";
+import {
+  buildBreadcrumbJsonLd,
+  buildPageMetadata,
+} from "@/lib/seo";
+import { getStoreSettings } from "@/lib/server/catalog";
 
-export const metadata: Metadata = {
-  title: "درباره ما",
-  description: "آشنایی با KATONI PURE، فروشگاه اینترنتی تخصصی کفش‌های ورزشی و بسکتبال؛ حوزه فعالیت، ارزش‌ها و اهداف ما.",
-  alternates: { canonical: "/about" },
-};
+export const dynamic = "force-dynamic";
 
-export default function Page() {
-  return <Storefront />;
+export const metadata: Metadata = buildPageMetadata({
+  title: 'درباره ما',
+  description:
+    'آشنایی با KATONI PURE، فروشگاه اینترنتی تخصصی کفش\u200cهای ورزشی و بسکتبال؛ حوزه فعالیت، ارزش\u200cها و اهداف ما.',
+  path: '/about',
+});
+
+export default async function Page() {
+  const settings = await getStoreSettings();
+  return (
+    <>
+      <JsonLd
+        data={buildBreadcrumbJsonLd([
+          { name: "خانه", path: "/" },
+          { name: 'درباره ما', path: '/about' },
+        ])}
+      />
+      <Storefront initialSettings={settings} />
+    </>
+  );
 }

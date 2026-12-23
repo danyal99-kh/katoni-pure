@@ -64,7 +64,9 @@ type Page =
   | "shipping"
   | "returns"
   | "size-guide"
-  | "faq";
+  | "faq"
+  | "guides"
+  | "guide";
 
 type Product = {
   id: number;
@@ -161,6 +163,13 @@ import {
   type PublicStoreSettings,
 } from "@/lib/api/settings";
 import { InfoPage, type InfoPageKind } from "@/components/InfoPages";
+import { GUIDE_TOPICS, getGuide } from "@/lib/guides";
+import { getCategorySeoContent } from "@/lib/categorySeo";
+import type {
+  HomeInitialData,
+  ShopInitialData,
+  StorefrontProps,
+} from "@/lib/storefront-types";
 
 /* ==================== UTILS ==================== */
 const formatPrice = (price: number) =>
@@ -463,6 +472,15 @@ function BrandLockup({ compact = false }: { compact?: boolean }) {
 /* ==================== BRAND HELPERS ==================== */
 const BRAND_SLOGAN = "MOVE BEYOND LIMITS";
 
+const safeDecodeRoutePart = (value?: string): string => {
+  const raw = String(value || "");
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+};
+
 const brandify = (value?: string | null): string => {
   const text = String(value || "");
   if (!text) return "";
@@ -762,6 +780,7 @@ function Header({
   compareCount,
   announcement,
   onSearch,
+  initialCategories,
 }: {
   page: Page;
   go: (page: Page) => void;
@@ -770,15 +789,30 @@ function Header({
   compareCount: number;
   announcement?: string;
   onSearch?: (q: string) => void;
+  initialCategories?: Category[] | null;
 }) {
   const router = useRouter();
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
   const [query, setQuery] = useState("");
-  const [categories, setCategories] = useState<Array<{ name: string; slug: string }>>([]);
+  const initialCategoryList = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Array<{ name: string; slug: string }> = [];
+    (initialCategories || []).forEach((category) => {
+      if (!category?.slug || !category?.name || seen.has(category.slug)) return;
+      seen.add(category.slug);
+      list.push({ name: category.name, slug: category.slug });
+    });
+    return list;
+  }, [initialCategories]);
+  const [categories, setCategories] = useState<Array<{ name: string; slug: string }>>(initialCategoryList);
   const [catOpen, setCatOpen] = useState(false);
 
   useEffect(() => {
+    if (initialCategoryList.length > 0) {
+      setCategories(initialCategoryList);
+      return;
+    }
     let alive = true;
     fetchCategories()
       .then((items) => {
@@ -796,7 +830,7 @@ function Header({
     return () => {
       alive = false;
     };
-  }, []);
+  }, [initialCategoryList]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -817,11 +851,14 @@ function Header({
     setMenu(false);
   };
 
-  const navigate = (href: string) => {
-    router.push(href);
-    setMenu(false);
-    setSearch(false);
-    setCatOpen(false);
+  const categoryLinkFor = (terms: string[], fallbackQuery: string) => {
+    const needles = terms.map((term) => term.toLowerCase());
+    const match = categories.find((category) =>
+      needles.some((needle) => `${category.name} ${category.slug}`.toLowerCase().includes(needle))
+    );
+    return match
+      ? `/categories/${encodeURIComponent(match.slug)}`
+      : `/shop?search=${encodeURIComponent(fallbackQuery)}`;
   };
 
   return (
@@ -838,26 +875,26 @@ function Header({
             >
               <Icon name="menu" />
             </button>
-            <button className="logo" onClick={() => go("home")} aria-label="صفحه اصلی KATONI PURE — MOVE BEYOND LIMITS">
+            <Link href="/" className="logo" aria-label="صفحه اصلی KATONI PURE — MOVE BEYOND LIMITS">
               <BrandLockup />
-            </button>
+            </Link>
           </div>
           <nav className="desktop-nav" aria-label="ناوبری اصلی">
-            <button className={page === "home" ? "active" : ""} onClick={() => go("home")}>
+            <Link className={page === "home" ? "active" : ""} href="/">
               خانه
-            </button>
-            <button
+            </Link>
+            <Link
               className={page === "shop" || page === "categories" ? "active" : ""}
-              onClick={() => go("shop")}
+              href="/shop"
             >
               فروشگاه
-            </button>
-            <button onClick={() => navigate("/shop?search=%D8%A8%D8%B3%DA%A9%D8%AA%D8%A8%D8%A7%D9%84")}>
+            </Link>
+            <Link href={categoryLinkFor(["بسکتبال", "basketball"], "بسکتبال")}>
               بسکتبال
-            </button>
-            <button onClick={() => navigate("/shop?search=%D8%B1%D8%A7%D9%86%DB%8C%D9%86%DA%AF")}>
+            </Link>
+            <Link href={categoryLinkFor(["رانینگ", "رانین", "running"], "رانینگ")}>
               رانینگ
-            </button>
+            </Link>
             {categories.length > 0 && (
               <div
                 className={`nav-dropdown${catOpen ? " open" : ""}`}
@@ -877,39 +914,39 @@ function Header({
                 {catOpen && (
                   <div className="nav-dropdown-menu" role="menu">
                     {categories.map((category) => (
-                      <button
+                      <Link
                         key={category.slug}
-                        type="button"
                         role="menuitem"
-                        onClick={() => navigate(`/categories/${encodeURIComponent(category.slug)}`)}
+                        href={`/categories/${encodeURIComponent(category.slug)}`}
+                        onClick={() => setCatOpen(false)}
                       >
                         {category.name}
-                      </button>
+                      </Link>
                     ))}
-                    <button
-                      type="button"
+                    <Link
                       role="menuitem"
                       className="nav-dropdown-all"
-                      onClick={() => navigate("/categories")}
+                      href="/categories"
+                      onClick={() => setCatOpen(false)}
                     >
                       همه دسته‌بندی‌ها
-                    </button>
-                    <button
-                      type="button"
+                    </Link>
+                    <Link
                       role="menuitem"
-                      onClick={() => navigate("/shop")}
+                      href="/shop"
+                      onClick={() => setCatOpen(false)}
                     >
                       مشاهده همه محصولات
-                    </button>
+                    </Link>
                   </div>
                 )}
               </div>
             )}
-            <button onClick={() => navigate("/shop?gender=male")}>مردانه</button>
-            <button onClick={() => navigate("/shop?gender=female")}>زنانه</button>
-            <button className="sale-link" onClick={() => navigate("/shop?discount=true")}>
+            <Link href="/shop?gender=male">مردانه</Link>
+            <Link href="/shop?gender=female">زنانه</Link>
+            <Link className="sale-link" href="/shop?discount=true">
               تخفیف‌ها
-            </button>
+            </Link>
           </nav>
           <div className="nav-actions">
             <button
@@ -997,41 +1034,53 @@ function Header({
           </button>
         </div>
         <div className="drawer-body">
-          <button className="drawer-link" onClick={() => navigate("/")}>
+          <Link className="drawer-link" href="/" onClick={() => setMenu(false)}>
             خانه <Icon name="chevron" size={18} />
-          </button>
-          <button className="drawer-link" onClick={() => navigate("/shop")}>
+          </Link>
+          <Link className="drawer-link" href="/shop" onClick={() => setMenu(false)}>
             فروشگاه <Icon name="chevron" size={18} />
-          </button>
-          <button className="drawer-link" onClick={() => navigate("/shop?search=%D8%A8%D8%B3%DA%A9%D8%AA%D8%A8%D8%A7%D9%84")}>
+          </Link>
+          <Link
+            className="drawer-link"
+            href={categoryLinkFor(["بسکتبال", "basketball"], "بسکتبال")}
+            onClick={() => setMenu(false)}
+          >
             کالکشن بسکتبال <Icon name="chevron" size={18} />
-          </button>
-          <button className="drawer-link" onClick={() => navigate("/shop?search=%D8%B1%D8%A7%D9%86%DB%8C%D9%86%DA%AF")}>
+          </Link>
+          <Link
+            className="drawer-link"
+            href={categoryLinkFor(["رانینگ", "رانین", "running"], "رانینگ")}
+            onClick={() => setMenu(false)}
+          >
             کفش رانینگ <Icon name="chevron" size={18} />
-          </button>
-          <button className="drawer-link" onClick={() => navigate("/shop?gender=male")}>
+          </Link>
+          <Link className="drawer-link" href="/shop?gender=male" onClick={() => setMenu(false)}>
             مردانه <Icon name="chevron" size={18} />
-          </button>
-          <button className="drawer-link" onClick={() => navigate("/shop?gender=female")}>
+          </Link>
+          <Link className="drawer-link" href="/shop?gender=female" onClick={() => setMenu(false)}>
             زنانه <Icon name="chevron" size={18} />
-          </button>
-          <button className="drawer-link" onClick={() => navigate("/shop?discount=true")}>
+          </Link>
+          <Link className="drawer-link" href="/shop?discount=true" onClick={() => setMenu(false)}>
             تخفیف‌ها <Icon name="chevron" size={18} />
-          </button>
-          <button className="drawer-link" onClick={() => navigate("/categories")}>
+          </Link>
+          <Link className="drawer-link" href="/guides" onClick={() => setMenu(false)}>
+            راهنمای خرید کفش <Icon name="chevron" size={18} />
+          </Link>
+          <Link className="drawer-link" href="/categories" onClick={() => setMenu(false)}>
             همه دسته‌بندی‌ها <Icon name="chevron" size={18} />
-          </button>
+          </Link>
           {categories.length > 0 && (
             <div className="drawer-categories">
               <span>دسته‌بندی‌ها</span>
               <div>
                 {categories.map((category) => (
-                  <button
+                  <Link
                     key={category.slug}
-                    onClick={() => navigate(`/categories/${encodeURIComponent(category.slug)}`)}
+                    href={`/categories/${encodeURIComponent(category.slug)}`}
+                    onClick={() => setMenu(false)}
                   >
                     {category.name}
-                  </button>
+                  </Link>
                 ))}
               </div>
             </div>
@@ -1128,7 +1177,9 @@ function ProductCard({
         className="product-card-link"
         prefetch
         aria-label={`مشاهده جزئیات ${product.name}`}
-      />
+      >
+        <span className="sr-only">مشاهده جزئیات {product.name}</span>
+      </Link>
       <div className="product-image">
         <ProductImage
           src={product.image}
@@ -1876,21 +1927,37 @@ function CategoryMedia({ image, name }: { image?: string; name: string }) {
 }
 
 /* ==================== HOME ==================== */
+function mapHomeSections(items: HomeSection[] | undefined) {
+  return (items || [])
+    .map((section) => ({
+      key: section.key,
+      title: brandify(section.title),
+      subtitle: brandify(section.subtitle),
+      show_view_all: section.show_view_all,
+      total_count: section.total_count,
+      products: (section.products || []).map(toProductItem),
+    }))
+    .filter((section) => section.products.length > 0);
+}
+
 function Home({
   go,
   addToCart,
   toggleWish,
   wishlistIds,
   settings,
+  initialData,
 }: {
   go: (p: Page) => void;
   addToCart: (p: Product) => void;
   toggleWish: (p: Product) => void;
   wishlistIds: number[];
   settings: PublicStoreSettings | null;
+  initialData?: HomeInitialData | null;
 }) {
   const router = useRouter();
-  const [banners, setBanners] = useState<Banner[]>([]);
+  const initial = initialData || null;
+  const [banners, setBanners] = useState<Banner[]>(initial?.banners || []);
   const [sections, setSections] = useState<Array<{
     key: string;
     title: string;
@@ -1898,19 +1965,33 @@ function Home({
     show_view_all: boolean;
     total_count: number;
     products: Product[];
-  }>>([]);
-  const [rawCategories, setRawCategories] = useState<Category[]>([]);
+  }>>(() => mapHomeSections(initial?.sections));
+  const [rawCategories, setRawCategories] = useState<Category[]>(initial?.categories || []);
   const [brands, setBrands] = useState<Array<{
     id: number;
     name: string;
     slug: string;
     logo?: string;
-  }>>([]);
-  const [basketballProducts, setBasketballProducts] = useState<Product[]>([]);
-  const [discountedFallback, setDiscountedFallback] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  }>>(() =>
+    (initial?.brands || [])
+      .filter((brand) => Boolean(brand?.slug && brand?.name))
+      .map((brand) => ({
+        id: brand.id,
+        name: brand.name,
+        slug: brand.slug,
+        logo: brand.logo || undefined,
+      }))
+  );
+  const [basketballProducts, setBasketballProducts] = useState<Product[]>(() =>
+    (initial?.basketballProducts || []).map(toProductItem)
+  );
+  const [discountedFallback, setDiscountedFallback] = useState<Product[]>(() =>
+    (initial?.discountedProducts || []).map(toProductItem)
+  );
+  const [loading, setLoading] = useState(!initial);
 
   useEffect(() => {
+    if (initial) return;
     let alive = true;
     async function load() {
       try {
@@ -1931,17 +2012,7 @@ function Home({
         ]);
         if (!alive) return;
         setBanners(bannersRes);
-        const mappedSections = (homeSectionsRes || [])
-          .map((section) => ({
-            key: section.key,
-            title: brandify(section.title),
-            subtitle: brandify(section.subtitle),
-            show_view_all: section.show_view_all,
-            total_count: section.total_count,
-            products: (section.products || []).map(toProductItem),
-          }))
-          .filter((section) => section.products.length > 0);
-        setSections(mappedSections);
+        setSections(mapHomeSections(homeSectionsRes || []));
         setBasketballProducts(
           ((basketballRes?.results || []) as ProductListItem[]).map(toProductItem)
         );
@@ -1969,7 +2040,7 @@ function Home({
     return () => {
       alive = false;
     };
-  }, []);
+  }, [initial]);
 
   const bannerByPlacement = useMemo(() => {
     const map: Record<string, Banner> = {};
@@ -2480,13 +2551,23 @@ function CategoryIndexNode({
   );
 }
 
-function CategoriesIndex({ go }: { go: (p: Page) => void }) {
-  const [categories, setCategories] = useState<CategoryNode[]>([]);
-  const [loading, setLoading] = useState(true);
+function CategoriesIndex({
+  go,
+  initialCategories,
+}: {
+  go: (p: Page) => void;
+  initialCategories?: Category[] | null;
+}) {
+  const initial = initialCategories ?? null;
+  const [categories, setCategories] = useState<CategoryNode[]>(() =>
+    initial ? buildCategoryTree(initial) : []
+  );
+  const [loading, setLoading] = useState(!initial);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
+    if (initial && reload === 0) return;
     let alive = true;
     setLoading(true);
     setError("");
@@ -2506,7 +2587,7 @@ function CategoriesIndex({ go }: { go: (p: Page) => void }) {
     return () => {
       alive = false;
     };
-  }, [reload]);
+  }, [reload, initial]);
 
   return (
     <main className="inner-page categories-index-page">
@@ -2562,11 +2643,13 @@ function Shop({
   toggleWish,
   categorySlug,
   wishlistIds,
+  initialData,
 }: {
   addToCart: (p: Product) => void;
   toggleWish: (p: Product) => void;
   categorySlug?: string;
   wishlistIds: number[];
+  initialData?: ShopInitialData | null;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -2592,11 +2675,18 @@ function Shop({
   const page = Math.max(parseInt(params.get("page") || "1", 10) || 1, 1);
   const pageSize = 12;
 
-  const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Array<{ id: number; name: string; slug: string }>>([]);
-  const [brands, setBrands] = useState<Array<{ id: number; name: string; slug: string }>>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const initial = initialData || null;
+  const stateKey = `${categorySlug || ""}|${qs}`;
+  const consumedInitialKey = useRef<string | null>(
+    initial && initial.queryKey === stateKey ? initial.queryKey : null
+  );
+  const [products, setProducts] = useState<Product[]>(() =>
+    (initial?.products || []).map(toProductItem)
+  );
+  const [categories, setCategories] = useState<Category[]>(initial?.categories || []);
+  const [brands, setBrands] = useState<Brand[]>(initial?.brands || []);
+  const [total, setTotal] = useState(initial?.total || 0);
+  const [loading, setLoading] = useState(!initial);
   const [error, setError] = useState("");
   const [mobileFilters, setMobileFilters] = useState(false);
   const [priceMinInput, setPriceMinInput] = useState(priceMin);
@@ -2609,16 +2699,21 @@ function Shop({
   }, [priceMin, priceMax]);
 
   useEffect(() => {
+    if (initial && initial.categories.length > 0 && initial.brands.length > 0) return;
     Promise.all([
       fetchCategories().catch(() => [] as Category[]),
       fetchBrands().catch(() => [] as Brand[]),
     ]).then(([cats, brs]) => {
-      setCategories((cats || []).map((c) => ({ id: c.id, name: c.name, slug: c.slug })));
-      setBrands((brs || []).map((b) => ({ id: b.id, name: b.name, slug: b.slug })));
+      setCategories(cats || []);
+      setBrands(brs || []);
     });
-  }, []);
+  }, [initial]);
 
   useEffect(() => {
+    if (initial && consumedInitialKey.current === stateKey) {
+      consumedInitialKey.current = null;
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     setError("");
@@ -2673,6 +2768,8 @@ function Shop({
     selectedSection,
     explicitOrdering,
     page,
+    initial,
+    stateKey,
   ]);
 
   const pathname = usePathname();
@@ -2890,12 +2987,35 @@ function Shop({
     </>
   );
 
+  const activeCategory = categorySlug
+    ? categories.find((category) => category.slug === categorySlug)
+    : undefined;
+  const categoryContent = activeCategory ? getCategorySeoContent(activeCategory) : null;
+  const headingTitle = categoryContent
+    ? categoryContent.h1
+    : activeFilterTitle || "فروشگاه کفش ورزشی KATONI PURE";
+  const headingDescription = categoryContent
+    ? categoryContent.introParagraph
+    : "کالکشن تخصصی کفش‌های بسکتبال، ورزشی، رانینگ و تمرینی از برندهای معتبر جهان";
+
   return (
     <main className="inner-page">
       <div className="page-heading">
-        <p>خانه / فروشگاه{activeCategoryName ? ` / ${activeCategoryName}` : ""}</p>
-        <h1>{activeFilterTitle || "فروشگاه کفش KATONI PURE"}</h1>
-        <span>کالکشن تخصصی کفش‌های بسکتبال، ورزشی، رانینگ و تمرینی از برندهای معتبر جهان</span>
+        <p>
+          <Link href="/">خانه</Link>
+          {" / "}
+          <Link href="/shop">فروشگاه</Link>
+          {activeCategory ? (
+            <>
+              {" / "}
+              <Link href="/categories">دسته‌بندی‌ها</Link>
+              {" / "}
+              <span>{activeCategory.name}</span>
+            </>
+          ) : null}
+        </p>
+        <h1>{headingTitle}</h1>
+        <span>{headingDescription}</span>
       </div>
       <div className="shop-layout">
         <aside className={`filters ${mobileFilters ? "open-mobile" : ""}`}>
@@ -2975,6 +3095,41 @@ function Shop({
           )}
         </div>
       </div>
+      {categoryContent && (
+        <section className="category-seo-content" aria-labelledby="category-seo-title">
+          <div className="category-seo-card">
+            <h2 id="category-seo-title">{categoryContent.introTitle}</h2>
+            {total > 0 && (
+              <p className="category-seo-count">
+                {total.toLocaleString("fa-IR")} محصول در دسته‌بندی {activeCategory?.name} برای بررسی و خرید موجود است.
+              </p>
+            )}
+            {categoryContent.sections.map((section, index) => (
+              <div className="category-seo-section" key={`${section.title}-${index}`}>
+                <h3>{section.title}</h3>
+                {section.paragraphs?.map((paragraph, pIndex) => (
+                  <p key={pIndex}>{paragraph}</p>
+                ))}
+                {section.items && section.items.length > 0 && (
+                  <ul>
+                    {section.items.map((item, itemIndex) => (
+                      <li key={itemIndex}>{item}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+            <div className="category-seo-guides">
+              <strong>راهنماهای مرتبط:</strong>
+              {categoryContent.relatedGuides.map((guide) => (
+                <Link key={guide.href} href={guide.href} prefetch={false}>
+                  {guide.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
     </main>
   );
 }
@@ -2989,6 +3144,7 @@ function ProductPage({
   wishlistIds,
   compareIds,
   settings,
+  initialProduct,
 }: {
   slug: string;
   go: (p: Page) => void;
@@ -2998,15 +3154,23 @@ function ProductPage({
   wishlistIds: number[];
   compareIds: number[];
   settings: PublicStoreSettings | null;
+  initialProduct?: ProductDetail | null;
 }) {
-  const [current, setCurrent] = useState<Product | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [current, setCurrent] = useState<Product | null>(() =>
+    initialProduct ? toProductDetailItem(initialProduct) : null
+  );
+  const [loading, setLoading] = useState(!initialProduct);
   const [error, setError] = useState("");
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null);
   const [mainImage, setMainImage] = useState("");
   const [reload, setReload] = useState(0);
+  const initialProductConsumed = useRef(Boolean(initialProduct));
 
   useEffect(() => {
+    if (initialProductConsumed.current && reload === 0) {
+      initialProductConsumed.current = false;
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     setError("");
@@ -3170,10 +3334,23 @@ function ProductPage({
 
   return (
     <main className="inner-page product-page">
-      <div className="breadcrumb">
-        <button onClick={() => go("home")} className="crumb-btn">خانه</button> /{" "}
-        <button onClick={() => go("shop")} className="crumb-btn">فروشگاه</button> / {current.name}
-      </div>
+      <nav className="breadcrumb" aria-label="مسیر صفحه">
+        <Link href="/" className="crumb-btn">خانه</Link> /{" "}
+        <Link href="/shop" className="crumb-btn">فروشگاه</Link>
+        {current.category_slug && current.category ? (
+          <>
+            {" / "}
+            <Link
+              href={`/categories/${encodeURIComponent(current.category_slug)}`}
+              className="crumb-btn"
+            >
+              {current.category}
+            </Link>
+          </>
+        ) : null}
+        {" / "}
+        <span aria-current="page">{current.name}</span>
+      </nav>
       <div className="product-detail">
         <div className="gallery">
           <div className="thumbs">
@@ -3183,12 +3360,28 @@ function ProductPage({
                 onClick={() => setMainImage(img)}
                 key={`${img}-${i}`}
               >
-                <ProductImage src={img} alt={current.name} width={160} height={160} className="object-cover w-full h-full" />
+                <ProductImage
+                  src={img}
+                  alt={`${current.name}${current.brand_name ? ` از ${current.brand_name}` : ""} — تصویر ${toFaDigits(i + 1)}`}
+                  width={160}
+                  height={160}
+                  loading="lazy"
+                  decoding="async"
+                  className="object-cover w-full h-full"
+                />
               </button>
             ))}
           </div>
           <div className="main-photo">
-            <ProductImage src={displayImage} alt={current.name} width={900} height={1000} className="object-cover w-full h-full" />
+            <ProductImage
+              src={displayImage}
+              alt={`${current.name}${current.brand_name ? ` از برند ${current.brand_name}` : ""}${current.category ? ` — ${current.category}` : ""}`}
+              width={900}
+              height={1000}
+              priority
+              decoding="async"
+              className="object-cover w-full h-full"
+            />
             <button
               aria-label="افزودن به علاقه‌مندی"
               onClick={() => toggleWish(current)}
@@ -3373,6 +3566,35 @@ function ProductPage({
           </div>
         </div>
       </div>
+      <section className="product-seo-content" aria-labelledby="product-guides-title">
+        <h2 id="product-guides-title">راهنمای انتخاب و نگهداری کفش ورزشی</h2>
+        <p>
+          برای انتخاب مطمئن‌تر {current.name}، اندازه پای خود را با راهنمای سایز مقایسه کنید و
+          نکات مربوط به نوع رشته و نگهداری کفش را بخوانید.
+        </p>
+        <div className="category-seo-guides">
+          {current.category_slug && current.category ? (
+            <Link href={`/categories/${encodeURIComponent(current.category_slug)}`} prefetch={false}>
+              مشاهده همه محصولات {current.category}
+            </Link>
+          ) : null}
+          <Link href="/guides/basketball-shoe-guide" prefetch={false}>
+            راهنمای انتخاب کفش بسکتبال
+          </Link>
+          <Link href="/guides/training-shoe-guide" prefetch={false}>
+            راهنمای انتخاب کفش تمرین
+          </Link>
+          <Link href="/guides/shoe-care-guide" prefetch={false}>
+            راهنمای نگهداری از کفش ورزشی
+          </Link>
+          <Link href="/guides/basketball-vs-volleyball-shoes" prefetch={false}>
+            تفاوت کفش بسکتبال و والیبال
+          </Link>
+          <Link href="/size-guide" prefetch={false}>
+            راهنمای انتخاب سایز
+          </Link>
+        </div>
+      </section>
     </main>
   );
 }
@@ -5976,8 +6198,106 @@ const ENAMAD_SEAL_CODE = "Y5PlOakqCHZys1IOz8kxT4M6tuUhOBYZ";
 const ENAMAD_VERIFY_URL = `https://trustseal.enamad.ir/?id=${ENAMAD_SEAL_ID}&Code=${ENAMAD_SEAL_CODE}`;
 const ENAMAD_LOGO_URL = `https://trustseal.enamad.ir/logo.aspx?id=${ENAMAD_SEAL_ID}&Code=${ENAMAD_SEAL_CODE}`;
 
-function Footer({ go, settings }: { go: (p: Page) => void; settings: PublicStoreSettings | null }) {
-  const router = useRouter();
+/* ==================== GUIDES ==================== */
+function GuidesIndex() {
+  return (
+    <main className="inner-page guides-page">
+      <div className="page-heading compact info-heading">
+        <p>
+          <Link href="/">خانه</Link>
+          <span aria-hidden="true"> / </span>
+          راهنمای خرید کفش ورزشی
+        </p>
+        <h1>راهنمای خرید و نگهداری کفش ورزشی</h1>
+        <span>راهنماهای کاربردی برای انتخاب کفش بسکتبال، تمرین، سایز مناسب و نگهداری از کفش ورزشی</span>
+      </div>
+      <div className="guides-grid">
+        {GUIDE_TOPICS.map((guide) => (
+          <article className="guide-card" key={guide.href}>
+            <p>{guide.eyebrow}</p>
+            <h2>
+              <Link href={guide.href} prefetch={false}>
+                {guide.title}
+              </Link>
+            </h2>
+            <span>{guide.description}</span>
+            <Link href={guide.href} className="guide-card-link" prefetch={false}>
+              مطالعه راهنما <Icon name="left" size={15} />
+            </Link>
+          </article>
+        ))}
+      </div>
+    </main>
+  );
+}
+
+function GuideDetail({ slug }: { slug: string }) {
+  const guide = getGuide(slug);
+  if (!guide) {
+    return (
+      <main className="inner-page guides-page">
+        <div className="empty-cart">
+          <h1>راهنما پیدا نشد</h1>
+          <p>این راهنما در دسترس نیست.</p>
+          <Link href="/guides" className="primary-btn">
+            مشاهده همه راهنماها
+          </Link>
+        </div>
+      </main>
+    );
+  }
+  return (
+    <main className="inner-page guides-page">
+      <div className="page-heading compact info-heading">
+        <p>
+          <Link href="/">خانه</Link>
+          <span aria-hidden="true"> / </span>
+          <Link href="/guides">راهنماها</Link>
+          <span aria-hidden="true"> / </span>
+          {guide.title}
+        </p>
+        <p className="home-eyebrow">{guide.eyebrow}</p>
+        <h1>{guide.h1}</h1>
+        <span>{guide.metaDescription}</span>
+      </div>
+      <div className="legal-content">
+        <section className="legal-section">
+          <p>{guide.intro}</p>
+        </section>
+        {guide.sections.map((section, index) => (
+          <section className="legal-section" key={`${section.title}-${index}`}>
+            <h2>{section.title}</h2>
+            {section.paragraphs?.map((paragraph, pIndex) => (
+              <p key={pIndex}>{paragraph}</p>
+            ))}
+            {section.items && section.items.length > 0 && (
+              <ul>
+                {section.items.map((item, itemIndex) => (
+                  <li key={itemIndex}>
+                    <Check size={15} aria-hidden />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
+      </div>
+      <section className="info-card">
+        <h2>راهنماهای مرتبط</h2>
+        <div className="category-seo-guides">
+          {guide.related.map((item) => (
+            <Link key={item.href} href={item.href} prefetch={false}>
+              {item.label}
+            </Link>
+          ))}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function Footer({ settings }: { go?: (p: Page) => void; settings: PublicStoreSettings | null }) {
   const phone = settings?.phone || "";
   const email = settings?.email || "";
   const address = settings?.address || "";
@@ -6060,20 +6380,20 @@ function Footer({ go, settings }: { go: (p: Page) => void; settings: PublicStore
         </div>
         <div>
           <h3>خرید</h3>
-          <button onClick={() => router.push("/shop?search=%D8%A8%D8%B3%DA%A9%D8%AA%D8%A8%D8%A7%D9%84")}>کفش بسکتبال</button>
-          <button onClick={() => router.push("/shop?search=%D8%B1%D8%A7%D9%86%DB%8C%D9%86%DA%AF")}>کفش رانینگ</button>
-          <button onClick={() => router.push("/shop?search=%D9%88%D8%B1%D8%B2%D8%B4%DB%8C")}>کفش ورزشی</button>
-          <button onClick={() => router.push("/shop?section=newest")}>جدیدترین‌ها</button>
-          <button onClick={() => router.push("/shop?section=bestsellers")}>پرفروش‌ها</button>
-          <button onClick={() => router.push("/shop?discount=true")}>تخفیف‌دارها</button>
-          <button onClick={() => router.push("/categories")}>دسته‌بندی‌ها</button>
+          <Link href="/shop?search=%D8%A8%D8%B3%DA%A9%D8%AA%D8%A8%D8%A7%D9%84" prefetch={false}>کفش بسکتبال</Link>
+          <Link href="/shop?search=%D8%B1%D8%A7%D9%86%DB%8C%D9%86%DA%AF" prefetch={false}>کفش رانینگ</Link>
+          <Link href="/shop?search=%D9%88%D8%B1%D8%B2%D8%B4%DB%8C" prefetch={false}>کفش ورزشی</Link>
+          <Link href="/shop?section=newest" prefetch={false}>جدیدترین‌ها</Link>
+          <Link href="/shop?section=bestsellers" prefetch={false}>پرفروش‌ها</Link>
+          <Link href="/shop?discount=true" prefetch={false}>تخفیف‌دارها</Link>
+          <Link href="/categories" prefetch={false}>دسته‌بندی‌ها</Link>
         </div>
         <div>
           <h3>حساب و سفارش‌ها</h3>
-          <button onClick={() => go("account")}>حساب کاربری</button>
-          <button onClick={() => go("wishlist")}>علاقه‌مندی‌ها</button>
-          <button onClick={() => go("cart")}>سبد خرید</button>
-          <button onClick={() => go("order-track")}>پیگیری سفارش</button>
+          <Link href="/account" prefetch={false}>حساب کاربری</Link>
+          <Link href="/wishlist" prefetch={false}>علاقه‌مندی‌ها</Link>
+          <Link href="/cart" prefetch={false}>سبد خرید</Link>
+          <Link href="/order-track" prefetch={false}>پیگیری سفارش</Link>
         </div>
         <div>
           <h3>اطلاعات و پشتیبانی</h3>
@@ -6085,6 +6405,8 @@ function Footer({ go, settings }: { go: (p: Page) => void; settings: PublicStore
           <Link href="/shipping">شرایط ارسال سفارش</Link>
           <Link href="/returns">شرایط تعویض و مرجوعی</Link>
           <Link href="/size-guide">راهنمای انتخاب سایز</Link>
+          <Link href="/guides">راهنماهای انتخاب کفش</Link>
+          <Link href="/guides/basketball-shoe-guide">راهنمای کفش بسکتبال</Link>
         </div>
         {hasContact && (
           <div>
@@ -6132,6 +6454,8 @@ const PAGE_ROUTES: Record<Page, string> = {
   returns: "/returns",
   "size-guide": "/size-guide",
   faq: "/faq",
+  guides: "/guides",
+  guide: "/guides",
 };
 
 const CART_KEY = "katoni_cart_v1";
@@ -6169,7 +6493,15 @@ function loadStored<T>(key: string, fallback: T): T {
   }
 }
 
-function StorefrontInner() {
+function StorefrontInner({
+  initialSettings,
+  initialCategories,
+  initialHome,
+  initialShop,
+  initialProduct,
+  initialCategoriesData,
+  guideSlug,
+}: StorefrontProps) {
   const router = useRouter();
   const pathname = usePathname() || "/";
   const route = pathname.replace(/\/+$/, "") || "/";
@@ -6181,10 +6513,10 @@ function StorefrontInner() {
   else if (route === "/categories") page = "categories";
   else if (route.startsWith("/categories/")) {
     page = "shop";
-    categorySlug = decodeURIComponent(route.split("/")[2] || "");
+    categorySlug = safeDecodeRoutePart(route.split("/")[2] || "");
   } else if (route.startsWith("/products/")) {
     page = "product";
-    productSlug = decodeURIComponent(route.split("/")[2] || "");
+    productSlug = safeDecodeRoutePart(route.split("/")[2] || "");
   } else if (route === "/cart") page = "cart";
   else if (route === "/checkout") page = "checkout";
   else if (route === "/account") page = "account";
@@ -6200,12 +6532,16 @@ function StorefrontInner() {
   else if (route === "/returns") page = "returns";
   else if (route === "/size-guide") page = "size-guide";
   else if (route === "/faq") page = "faq";
+  else if (route === "/guides") page = "guides";
+  else if (route.startsWith("/guides/")) {
+    page = "guide";
+  }
 
   const [cart, setCart] = useState<Product[]>([]);
   const [wishlist, setWishlist] = useState<Product[]>([]);
   const [compare, setCompare] = useState<Product[]>([]);
   const [couponCode, setCouponCode] = useState("");
-  const [settings, setSettings] = useState<PublicStoreSettings | null>(null);
+  const [settings, setSettings] = useState<PublicStoreSettings | null>(initialSettings ?? null);
   const [hydrated, setHydrated] = useState(false);
   const { toast, show } = useToast();
 
@@ -6215,10 +6551,12 @@ function StorefrontInner() {
     setCompare(loadStored<Product[]>(COMPARE_KEY, []));
     setCouponCode(window.sessionStorage.getItem("katoni_coupon") || "");
     setHydrated(true);
-    fetchStoreSettings()
-      .then(setSettings)
-      .catch(() => {});
-  }, []);
+    if (!initialSettings) {
+      fetchStoreSettings()
+        .then(setSettings)
+        .catch(() => {});
+    }
+  }, [initialSettings]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -6388,7 +6726,14 @@ function StorefrontInner() {
 
   const content = (() => {
     if (page === "categories") {
-      return <CategoriesIndex go={go} />;
+      return <CategoriesIndex go={go} initialCategories={initialCategoriesData} />;
+    }
+    if (page === "guides") {
+      return <GuidesIndex />;
+    }
+    if (page === "guide") {
+      const slug = guideSlug || safeDecodeRoutePart(route.split("/")[2] || "");
+      return <GuideDetail slug={slug} />;
     }
     if (page === "shop") {
       return (
@@ -6397,6 +6742,7 @@ function StorefrontInner() {
           toggleWish={toggleWish}
           categorySlug={categorySlug}
           wishlistIds={wishlistIds}
+          initialData={initialShop}
         />
       );
     }
@@ -6421,6 +6767,7 @@ function StorefrontInner() {
           wishlistIds={wishlistIds}
           compareIds={compareIds}
           settings={settings}
+          initialProduct={initialProduct}
         />
       );
     }
@@ -6504,6 +6851,7 @@ function StorefrontInner() {
         toggleWish={toggleWish}
         wishlistIds={wishlistIds}
         settings={settings}
+        initialData={initialHome}
       />
     );
   })();
@@ -6517,6 +6865,7 @@ function StorefrontInner() {
         wishlistCount={wishlist.length}
         compareCount={compare.length}
         announcement={announcement}
+        initialCategories={initialCategories}
       />
       {content}
       {page !== "account" && <Footer go={go} settings={settings} />}
@@ -6525,10 +6874,10 @@ function StorefrontInner() {
   );
 }
 
-export default function Storefront() {
+export default function Storefront(props: StorefrontProps = {}) {
   return (
     <Suspense fallback={<div className="min-h-screen flex items-center justify-center">بارگذاری...</div>}>
-      <StorefrontInner />
+      <StorefrontInner {...props} />
     </Suspense>
   );
 }

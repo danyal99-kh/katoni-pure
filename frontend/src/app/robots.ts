@@ -1,8 +1,8 @@
-import { MetadataRoute } from "next";
-
-const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://katoni-pure.ir";
+import type { MetadataRoute } from "next";
+import { getSiteUrl } from "@/lib/seo";
 
 export default function robots(): MetadataRoute.Robots {
+  const site = getSiteUrl();
   return {
     rules: {
       userAgent: "*",
@@ -13,12 +13,15 @@ export default function robots(): MetadataRoute.Robots {
         "/account",
         "/wishlist",
         "/compare",
+        "/order-track",
+        "/payment",
         "/payment/",
         "/api/",
         "/admin/",
         "/django-admin/",
       ],
     },
-    sitemap: `${baseUrl.replace(/\/+$/, "")}/sitemap.xml`,
+    sitemap: `${site}/sitemap.xml`,
+    host: site.replace(/^https?:\/\//, ""),
   };
 }

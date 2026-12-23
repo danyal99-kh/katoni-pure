@@ -89,7 +89,9 @@ function InfoShell({
   return (
     <main className="inner-page info-page">
       <div className="page-heading compact info-heading">
-        <p>خانه / {breadcrumb}</p>
+        <p>
+          <Link href="/">خانه</Link> / {breadcrumb}
+        </p>
         <h1>{title}</h1>
         <span>{subtitle}</span>
       </div>
@@ -673,6 +675,12 @@ export function SizeGuidePage({ settings }: { settings: PublicStoreSettings | nu
           کنار شما باشند. پیش از تماس، طول پای خود را اندازه‌گیری کنید و شماره سایز فعلی
           کفش‌های ورزشی‌تان را آماده داشته باشید.
         </p>
+        <div className="category-seo-guides">
+          <strong>راهنماهای مرتبط:</strong>
+          <Link href="/guides/basketball-shoe-guide">راهنمای انتخاب کفش بسکتبال</Link>
+          <Link href="/guides/training-shoe-guide">راهنمای انتخاب کفش تمرین</Link>
+          <Link href="/guides/shoe-care-guide">راهنمای نگهداری از کفش ورزشی</Link>
+        </div>
         <InfoCtas />
       </div>
     </InfoShell>
@@ -712,11 +720,9 @@ export function FaqPage({ settings }: { settings: PublicStoreSettings | null }) 
                 </span>
                 <ChevronDown size={18} className="faq-chevron" aria-hidden />
               </button>
-              {open && (
-                <div className="faq-answer" id={`faq-panel-${index}`}>
-                  <p>{item.answer}</p>
-                </div>
-              )}
+              <div className="faq-answer" id={`faq-panel-${index}`} hidden={!open}>
+                <p>{item.answer}</p>
+              </div>
             </div>
           );
         })}
