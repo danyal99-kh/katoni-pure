@@ -30,20 +30,3 @@ export async function fetchStoreSettings(): Promise<PublicStoreSettings> {
   );
   return data.settings;
 }
-
-export type NewsletterSubscribeResponse = {
-  success: boolean;
-  already_subscribed: boolean;
-  message: string;
-};
-
-export async function subscribeNewsletter(
-  email: string,
-  source = "homepage"
-): Promise<NewsletterSubscribeResponse> {
-  const { data } = await api.post<NewsletterSubscribeResponse>(
-    "/store/newsletter/",
-    { email, source }
-  );
-  return data;
-}

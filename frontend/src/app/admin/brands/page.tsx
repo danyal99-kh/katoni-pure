@@ -5,7 +5,7 @@ const FIELDS: Field[] = [
   { k: "name", l: "نام" },
   { k: "slug", l: "Slug" },
   { k: "logo", l: "لوگو", t: "file" },
-  { k: "sort_order", l: "ترتیب نمایش", t: "number", def: 0 },
+  { k: "sort_order", l: "ترتیب نمایش", t: "number" },
   { k: "is_active", l: "فعال", t: "check" },
 ];
 

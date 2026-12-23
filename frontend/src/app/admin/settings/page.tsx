@@ -4,8 +4,17 @@ import { useEffect, useState } from "react";
 import { Plus, Trash2, AlertCircle, Save } from "lucide-react";
 import { fetchAdminSettings, updateAdminSettings, type StoreSettings } from "@/lib/api/admin";
 import { firstErrorMessage, parseApiError } from "@/lib/api-errors";
+import NumberInput, {
+  parseIntegerInput,
+  toInputValue,
+} from "@/components/admin/NumberInput";
 
-const EMPTY: StoreSettings = {
+type SettingsForm = Omit<StoreSettings, "shipping_cost" | "free_shipping_threshold"> & {
+  shipping_cost: string;
+  free_shipping_threshold: string;
+};
+
+const EMPTY: SettingsForm = {
   store_name: "KATONI PURE",
   phone: "",
   email: "",
@@ -13,8 +22,8 @@ const EMPTY: StoreSettings = {
   instagram: "",
   telegram: "",
   whatsapp: "",
-  shipping_cost: 0,
-  free_shipping_threshold: 3000000,
+  shipping_cost: "",
+  free_shipping_threshold: "",
   announcement: "",
   support_hours: "",
   shipping_methods: "",
@@ -70,7 +79,7 @@ const CONTENT_FIELDS: Array<{
 ];
 
 export default function AdminSettings() {
-  const [form, setForm] = useState<StoreSettings>(EMPTY);
+  const [form, setForm] = useState<SettingsForm>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -82,6 +91,8 @@ export default function AdminSettings() {
         setForm({
           ...EMPTY,
           ...data,
+          shipping_cost: toInputValue(data.shipping_cost),
+          free_shipping_threshold: toInputValue(data.free_shipping_threshold),
           size_chart: Array.isArray(data.size_chart) ? data.size_chart : [],
           faq_items: Array.isArray(data.faq_items) ? data.faq_items : [],
         })
@@ -95,7 +106,7 @@ export default function AdminSettings() {
       .finally(() => setLoading(false));
   }, []);
 
-  const set = (key: keyof StoreSettings, value: string | number) =>
+  const set = (key: keyof SettingsForm, value: string | number) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
   const setFaq = (index: number, field: "question" | "answer", value: string) =>
@@ -136,9 +147,22 @@ export default function AdminSettings() {
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setError("");
     setMessage("");
+    const shippingCost = parseIntegerInput(form.shipping_cost);
+    if (shippingCost !== null && (Number.isNaN(shippingCost) || shippingCost < 0)) {
+      setError("هزینه ارسال باید عدد صحیح نامنفی باشد.");
+      return;
+    }
+    const freeShippingThreshold = parseIntegerInput(form.free_shipping_threshold);
+    if (
+      freeShippingThreshold !== null &&
+      (Number.isNaN(freeShippingThreshold) || freeShippingThreshold < 0)
+    ) {
+      setError("سقف ارسال رایگان باید عدد صحیح نامنفی باشد.");
+      return;
+    }
+    setSaving(true);
     try {
       const cleanedFaq = form.faq_items.filter(
         (item) => item.question.trim() || item.answer.trim()
@@ -150,12 +174,14 @@ export default function AdminSettings() {
         ...form,
         size_chart: cleanedChart,
         faq_items: cleanedFaq,
-        shipping_cost: Number(form.shipping_cost || 0),
-        free_shipping_threshold: Number(form.free_shipping_threshold || 0),
+        shipping_cost: shippingCost ?? 0,
+        free_shipping_threshold: freeShippingThreshold ?? 0,
       });
       setForm({
         ...EMPTY,
         ...updated,
+        shipping_cost: toInputValue(updated.shipping_cost),
+        free_shipping_threshold: toInputValue(updated.free_shipping_threshold),
         size_chart: Array.isArray(updated.size_chart) ? updated.size_chart : [],
         faq_items: Array.isArray(updated.faq_items) ? updated.faq_items : [],
       });
@@ -308,24 +334,20 @@ export default function AdminSettings() {
         <div className="kp-admin-grid kp-admin-grid-2">
           <label className="kp-admin-field">
             <span className="kp-admin-label">هزینه ارسال (تومان)</span>
-            <input
-              className={box}
-              dir="ltr"
-              type="number"
+            <NumberInput
               min={0}
               value={form.shipping_cost}
-              onChange={(e) => set("shipping_cost", Number(e.target.value))}
+              onValueChange={(value) => set("shipping_cost", value)}
+              placeholder=""
             />
           </label>
           <label className="kp-admin-field">
             <span className="kp-admin-label">سقف ارسال رایگان (تومان)</span>
-            <input
-              className={box}
-              dir="ltr"
-              type="number"
+            <NumberInput
               min={0}
               value={form.free_shipping_threshold}
-              onChange={(e) => set("free_shipping_threshold", Number(e.target.value))}
+              onValueChange={(value) => set("free_shipping_threshold", value)}
+              placeholder=""
             />
           </label>
           <label className="kp-admin-field">

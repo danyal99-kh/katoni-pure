@@ -21,9 +21,11 @@ class BannerSerializer(serializers.ModelSerializer):
         model = Banner
         fields = [
             "id", "title", "display_title", "description", "button_text",
-            "image_desktop", "image_mobile", "link_url", "placement",
-            "start_date", "end_date", "is_active", "sort_order", "priority",
-            "slide_interval_ms", "is_visible",
+            "image_desktop", "image_mobile", "link_url", "destination_type",
+            "destination_page", "destination_category", "destination_product",
+            "destination_brand", "placement", "start_date", "end_date",
+            "is_active", "sort_order", "priority", "slide_interval_ms",
+            "is_visible",
         ]
         read_only_fields = ["priority", "is_visible"]
 

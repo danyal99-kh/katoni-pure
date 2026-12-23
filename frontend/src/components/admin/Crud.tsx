@@ -5,6 +5,11 @@ import Image from "next/image";
 import { Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import api from "@/lib/api";
 import { parseApiError } from "@/lib/api-errors";
+import NumberInput, {
+  parseIntegerInput,
+  toInputValue,
+  type NumericValue,
+} from "./NumberInput";
 
 export type Field = {
   k: string; l: string;
@@ -14,6 +19,7 @@ export type Field = {
   labelField?: string; // فیلد منبع برای نمایش در انتخاب‌گر (پیش‌فرض: name)
   def?: unknown; // مقدار پیش‌فرض هنگام ایجاد
   readOnly?: boolean; // فقط خواندنی (در ویرایش ارسال نمی‌شود)
+  required?: boolean; // برای فیلدهای عددی الزامی هنگام ایجاد/ویرایش
 };
 type Props = { title: string; res: string; fields: Field[]; noCreate?: boolean; noDelete?: boolean };
 
@@ -95,7 +101,8 @@ export default function Crud({ title, res, fields, noCreate, noDelete }: Props) 
   const newForm = (): CrudForm => {
     const row: CrudForm = {};
     for (const f of fields) {
-      if (f.def !== undefined) row[f.k] = f.def;
+      if (f.t === "number") row[f.k] = "";
+      else if (f.def !== undefined) row[f.k] = f.def;
       else if (f.t === "check") row[f.k] = f.k === "is_active" || f.k === "applies_to_all";
     }
     return row;
@@ -103,7 +110,6 @@ export default function Crud({ title, res, fields, noCreate, noDelete }: Props) 
 
   const save = async () => {
     if (!form) return;
-    setBusy(true); setError("");
     const body: Record<string, unknown> = {};
     for (const f of fields) {
       if (f.readOnly) continue;
@@ -112,10 +118,32 @@ export default function Crud({ title, res, fields, noCreate, noDelete }: Props) 
       if (f.t === "password" && !v) continue;
       if (f.t === "check") body[f.k] = !!v;
       else if (f.t === "datetime") body[f.k] = toISOStringOrInput(v);
-      else if ((f.t === "number" || f.t === "select") && (v === "" || v == null)) {
-        if (form.id) body[f.k] = f.t === "number" ? null : "";
+      else if (f.t === "number") {
+        const parsed = parseIntegerInput(v as NumericValue);
+        if (parsed === null) {
+          if (f.required) {
+            setError(`${f.l} الزامی است.`);
+            return;
+          }
+          // در ویرایش، خالی بودن فیلد عددی اختیاری مطابق قرارداد API ارسال می‌شود
+          // (برای فیلدهای nullable، null و برای بقیه مقدار پیش‌فرض بک‌اند اعمال می‌شود).
+          if (form.id) body[f.k] = null;
+          continue;
+        }
+        if (Number.isNaN(parsed)) {
+          setError(`${f.l} باید عدد صحیح باشد.`);
+          return;
+        }
+        if (parsed < 0) {
+          setError(`${f.l} نمی‌تواند منفی باشد.`);
+          return;
+        }
+        body[f.k] = parsed;
+      } else if (f.t === "select" && (v === "" || v == null)) {
+        if (form.id) body[f.k] = "";
       } else body[f.k] = v ?? "";
     }
+    setBusy(true); setError("");
     let payload: Record<string, unknown> | FormData = body;
     let config = {};
     if (Object.values(body).some((v) => v instanceof File)) {
@@ -147,6 +175,7 @@ export default function Crud({ title, res, fields, noCreate, noDelete }: Props) 
     const next: CrudForm = { ...row };
     fields.forEach((f) => {
       if (f.t === "datetime" && next[f.k]) next[f.k] = toLocalInput(String(next[f.k]));
+      if (f.t === "number") next[f.k] = toInputValue(next[f.k] as NumericValue);
     });
     setError(""); setForm(next);
   };
@@ -271,6 +300,12 @@ export default function Crud({ title, res, fields, noCreate, noDelete }: Props) 
                         onChange={(e) => set(e.target.files?.[0])} />
                       {isFile && <span className="block text-[12px] text-[#4DA3FF]">{fileName}</span>}
                     </div>
+                  ) : f.t === "number" ? (
+                    <NumberInput
+                      value={current as NumericValue}
+                      onValueChange={set}
+                      placeholder=""
+                    />
                   ) : (
                     <input className={box}
                       dir={f.t === "datetime" ? "ltr" : undefined}

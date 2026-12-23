@@ -6,6 +6,7 @@ VNهای ادمین پنل مدیریت KATONI PURE.
 import json
 import re
 import uuid
+from urllib.parse import quote
 
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.views import APIView
@@ -51,11 +52,13 @@ from apps.accounts.serializers import AddressSerializer
 from apps.discounts.models import DiscountCode
 from apps.banners.models import (
     DEFAULT_SLIDE_INTERVAL_MS,
+    DESTINATION_TYPE_CUSTOM,
+    DESTINATION_TYPES,
     MAX_SLIDE_INTERVAL_MS,
     MIN_SLIDE_INTERVAL_MS,
+    STATIC_DESTINATION_PATHS,
     Banner,
     normalize_placement,
-    safe_banner_link,
 )
 from .models import NewsletterSubscriber, StoreSetting
 from .schema import APIErrorSerializer
@@ -633,6 +636,19 @@ class AdminProductListView(APIView):
         if status_filter:
             qs = qs.filter(status=status_filter)
 
+        search = (
+            request.query_params.get("search")
+            or request.query_params.get("q")
+            or ""
+        ).strip()
+        if search:
+            qs = qs.filter(
+                Q(name__icontains=search)
+                | Q(slug__icontains=search)
+                | Q(brand__name__icontains=search)
+                | Q(category__name__icontains=search)
+            )
+
         page, page_size = _page_params(request, 20)
         total = qs.count()
         start = (page - 1) * page_size
@@ -769,6 +785,8 @@ class AdminProductDetailView(APIView):
                     p.status = d.get("status")
 
                 if "base_price" in d:
+                    if d.get("base_price") in (None, ""):
+                        raise ValueError("قیمت پایه الزامی است.")
                     base_price = _int_value(d.get("base_price"), "قیمت پایه", 0)
                     if base_price < 0:
                         raise ValueError("قیمت پایه نمی‌تواند منفی باشد.")
@@ -1288,6 +1306,11 @@ def _serialize_admin_banner(request, b):
         "image_desktop": _media_url(request, b.image_desktop),
         "image_mobile": _media_url(request, b.image_mobile),
         "link_url": b.link_url,
+        "destination_type": b.destination_type,
+        "destination_page": b.destination_page,
+        "destination_category": b.destination_category_id,
+        "destination_product": b.destination_product_id,
+        "destination_brand": b.destination_brand_id,
         "placement": b.canonical_placement,
         "is_active": b.is_active,
         "is_visible": b.is_visible(),
@@ -1297,6 +1320,137 @@ def _serialize_admin_banner(request, b):
         "priority": b.sort_order,
         "slide_interval_ms": b.slide_interval_ms,
     }
+
+
+def _banner_pick_object(data, key, banner, attr, model, label):
+    if key in data:
+        raw = data.get(key)
+        if raw in (None, ""):
+            return None
+        try:
+            pk = int(raw)
+        except (TypeError, ValueError):
+            raise ValueError(f"{label} انتخاب‌شده نامعتبر است.")
+        obj = model.objects.filter(pk=pk).first()
+        if obj is None:
+            raise ValueError(f"{label} انتخاب‌شده معتبر نیست.")
+        return obj
+    if banner is not None:
+        return getattr(banner, attr)
+    return None
+
+
+def _banner_destination_fields(data, banner=None):
+    """اعتبارسنجی مقصد انتخابی بنر و تبدیل آن به مسیر معتبر.
+
+    اگر هیچ کلید مرتبط با مقصد در درخواست نباشد، None برمی‌گردد تا در PATCH
+    مقادیر قبلی دست‌نخورده بمانند. لینک‌های قدیمی (link_url/button_link) به
+    عنوان مقصد custom پشتیبانی می‌شوند.
+    """
+    keys = {
+        "destination_type",
+        "destination_page",
+        "destination_category",
+        "destination_product",
+        "destination_brand",
+        "link_url",
+        "button_link",
+    }
+    if not any(key in data for key in keys):
+        return None
+
+    if "destination_type" in data:
+        dtype = str(data.get("destination_type") or "").strip() or DESTINATION_TYPE_CUSTOM
+    elif any(
+        key in data
+        for key in (
+            "destination_page",
+            "destination_category",
+            "destination_product",
+            "destination_brand",
+        )
+    ):
+        if data.get("destination_category") not in (None, ""):
+            dtype = "category"
+        elif data.get("destination_product") not in (None, ""):
+            dtype = "product"
+        elif data.get("destination_brand") not in (None, ""):
+            dtype = "brand"
+        else:
+            dtype = "page"
+    else:
+        dtype = DESTINATION_TYPE_CUSTOM
+    if dtype not in DESTINATION_TYPES:
+        raise ValueError("نوع مقصد بنر نامعتبر است.")
+
+    result = {
+        "destination_type": dtype,
+        "destination_page": "",
+        "destination_category": None,
+        "destination_product": None,
+        "destination_brand": None,
+        "link_url": "",
+    }
+
+    if dtype == DESTINATION_TYPE_CUSTOM:
+        if "link_url" in data:
+            raw_link = data.get("link_url")
+        elif "button_link" in data:
+            raw_link = data.get("button_link")
+        elif banner is not None and banner.destination_type == DESTINATION_TYPE_CUSTOM:
+            raw_link = banner.link_url
+        elif banner is not None:
+            raw_link = ""
+        else:
+            raw_link = ""
+        result["link_url"] = _validate_link_url(raw_link or "")
+        return result
+
+    if dtype == "home":
+        result["link_url"] = "/"
+    elif dtype == "shop":
+        result["link_url"] = "/shop"
+    elif dtype == "categories":
+        result["link_url"] = "/categories"
+    elif dtype == "category":
+        category = _banner_pick_object(
+            data, "destination_category", banner, "destination_category", Category, "دسته‌بندی"
+        )
+        if category is None:
+            raise ValueError("برای مقصد دسته‌بندی، یک دسته‌بندی انتخاب کنید.")
+        result["destination_category"] = category
+        slug = str(category.slug or "").strip()
+        result["link_url"] = (
+            f"/categories/{quote(slug, safe='')}" if slug else f"/shop?category_id={category.pk}"
+        )
+    elif dtype == "product":
+        product = _banner_pick_object(
+            data, "destination_product", banner, "destination_product", Product, "محصول"
+        )
+        if product is None or not str(product.slug or "").strip():
+            raise ValueError("برای مقصد محصول، یک محصول انتخاب کنید.")
+        result["destination_product"] = product
+        result["link_url"] = f"/products/{quote(str(product.slug).strip(), safe='')}"
+    elif dtype == "brand":
+        brand = _banner_pick_object(
+            data, "destination_brand", banner, "destination_brand", Brand, "برند"
+        )
+        if brand is None or not str(brand.slug or "").strip():
+            raise ValueError("برای مقصد برند، یک برند انتخاب کنید.")
+        result["destination_brand"] = brand
+        result["link_url"] = f"/shop?brand={quote(str(brand.slug).strip(), safe='')}"
+    elif dtype == "page":
+        if "destination_page" in data:
+            page_key = str(data.get("destination_page") or "").strip()
+        elif banner is not None:
+            page_key = str(banner.destination_page or "").strip()
+        else:
+            page_key = ""
+        if page_key not in STATIC_DESTINATION_PATHS:
+            raise ValueError("صفحه داخلی مقصد نامعتبر است.")
+        result["destination_page"] = page_key
+        result["link_url"] = STATIC_DESTINATION_PATHS[page_key]
+    return result
 
 
 def _banner_interval_ms(data, current=DEFAULT_SLIDE_INTERVAL_MS):
@@ -1405,8 +1559,15 @@ class AdminBannerListView(APIView):
             mobile_img = request.FILES.get("image_mobile")
             if mobile_img is not None:
                 _validate_image_upload(mobile_img, "تصویر موبایل بنر")
-            raw_link = d.get("link_url") if "link_url" in d else d.get("button_link", "")
-            link_url = _validate_link_url(raw_link or "")
+            destination = _banner_destination_fields(d, None) or {
+                "destination_type": DESTINATION_TYPE_CUSTOM,
+                "destination_page": "",
+                "destination_category": None,
+                "destination_product": None,
+                "destination_brand": None,
+                "link_url": "",
+            }
+            link_url = destination["link_url"]
             sort_order = _banner_sort_order(d, 0)
             interval_ms, interval_provided = _banner_interval_ms(d, DEFAULT_SLIDE_INTERVAL_MS)
             with transaction.atomic():
@@ -1418,6 +1579,11 @@ class AdminBannerListView(APIView):
                     image_desktop=desktop or d.get("image_desktop"),
                     image_mobile=mobile_img or d.get("image_mobile") or None,
                     link_url=link_url,
+                    destination_type=destination["destination_type"],
+                    destination_page=destination["destination_page"],
+                    destination_category=destination["destination_category"],
+                    destination_product=destination["destination_product"],
+                    destination_brand=destination["destination_brand"],
                     placement=placement,
                     start_date=starts,
                     end_date=ends,
@@ -1470,10 +1636,10 @@ class AdminBannerDetailView(APIView):
                     value = _banner_optional_text(d, field, label, max_length)
                     if value is not None:
                         setattr(b, field, value)
-                if "link_url" in d:
-                    b.link_url = _validate_link_url(d.get("link_url", "") or "")
-                elif "button_link" in d:
-                    b.link_url = _validate_link_url(d.get("button_link", "") or "")
+                destination = _banner_destination_fields(d, b)
+                if destination is not None:
+                    for field, value in destination.items():
+                        setattr(b, field, value)
                 if "placement" in d:
                     b.placement = _normalize_banner_placement(d.get("placement"))
                 if b.placement not in {

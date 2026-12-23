@@ -4,7 +4,7 @@ import Crud, { type Field } from "@/components/admin/Crud";
 const FIELDS: Field[] = [
   { k: "code", l: "کد" },
   { k: "type", l: "نوع", t: "select", o: [["percentage", "درصدی"], ["fixed", "مبلغ ثابت"]], def: "percentage" },
-  { k: "value", l: "مقدار", t: "number" },
+  { k: "value", l: "مقدار", t: "number", required: true },
   { k: "min_order_amount", l: "حداقل مبلغ خرید", t: "number" },
   { k: "starts_at", l: "شروع", t: "datetime" }, { k: "ends_at", l: "پایان", t: "datetime" },
   { k: "max_uses", l: "حداکثر استفاده", t: "number" },

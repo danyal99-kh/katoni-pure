@@ -158,7 +158,6 @@ import { initiatePayment, fetchPaymentStatus, type PaymentStatusResponse } from 
 import { validateDiscountCode } from "@/lib/api/discounts";
 import {
   fetchStoreSettings,
-  subscribeNewsletter,
   type PublicStoreSettings,
 } from "@/lib/api/settings";
 import { InfoPage, type InfoPageKind } from "@/components/InfoPages";
@@ -517,6 +516,182 @@ function BrandLogo({
       className={mono ? "brand-logo-img is-mono" : "brand-logo-img"}
       onError={() => setFailed(true)}
     />
+  );
+}
+
+function BrandMarquee({
+  brands,
+  onSelect,
+  ariaLabel,
+}: {
+  brands: DisplayBrand[];
+  onSelect: (brand: DisplayBrand) => void;
+  ariaLabel: string;
+}) {
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const hoverRef = useRef(false);
+  const touchRef = useRef(false);
+  const draggingRef = useRef(false);
+  const movedRef = useRef(false);
+  const startXRef = useRef(0);
+  const startScrollRef = useRef(0);
+  const [dragging, setDragging] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [shouldLoop, setShouldLoop] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(media.matches);
+    update();
+    if (media.addEventListener) media.addEventListener("change", update);
+    else media.addListener(update);
+    return () => {
+      if (media.removeEventListener) media.removeEventListener("change", update);
+      else media.removeListener(update);
+    };
+  }, []);
+
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const measure = () => {
+      const nodes = Array.from(el.querySelectorAll<HTMLElement>(".home-brands-item"));
+      const singleNodes = nodes.slice(0, brands.length);
+      const gap = 12;
+      const singleWidth = singleNodes.reduce(
+        (sum, node) => sum + node.getBoundingClientRect().width + gap,
+        0
+      );
+      setShouldLoop(brands.length > 1 && singleWidth > el.clientWidth + 4);
+    };
+    measure();
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(measure);
+      observer.observe(el);
+      return () => observer.disconnect();
+    }
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [brands.length]);
+
+  const items = useMemo(
+    () => (shouldLoop ? [...brands, ...brands] : brands),
+    [brands, shouldLoop]
+  );
+
+  useEffect(() => {
+    if (!shouldLoop || reducedMotion) return;
+    const el = trackRef.current;
+    if (!el) return;
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const delta = Math.min(now - last, 64);
+      last = now;
+      if (
+        !hoverRef.current &&
+        !touchRef.current &&
+        !draggingRef.current &&
+        el.scrollWidth > el.clientWidth + 1
+      ) {
+        el.scrollLeft += delta * 0.035;
+        const half = el.scrollWidth / 2;
+        if (half > 0 && el.scrollLeft >= half) el.scrollLeft -= half;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [shouldLoop, reducedMotion, items.length]);
+
+  const endDrag = (e?: React.PointerEvent<HTMLDivElement>) => {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    setDragging(false);
+    if (e) {
+      try {
+        trackRef.current?.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+    }
+    window.setTimeout(() => {
+      movedRef.current = false;
+    }, 0);
+  };
+
+  return (
+    <div
+      ref={trackRef}
+      className={`home-brands-marquee${dragging ? " is-dragging" : ""}`}
+      dir="ltr"
+      aria-label={ariaLabel}
+      onMouseEnter={() => {
+        hoverRef.current = true;
+      }}
+      onMouseLeave={() => {
+        hoverRef.current = false;
+      }}
+      onTouchStart={() => {
+        touchRef.current = true;
+      }}
+      onTouchEnd={() => {
+        touchRef.current = false;
+      }}
+      onTouchCancel={() => {
+        touchRef.current = false;
+      }}
+      onPointerDown={(e) => {
+        if (e.pointerType === "touch" || e.button !== 0) return;
+        const el = trackRef.current;
+        if (!el) return;
+        draggingRef.current = true;
+        movedRef.current = false;
+        startXRef.current = e.clientX;
+        startScrollRef.current = el.scrollLeft;
+        setDragging(true);
+        try {
+          el.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore
+        }
+      }}
+      onPointerMove={(e) => {
+        if (!draggingRef.current) return;
+        const el = trackRef.current;
+        if (!el) return;
+        const dx = e.clientX - startXRef.current;
+        if (Math.abs(dx) > 4) movedRef.current = true;
+        el.scrollLeft = startScrollRef.current - dx;
+      }}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onDragStart={(e) => e.preventDefault()}
+    >
+      <div className="home-brands-track">
+        {items.map((brand, index) => {
+          const isClone = shouldLoop && index >= brands.length;
+          return (
+            <button
+              type="button"
+              key={`${brand.slug}-${index}`}
+              className="katoni-brand-logo home-brands-item"
+              aria-label={`مشاهده محصولات ${brand.name}`}
+              aria-hidden={isClone || undefined}
+              tabIndex={isClone ? -1 : undefined}
+              draggable={false}
+              onClick={() => {
+                if (isClone || movedRef.current) return;
+                onSelect(brand);
+              }}
+            >
+              <BrandLogo brand={brand} width={110} height={38} />
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -1857,16 +2032,15 @@ function Home({
     label: string;
     value: string;
     ltr?: boolean;
-  }> = [];
+  }> = [
+    {
+      key: "quality",
+      icon: <ShieldCheck size={20} strokeWidth={1.6} aria-hidden />,
+      label: "کیفیت برتر",
+      value: "انتخابی برای هر قدم",
+    },
+  ];
   if (settings) {
-    if (settings.free_shipping_threshold > 0) {
-      trustItems.push({
-        key: "free-shipping",
-        icon: <Truck size={20} strokeWidth={1.6} aria-hidden />,
-        label: "ارسال رایگان",
-        value: `برای سفارش‌های بالای ${formatPrice(settings.free_shipping_threshold)}`,
-      });
-    }
     if (settings.shipping_cost > 0) {
       trustItems.push({
         key: "shipping-cost",
@@ -2250,28 +2424,14 @@ function Home({
             actionHref="/shop"
             actionIcon="left"
           />
-          <div className="brand-showcase-grid">
-            {displayBrands.map((brand) => (
-              <button
-                type="button"
-                key={`showcase-${brand.id ?? brand.slug}`}
-                className="brand-showcase-card"
-                aria-label={`مشاهده محصولات ${brand.name}`}
-                onClick={() => router.push(resolveBrandHref(brand.name, brand.slug))}
-              >
-                <BrandLogo brand={brand} width={112} height={44} />
-                <strong>{brand.name}</strong>
-                <small>{brand.slug.toUpperCase()}</small>
-                <span>
-                  مشاهده محصولات <Icon name="left" size={13} />
-                </span>
-              </button>
-            ))}
-          </div>
+          <BrandMarquee
+            brands={displayBrands}
+            ariaLabel="نوار برندهای KATONI PURE"
+            onSelect={(brand) => router.push(resolveBrandHref(brand.name, brand.slug))}
+          />
         </section>
       )}
 
-      <Newsletter />
     </main>
   );
 }
@@ -5810,86 +5970,6 @@ function ShoppingBagIcon() {
   return <Package size={30} />;
 }
 
-/* ==================== NEWSLETTER ==================== */
-function Newsletter() {
-  const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
-  const [message, setMessage] = useState("");
-
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const value = email.trim();
-    if (!value || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-      setStatus("error");
-      setMessage("آدرس ایمیل نامعتبر است.");
-      return;
-    }
-    setStatus("loading");
-    setMessage("");
-    try {
-      const response = await subscribeNewsletter(value);
-      setStatus("success");
-      setMessage(response.message || "عضویت شما در خبرنامه ثبت شد.");
-      setEmail("");
-    } catch (error: unknown) {
-      const data = parseApiError(error).response?.data;
-      const record =
-        typeof data === "object" && data !== null
-          ? (data as Record<string, unknown>)
-          : null;
-      const raw = record ? (record.error ?? record.detail ?? record) : data;
-      setStatus("error");
-      setMessage(
-        typeof raw === "string" && raw.trim()
-          ? raw
-          : "ثبت عضویت انجام نشد. لطفاً دوباره تلاش کنید."
-      );
-    }
-  };
-
-  return (
-    <section className="home-newsletter" aria-labelledby="newsletter-title">
-      <div className="newsletter-inner">
-        <p className="home-eyebrow">KATONI PURE JOURNAL</p>
-        <h2 id="newsletter-title">عضویت در خبرنامه KATONI PURE</h2>
-        <span>برای دسترسی زودتر به کالکشن‌های بسکتبال، رانینگ و پیشنهادهای ویژه KATONI PURE، ایمیل خود را ثبت کنید.</span>
-        <form onSubmit={submit} noValidate>
-          <input
-            type="email"
-            dir="ltr"
-            value={email}
-            onChange={(event) => {
-              setEmail(event.target.value);
-              if (status === "error") {
-                setStatus("idle");
-                setMessage("");
-              }
-            }}
-            placeholder="ایمیل شما"
-            aria-label="ایمیل"
-            disabled={status === "loading"}
-          />
-          <button type="submit" disabled={status === "loading"}>
-            {status === "loading" ? "در حال ثبت..." : "عضویت"}
-            <Icon name="arrow" size={18} />
-          </button>
-        </form>
-        {status === "success" && (
-          <p className="newsletter-message success" role="status">
-            <CheckCircle2 size={16} aria-hidden /> {message}
-          </p>
-        )}
-        {status === "error" && (
-          <p className="newsletter-message error" role="alert">
-            <AlertCircle size={16} aria-hidden /> {message}
-          </p>
-        )}
-        <small>ایمیل شما فقط برای ارسال خبرنامه KATONI PURE استفاده می‌شود.</small>
-      </div>
-    </section>
-  );
-}
-
 /* ==================== FOOTER ==================== */
 const ENAMAD_SEAL_ID = "9414887";
 const ENAMAD_SEAL_CODE = "Y5PlOakqCHZys1IOz8kxT4M6tuUhOBYZ";
@@ -6304,9 +6384,7 @@ function StorefrontInner() {
 
   const announcement =
     brandify(settings?.announcement) ||
-    (settings && settings.free_shipping_threshold > 0
-      ? `${BRAND_SLOGAN} — ارسال رایگان برای سفارش‌های بالای ${formatPrice(settings.free_shipping_threshold)}`
-      : `${BRAND_SLOGAN} — قدرت در هر قدم. انتخاب حرفه‌ای‌ها.`);
+    `${BRAND_SLOGAN} — کیفیت برتر، انتخابی برای هر قدم`;
 
   const content = (() => {
     if (page === "categories") {

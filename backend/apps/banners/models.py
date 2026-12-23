@@ -11,6 +11,8 @@
 پشتیبانی و به جایگاه‌های جدید نگاشت می‌شوند.
 """
 
+from urllib.parse import quote
+
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
@@ -48,6 +50,35 @@ CANONICAL_PLACEMENTS = {key for key, _ in PLACEMENT_CHOICES}
 DEFAULT_SLIDE_INTERVAL_MS = 5000
 MIN_SLIDE_INTERVAL_MS = 1000
 MAX_SLIDE_INTERVAL_MS = 60000
+
+DESTINATION_TYPE_CUSTOM = "custom"
+DESTINATION_TYPE_CHOICES = [
+    (DESTINATION_TYPE_CUSTOM, "لینک دلخواه / خارجی"),
+    ("home", "صفحه اصلی"),
+    ("shop", "فروشگاه / همه محصولات"),
+    ("categories", "فهرست دسته‌بندی‌ها"),
+    ("category", "دسته‌بندی مشخص"),
+    ("product", "محصول مشخص"),
+    ("brand", "محصولات برند مشخص"),
+    ("page", "صفحه داخلی ثابت"),
+]
+DESTINATION_TYPES = {key for key, _ in DESTINATION_TYPE_CHOICES}
+
+STATIC_DESTINATION_PAGES = [
+    ("about", "درباره ما"),
+    ("contact", "تماس با ما"),
+    ("faq", "سوالات متداول"),
+    ("shipping", "شرایط ارسال"),
+    ("returns", "شرایط مرجوعی"),
+    ("size-guide", "راهنمای انتخاب سایز"),
+    ("terms", "قوانین و مقررات"),
+    ("privacy", "حریم خصوصی"),
+    ("order-track", "پیگیری سفارش"),
+    ("wishlist", "علاقه‌مندی‌ها"),
+    ("compare", "مقایسه محصولات"),
+    ("cart", "سبد خرید"),
+]
+STATIC_DESTINATION_PATHS = {key: f"/{key}" for key, _ in STATIC_DESTINATION_PAGES}
 
 # ترتیب اسلات‌های صفحه اصلی (هر جایگاه حداکثر یک بنر فعال نمایش می‌دهد)
 PLACEMENT_SLOT_ORDER = [
@@ -102,6 +133,39 @@ class Banner(models.Model):
     link_url = models.CharField(
         max_length=255, blank=True, default="", verbose_name="لینک دکمه"
     )
+    destination_type = models.CharField(
+        max_length=20,
+        choices=DESTINATION_TYPE_CHOICES,
+        default=DESTINATION_TYPE_CUSTOM,
+        verbose_name="نوع مقصد",
+    )
+    destination_page = models.CharField(
+        max_length=40, blank=True, default="", verbose_name="صفحه داخلی مقصد"
+    )
+    destination_category = models.ForeignKey(
+        "catalog.Category",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        verbose_name="دسته‌بندی مقصد",
+    )
+    destination_product = models.ForeignKey(
+        "catalog.Product",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        verbose_name="محصول مقصد",
+    )
+    destination_brand = models.ForeignKey(
+        "catalog.Brand",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        verbose_name="برند مقصد",
+    )
     placement = models.CharField(
         max_length=30,
         choices=ALL_PLACEMENT_CHOICES,
@@ -141,12 +205,48 @@ class Banner(models.Model):
         except ValueError:
             return self.placement
 
+    def resolve_destination_url(self):
+        """تبدیل مقصد انتخابی مدیر به مسیر داخلی یا لینک خارجی معتبر."""
+        dest = self.destination_type or DESTINATION_TYPE_CUSTOM
+        if dest == DESTINATION_TYPE_CUSTOM:
+            return safe_banner_link(self.link_url)
+        if dest == "home":
+            return "/"
+        if dest == "shop":
+            return "/shop"
+        if dest == "categories":
+            return "/categories"
+        if dest == "category":
+            category = self.destination_category
+            if category is not None:
+                slug = str(category.slug or "").strip()
+                if slug:
+                    return f"/categories/{quote(slug, safe='')}"
+                return f"/shop?category_id={category.pk}"
+        elif dest == "product":
+            product = self.destination_product
+            if product is not None and str(product.slug or "").strip():
+                return f"/products/{quote(str(product.slug).strip(), safe='')}"
+        elif dest == "brand":
+            brand = self.destination_brand
+            if brand is not None and str(brand.slug or "").strip():
+                return f"/shop?brand={quote(str(brand.slug).strip(), safe='')}"
+        elif dest == "page":
+            return STATIC_DESTINATION_PATHS.get(self.destination_page, "")
+        return ""
+
     def save(self, *args, **kwargs):
         # ذخیره رکوردهای قدیمی به مقدار کانونیکال نگاشت می‌شود.
         try:
             self.placement = normalize_placement(self.placement)
         except ValueError:
             pass
+        dest = self.destination_type or DESTINATION_TYPE_CUSTOM
+        self.destination_type = dest
+        if dest == DESTINATION_TYPE_CUSTOM:
+            self.link_url = safe_banner_link(self.link_url)
+        else:
+            self.link_url = self.resolve_destination_url()
         super().save(*args, **kwargs)
 
     def is_visible(self):

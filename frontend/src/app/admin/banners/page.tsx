@@ -21,11 +21,19 @@ import {
   createAdminBanner,
   deleteAdminBanner,
   fetchAdminBanners,
+  fetchAdminBrands,
+  fetchAdminCategories,
+  fetchAdminProductDetail,
+  fetchAdminProducts,
   patchAdminBanner,
   updateAdminBanner,
   type AdminBanner,
   type AdminBannerPlacement,
 } from "@/lib/api/admin";
+import NumberInput, {
+  parseIntegerInput,
+  toInputValue,
+} from "@/components/admin/NumberInput";
 
 const PLACEMENTS: Array<{
   value: AdminBannerPlacement;
@@ -59,6 +67,32 @@ const PLACEMENT_LABELS: Record<string, string> = Object.fromEntries(
 );
 
 const DEFAULT_INTERVAL_MS = 5000;
+
+const DESTINATION_OPTIONS: { value: string; label: string; hint: string }[] = [
+  { value: "shop", label: "صفحه فروشگاه / همه محصولات", hint: "کاربر به صفحه فروشگاه (/shop) هدایت می‌شود." },
+  { value: "home", label: "صفحه اصلی", hint: "کاربر به صفحه اصلی سایت هدایت می‌شود." },
+  { value: "categories", label: "فهرست دسته‌بندی‌ها", hint: "کاربر به صفحه همه دسته‌بندی‌ها هدایت می‌شود." },
+  { value: "category", label: "دسته‌بندی مشخص", hint: "یکی از دسته‌بندی‌های موجود را انتخاب کنید." },
+  { value: "product", label: "محصول مشخص", hint: "محصول موردنظر را جست‌وجو و انتخاب کنید." },
+  { value: "brand", label: "محصولات برند مشخص", hint: "کاربر به محصولات برند انتخاب‌شده هدایت می‌شود." },
+  { value: "page", label: "صفحه داخلی ثابت", hint: "یکی از صفحات داخلی سایت را انتخاب کنید." },
+  { value: "custom", label: "لینک دلخواه / خارجی", hint: "برای لینک‌های خارجی یا مسیرهای سفارشی استفاده کنید." },
+];
+
+const STATIC_PAGES: { value: string; label: string }[] = [
+  { value: "about", label: "درباره ما" },
+  { value: "contact", label: "تماس با ما" },
+  { value: "faq", label: "سوالات متداول" },
+  { value: "shipping", label: "شرایط ارسال" },
+  { value: "returns", label: "شرایط مرجوعی" },
+  { value: "size-guide", label: "راهنمای انتخاب سایز" },
+  { value: "terms", label: "قوانین و مقررات" },
+  { value: "privacy", label: "حریم خصوصی" },
+  { value: "order-track", label: "پیگیری سفارش" },
+  { value: "wishlist", label: "علاقه‌مندی‌ها" },
+  { value: "compare", label: "مقایسه محصولات" },
+  { value: "cart", label: "سبد خرید" },
+];
 
 const box = "kp-admin-input";
 
@@ -148,11 +182,16 @@ type BannerFormState = {
   description: string;
   button_text: string;
   link_url: string;
+  destination_type: string;
+  destination_page: string;
+  destination_category: string;
+  destination_product: string;
+  destination_brand: string;
   placement: AdminBannerPlacement;
   start_date: string;
   end_date: string;
-  priority: number;
-  slide_interval_ms: number;
+  priority: string;
+  slide_interval_ms: string;
   is_active: boolean;
   image_desktop_file: File | null;
   image_mobile_file: File | null;
@@ -160,11 +199,7 @@ type BannerFormState = {
   image_mobile_url: string;
 };
 
-function newForm(
-  placement: AdminBannerPlacement = "HERO",
-  priority = 0,
-  interval = DEFAULT_INTERVAL_MS
-): BannerFormState {
+function newForm(placement: AdminBannerPlacement = "HERO"): BannerFormState {
   const now = new Date();
   const end = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
   return {
@@ -173,11 +208,16 @@ function newForm(
     description: "",
     button_text: "",
     link_url: "",
+    destination_type: "shop",
+    destination_page: "",
+    destination_category: "",
+    destination_product: "",
+    destination_brand: "",
     placement,
     start_date: toLocalInput(now.toISOString()),
     end_date: toLocalInput(end.toISOString()),
-    priority,
-    slide_interval_ms: normalizeInterval(interval),
+    priority: "",
+    slide_interval_ms: "",
     is_active: true,
     image_desktop_file: null,
     image_mobile_file: null,
@@ -254,6 +294,12 @@ export default function AdminBannersPage() {
   const [success, setSuccess] = useState("");
   const [previewMode, setPreviewMode] = useState<"desktop" | "mobile">("desktop");
   const [previewIndex, setPreviewIndex] = useState(0);
+  const [categories, setCategories] = useState<{ id: number; name: string; slug: string }[]>([]);
+  const [brands, setBrands] = useState<{ id: number; name: string; slug: string }[]>([]);
+  const [productOptions, setProductOptions] = useState<{ id: number; name: string; slug: string }[]>([]);
+  const [pinnedProduct, setPinnedProduct] = useState<{ id: number; name: string; slug: string } | null>(null);
+  const [productQuery, setProductQuery] = useState("");
+  const [productsLoading, setProductsLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -271,6 +317,120 @@ export default function AdminBannersPage() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    fetchAdminCategories()
+      .then((items) =>
+        setCategories(
+          (items || []).map((item) => ({
+            id: item.id,
+            name: item.name,
+            slug: item.slug,
+          }))
+        )
+      )
+      .catch(() => undefined);
+    fetchAdminBrands()
+      .then((items) =>
+        setBrands(
+          (items || []).map((item) => ({
+            id: item.id,
+            name: item.name,
+            slug: item.slug || "",
+          }))
+        )
+      )
+      .catch(() => undefined);
+  }, []);
+
+  const isProductDestination = form?.destination_type === "product";
+
+  useEffect(() => {
+    if (!isProductDestination) return;
+    let alive = true;
+    setProductsLoading(true);
+    const timer = setTimeout(() => {
+      fetchAdminProducts({
+        search: productQuery.trim() || undefined,
+        page_size: 50,
+      })
+        .then((res) => {
+          if (!alive) return;
+          setProductOptions(
+            (res.results || []).map((product) => ({
+              id: product.id,
+              name: product.name,
+              slug: product.slug,
+            }))
+          );
+        })
+        .catch(() => {
+          if (alive) setProductOptions([]);
+        })
+        .finally(() => {
+          if (alive) setProductsLoading(false);
+        });
+    }, 250);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [isProductDestination, productQuery]);
+
+  const productChoices = useMemo(() => {
+    const list = [...productOptions];
+    const selected = form?.destination_product;
+    if (selected) {
+      const selectedId = Number(selected);
+      if (selectedId && !list.some((item) => item.id === selectedId)) {
+        if (pinnedProduct && pinnedProduct.id === selectedId) {
+          list.unshift(pinnedProduct);
+        } else {
+          list.unshift({ id: selectedId, name: `محصول #${selectedId}`, slug: "" });
+        }
+      }
+    }
+    return list;
+  }, [productOptions, form?.destination_product, pinnedProduct]);
+
+  const destinationPreviewUrl = useMemo(() => {
+    if (!form) return "";
+    switch (form.destination_type) {
+      case "home":
+        return "/";
+      case "shop":
+        return "/shop";
+      case "categories":
+        return "/categories";
+      case "category": {
+        const category = categories.find((item) => String(item.id) === form.destination_category);
+        return category?.slug
+          ? `/categories/${encodeURIComponent(category.slug)}`
+          : "";
+      }
+      case "product": {
+        const product = productChoices.find(
+          (item) => String(item.id) === form.destination_product
+        );
+        return product?.slug
+          ? `/products/${encodeURIComponent(product.slug)}`
+          : "";
+      }
+      case "brand": {
+        const brand = brands.find((item) => String(item.id) === form.destination_brand);
+        return brand?.slug ? `/shop?brand=${encodeURIComponent(brand.slug)}` : "";
+      }
+      case "page":
+        return form.destination_page ? `/${form.destination_page}` : "";
+      default:
+        return form.link_url.trim();
+    }
+  }, [
+    form,
+    categories,
+    brands,
+    productChoices,
+  ]);
+
   const placementGroups = useMemo(
     () =>
       PLACEMENTS.map((placement) => ({
@@ -283,17 +443,13 @@ export default function AdminBannersPage() {
   const openCreate = (placement: AdminBannerPlacement = "HERO") => {
     setError("");
     setSuccess("");
+    setProductQuery("");
+    setPinnedProduct(null);
     const existing = sortSlides(
       rows.filter((row) => row.placement === placement)
     );
-    const nextPriority = existing.length
-      ? Math.max(...existing.map((row) => slideSortOrder(row))) + 1
-      : 0;
-    const interval = existing.length
-      ? normalizeInterval(existing[0].slide_interval_ms)
-      : DEFAULT_INTERVAL_MS;
     const activeSiblings = existing.filter((row) => row.is_active);
-    setForm(newForm(placement, nextPriority, interval));
+    setForm(newForm(placement));
     // پیش‌نمایش را روی اسلاید در حال ایجاد قرار می‌دهیم.
     setPreviewIndex(activeSiblings.length);
   };
@@ -301,6 +457,20 @@ export default function AdminBannersPage() {
   const openEdit = (banner: AdminBanner) => {
     setError("");
     setSuccess("");
+    setProductQuery("");
+    setPinnedProduct(null);
+    if (banner.destination_product) {
+      const productId = banner.destination_product;
+      fetchAdminProductDetail(productId)
+        .then((product) =>
+          setPinnedProduct({
+            id: product.id,
+            name: product.name,
+            slug: product.slug,
+          })
+        )
+        .catch(() => undefined);
+    }
     setForm({
       id: banner.id,
       title: banner.title || "",
@@ -308,11 +478,19 @@ export default function AdminBannersPage() {
       description: banner.description || "",
       button_text: banner.button_text || "",
       link_url: banner.link_url || "",
+      destination_type: banner.destination_type || "custom",
+      destination_page: banner.destination_page || "",
+      destination_category:
+        banner.destination_category != null ? String(banner.destination_category) : "",
+      destination_product:
+        banner.destination_product != null ? String(banner.destination_product) : "",
+      destination_brand:
+        banner.destination_brand != null ? String(banner.destination_brand) : "",
       placement: (banner.placement || "HERO") as AdminBannerPlacement,
       start_date: toLocalInput(banner.start_date),
       end_date: toLocalInput(banner.end_date),
-      priority: slideSortOrder(banner),
-      slide_interval_ms: normalizeInterval(banner.slide_interval_ms),
+      priority: toInputValue(slideSortOrder(banner)),
+      slide_interval_ms: toInputValue(normalizeInterval(banner.slide_interval_ms)),
       is_active: !!banner.is_active,
       image_desktop_file: null,
       image_mobile_file: null,
@@ -436,12 +614,36 @@ export default function AdminBannersPage() {
       return;
     }
     const link = form.link_url.trim();
-    if (link && !(link.startsWith("/") || link.startsWith("http://") || link.startsWith("https://"))) {
-      setError("لینک دکمه باید با / یا http(s):// شروع شود.");
+    if (form.destination_type === "custom") {
+      if (link && !(link.startsWith("/") || link.startsWith("http://") || link.startsWith("https://"))) {
+        setError("لینک دکمه باید با / یا http(s):// شروع شود.");
+        return;
+      }
+    } else if (form.destination_type === "category" && !form.destination_category) {
+      setError("برای مقصد دسته‌بندی، یک دسته‌بندی انتخاب کنید.");
+      return;
+    } else if (form.destination_type === "product" && !form.destination_product) {
+      setError("برای مقصد محصول، یک محصول انتخاب کنید.");
+      return;
+    } else if (form.destination_type === "brand" && !form.destination_brand) {
+      setError("برای مقصد برند، یک برند انتخاب کنید.");
+      return;
+    } else if (form.destination_type === "page" && !form.destination_page) {
+      setError("صفحه داخلی مقصد را انتخاب کنید.");
       return;
     }
-    const interval = Math.floor(Number(form.slide_interval_ms));
-    if (!Number.isFinite(interval) || interval < 1000 || interval > 60000) {
+    const priorityValue = parseIntegerInput(form.priority);
+    if (priorityValue === null) {
+      // خالی بودن ترتیب نمایش مجاز است و مطابق قرارداد API مقدار پیش‌فرض ۰ اعمال می‌شود.
+    } else if (Number.isNaN(priorityValue) || priorityValue < 0) {
+      setError("ترتیب نمایش اسلاید باید عدد صحیح نامنفی باشد.");
+      return;
+    }
+    const intervalValue = parseIntegerInput(form.slide_interval_ms);
+    if (
+      intervalValue !== null &&
+      (Number.isNaN(intervalValue) || intervalValue < 1000 || intervalValue > 60000)
+    ) {
       setError("فاصله چرخش اسلایدها باید بین ۱۰۰۰ تا ۶۰۰۰۰ میلی‌ثانیه باشد.");
       return;
     }
@@ -452,12 +654,21 @@ export default function AdminBannersPage() {
         display_title: form.display_title.trim(),
         description: form.description.trim(),
         button_text: form.button_text.trim(),
-        link_url: link,
+        link_url: form.destination_type === "custom" ? link : "",
+        destination_type: form.destination_type,
+        destination_page:
+          form.destination_type === "page" ? form.destination_page : "",
+        destination_category:
+          form.destination_type === "category" ? Number(form.destination_category) : null,
+        destination_product:
+          form.destination_type === "product" ? Number(form.destination_product) : null,
+        destination_brand:
+          form.destination_type === "brand" ? Number(form.destination_brand) : null,
         placement: form.placement,
         start_date: start.toISOString(),
         end_date: end.toISOString(),
-        priority: Math.max(0, Math.floor(Number(form.priority) || 0)),
-        slide_interval_ms: interval,
+        priority: priorityValue ?? 0,
+        slide_interval_ms: intervalValue ?? undefined,
         is_active: form.is_active,
         image_desktop: form.image_desktop_file,
         image_mobile: form.image_mobile_file,
@@ -485,7 +696,7 @@ export default function AdminBannersPage() {
 
   const previewSlides = useMemo<PreviewSlide[]>(() => {
     if (!form) return [];
-    const formPriority = Math.max(0, Math.floor(Number(form.priority) || 0));
+    const formPriority = parseIntegerInput(form.priority) ?? 0;
     const siblings = sortSlides(
       rows.filter(
         (row) =>
@@ -514,7 +725,7 @@ export default function AdminBannersPage() {
       title: form.display_title.trim() || form.title.trim() || "عنوان بنر",
       description: form.description.trim(),
       button_text: form.button_text.trim(),
-      link_url: form.link_url.trim(),
+      link_url: destinationPreviewUrl,
       desktopFile: form.image_desktop_file,
       mobileFile: form.image_mobile_file,
       desktopUrl: form.image_desktop_url || "",
@@ -526,7 +737,7 @@ export default function AdminBannersPage() {
     return [...siblings, draft].sort(
       (a, b) => a.priority - b.priority || a.id - b.id
     );
-  }, [form, rows]);
+  }, [form, rows, destinationPreviewUrl]);
 
   useEffect(() => {
     setPreviewIndex((current) =>
@@ -665,44 +876,148 @@ export default function AdminBannersPage() {
                 />
               </label>
               <label className="kp-admin-field">
-                <span className="kp-admin-label">لینک دکمه</span>
-                <input
+                <span className="kp-admin-label">مقصد کلیک روی بنر *</span>
+                <select
                   className={box}
-                  dir="ltr"
-                  value={form.link_url}
-                  onChange={(e) => setField("link_url", e.target.value)}
-                  placeholder="/shop یا https://..."
-                />
+                  value={form.destination_type}
+                  onChange={(e) => setField("destination_type", e.target.value)}
+                >
+                  {DESTINATION_OPTIONS.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+                <span className="kp-admin-hint">
+                  {DESTINATION_OPTIONS.find((item) => item.value === form.destination_type)?.hint}
+                  {destinationPreviewUrl ? (
+                    <>
+                      {" "}
+                      — مسیر: <span dir="ltr">{destinationPreviewUrl}</span>
+                    </>
+                  ) : null}
+                </span>
               </label>
+              {form.destination_type === "category" && (
+                <label className="kp-admin-field">
+                  <span className="kp-admin-label">انتخاب دسته‌بندی *</span>
+                  <select
+                    className={box}
+                    value={form.destination_category}
+                    onChange={(e) => setField("destination_category", e.target.value)}
+                  >
+                    <option value="">— انتخاب کنید —</option>
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {form.destination_type === "product" && (
+                <>
+                  <label className="kp-admin-field">
+                    <span className="kp-admin-label">جستجوی محصول</span>
+                    <input
+                      className={box}
+                      value={productQuery}
+                      onChange={(e) => setProductQuery(e.target.value)}
+                      placeholder="نام یا اسلاگ محصول..."
+                    />
+                  </label>
+                  <label className="kp-admin-field">
+                    <span className="kp-admin-label">انتخاب محصول *</span>
+                    <select
+                      className={box}
+                      value={form.destination_product}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setField("destination_product", value);
+                        const found =
+                          productChoices.find((item) => String(item.id) === value) || null;
+                        setPinnedProduct(found);
+                      }}
+                    >
+                      <option value="">
+                        {productsLoading ? "در حال جستجو..." : "— انتخاب کنید —"}
+                      </option>
+                      {productChoices.map((product) => (
+                        <option key={product.id} value={product.id}>
+                          {product.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              )}
+              {form.destination_type === "brand" && (
+                <label className="kp-admin-field">
+                  <span className="kp-admin-label">انتخاب برند *</span>
+                  <select
+                    className={box}
+                    value={form.destination_brand}
+                    onChange={(e) => setField("destination_brand", e.target.value)}
+                  >
+                    <option value="">— انتخاب کنید —</option>
+                    {brands.map((brand) => (
+                      <option key={brand.id} value={brand.id}>
+                        {brand.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {form.destination_type === "page" && (
+                <label className="kp-admin-field">
+                  <span className="kp-admin-label">انتخاب صفحه داخلی *</span>
+                  <select
+                    className={box}
+                    value={form.destination_page}
+                    onChange={(e) => setField("destination_page", e.target.value)}
+                  >
+                    <option value="">— انتخاب کنید —</option>
+                    {STATIC_PAGES.map((page) => (
+                      <option key={page.value} value={page.value}>
+                        {page.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {form.destination_type === "custom" && (
+                <label className="kp-admin-field">
+                  <span className="kp-admin-label">لینک دلخواه (داخلی یا خارجی)</span>
+                  <input
+                    className={box}
+                    dir="ltr"
+                    value={form.link_url}
+                    onChange={(e) => setField("link_url", e.target.value)}
+                    placeholder="/shop یا https://..."
+                  />
+                  <span className="kp-admin-hint">
+                    برای لینک‌های خارجی از آدرس کامل https:// و برای مسیر داخلی از / استفاده کنید.
+                  </span>
+                </label>
+              )}
               <label className="kp-admin-field">
                 <span className="kp-admin-label">ترتیب نمایش اسلاید (عدد کوچک‌تر = زودتر)</span>
-                <input
-                  className={box}
-                  type="number"
+                <NumberInput
                   min={0}
-                  dir="ltr"
                   value={form.priority}
-                  onChange={(e) =>
-                    setField("priority", Math.max(0, Number(e.target.value) || 0))
-                  }
+                  onValueChange={(v) => setField("priority", v)}
+                  placeholder=""
                 />
               </label>
               <label className="kp-admin-field md:col-span-2">
                 <span className="kp-admin-label">فاصله چرخش اسلایدهای این جایگاه (میلی‌ثانیه)</span>
-                <input
-                  className={box}
-                  type="number"
+                <NumberInput
                   min={1000}
                   max={60000}
                   step={500}
-                  dir="ltr"
                   value={form.slide_interval_ms}
-                  onChange={(e) =>
-                    setField(
-                      "slide_interval_ms",
-                      Math.max(0, Number(e.target.value) || 0)
-                    )
-                  }
+                  onValueChange={(v) => setField("slide_interval_ms", v)}
+                  placeholder=""
                 />
                 <span className="kp-admin-hint">
                   پیش‌فرض ۵۰۰۰ میلی‌ثانیه (۵ ثانیه)؛ با ذخیره برای همه اسلایدهای
@@ -858,7 +1173,7 @@ export default function AdminBannersPage() {
                 </span>
               )}
               <span className="kp-admin-badge is-muted">
-                ترتیب: {Number(form.priority || 0).toLocaleString("fa-IR")}
+                ترتیب: {(parseIntegerInput(form.priority) ?? 0).toLocaleString("fa-IR")}
               </span>
               <span className="kp-admin-badge is-muted">
                 {previewSlides.length.toLocaleString("fa-IR")} اسلاید در جایگاه

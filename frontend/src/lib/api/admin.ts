@@ -357,11 +357,13 @@ export type AdminProduct = {
 
 export async function fetchAdminProducts(params?: {
   status?: string;
+  search?: string;
   page?: number;
   page_size?: number;
 }): Promise<AdminPaginated<AdminProduct>> {
   const sp = new URLSearchParams();
   if (params?.status) sp.set("status", params.status);
+  if (params?.search) sp.set("search", params.search);
   if (params?.page) sp.set("page", String(params.page));
   if (params?.page_size) sp.set("page_size", String(params.page_size));
   const { data } = await api.get<AdminPaginated<AdminProduct>>(
@@ -630,6 +632,11 @@ export type AdminBanner = {
   image_desktop: string | null;
   image_mobile: string | null;
   link_url: string;
+  destination_type: string;
+  destination_page: string;
+  destination_category: number | null;
+  destination_product: number | null;
+  destination_brand: number | null;
   placement: AdminBannerPlacement;
   is_active: boolean;
   is_visible?: boolean;
@@ -646,6 +653,11 @@ export type AdminBannerPayload = {
   description?: string;
   button_text?: string;
   link_url?: string;
+  destination_type?: string;
+  destination_page?: string;
+  destination_category?: number | null;
+  destination_product?: number | null;
+  destination_brand?: number | null;
   placement: AdminBannerPlacement;
   start_date: string;
   end_date: string;
@@ -662,6 +674,11 @@ export type AdminBannerPatch = {
   description?: string;
   button_text?: string;
   link_url?: string;
+  destination_type?: string;
+  destination_page?: string;
+  destination_category?: number | null;
+  destination_product?: number | null;
+  destination_brand?: number | null;
   placement?: AdminBannerPlacement;
   start_date?: string;
   end_date?: string;
@@ -678,6 +695,20 @@ function bannerFormData(payload: AdminBannerPayload): FormData {
   form.append("description", payload.description || "");
   form.append("button_text", payload.button_text || "");
   form.append("link_url", payload.link_url || "");
+  form.append("destination_type", payload.destination_type || "custom");
+  form.append("destination_page", payload.destination_page || "");
+  form.append(
+    "destination_category",
+    payload.destination_category != null ? String(payload.destination_category) : ""
+  );
+  form.append(
+    "destination_product",
+    payload.destination_product != null ? String(payload.destination_product) : ""
+  );
+  form.append(
+    "destination_brand",
+    payload.destination_brand != null ? String(payload.destination_brand) : ""
+  );
   form.append("placement", payload.placement);
   form.append("start_date", payload.start_date);
   form.append("end_date", payload.end_date);

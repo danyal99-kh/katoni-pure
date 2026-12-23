@@ -22,6 +22,11 @@ import {
   type AdminProductVariant,
 } from "@/lib/api/admin";
 import { getResponseErrorMessage, parseApiError } from "@/lib/api-errors";
+import NumberInput, {
+  normalizeDigits,
+  parseIntegerInput,
+  toInputValue,
+} from "@/components/admin/NumberInput";
 
 type ColorEntry = {
   key: string;
@@ -36,16 +41,16 @@ type Variant = {
   color_hex: string;
   size: string;
   sku: string;
-  stock: number;
+  stock: string;
   reserved_stock?: number;
-  price_modifier?: number;
+  price_modifier?: string;
   is_active?: boolean;
   image?: File | string;
   imagePreview?: string;
   imageRemoved?: boolean;
 };
 
-type Placement = { section: string; sort_order: number };
+type Placement = { section: string; sort_order: string };
 
 type ProductForm = {
   id?: number;
@@ -56,12 +61,12 @@ type ProductForm = {
   category: number | "";
   brand: number | "";
   gender: string;
-  base_price: number;
+  base_price: string;
   status: string;
   is_featured: boolean;
   is_bestseller: boolean;
   is_new: boolean;
-  discount_percent: number;
+  discount_percent: string;
   discount_starts_at: string;
   discount_ends_at: string;
   placements: Placement[];
@@ -148,12 +153,6 @@ function makeKey(prefix = "k"): string {
 }
 
 const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
-
-function normalizeDigits(value: string): string {
-  return value
-    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
-    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
-}
 
 const SIZE_TOKEN_RE = /^[A-Za-z0-9\u0600-\u06FF][A-Za-z0-9.\-+\u0600-\u06FF]{0,19}$/;
 
@@ -268,12 +267,12 @@ export default function AdminProducts() {
     category: "",
     brand: "",
     gender: "unisex",
-    base_price: 0,
+    base_price: "",
     status: "draft",
     is_featured: false,
     is_bestseller: false,
     is_new: false,
-    discount_percent: 0,
+    discount_percent: "",
     discount_starts_at: "",
     discount_ends_at: "",
     placements: [],
@@ -331,9 +330,9 @@ export default function AdminProducts() {
             color_hex: hex,
             size: v.size,
             sku: v.sku,
-            stock: Number(v.stock ?? 0),
+            stock: toInputValue(v.stock ?? 0),
             reserved_stock: Number(v.reserved_stock ?? 0),
-            price_modifier: v.price_modifier ?? 0,
+            price_modifier: toInputValue(v.price_modifier ?? 0),
             is_active: v.is_active !== false,
             image: imageUrl,
             imagePreview: imageUrl,
@@ -355,28 +354,28 @@ export default function AdminProducts() {
         category: p.category ?? "",
         brand: p.brand ?? "",
         gender: p.gender,
-        base_price: p.base_price,
+        base_price: toInputValue(p.base_price),
         status: p.status,
         is_featured: !!p.is_featured,
         is_bestseller: !!p.is_bestseller,
         is_new: !!p.is_new,
-        discount_percent: p.discount_percent ?? 0,
+        discount_percent: toInputValue(p.discount_percent ?? 0),
         discount_starts_at: toLocalDateTimeInput(p.discount_starts_at),
         discount_ends_at: toLocalDateTimeInput(p.discount_ends_at),
         placements:
           p.placements && p.placements.length > 0
             ? p.placements.map((pl) => ({
                 section: pl.section,
-                sort_order: pl.sort_order ?? 0,
+                sort_order: toInputValue(pl.sort_order ?? 0),
               }))
             : [
                 ...(p.is_featured
-                  ? [{ section: "editor_pick", sort_order: 0 }]
+                  ? [{ section: "editor_pick", sort_order: "0" }]
                   : []),
                 ...(p.is_bestseller
-                  ? [{ section: "bestsellers", sort_order: 0 }]
+                  ? [{ section: "bestsellers", sort_order: "0" }]
                   : []),
-                ...(p.is_new ? [{ section: "newest", sort_order: 0 }] : []),
+                ...(p.is_new ? [{ section: "newest", sort_order: "0" }] : []),
               ],
         colors: colorEntries,
         variants,
@@ -530,8 +529,8 @@ export default function AdminProducts() {
           color_hex: hex,
           size,
           sku: "",
-          stock: 0,
-          price_modifier: 0,
+          stock: "",
+          price_modifier: "",
           is_active: true,
         })),
       ],
@@ -620,7 +619,7 @@ export default function AdminProducts() {
     if (checked && !exists) {
       setForm({
         ...form,
-        placements: [...form.placements, { section, sort_order: 0 }],
+        placements: [...form.placements, { section, sort_order: "" }],
       });
     } else if (!checked && exists) {
       setForm({
@@ -630,14 +629,12 @@ export default function AdminProducts() {
     }
   };
 
-  const setPlacementOrder = (section: string, value: number) => {
+  const setPlacementOrder = (section: string, value: string) => {
     if (!form) return;
     setForm({
       ...form,
       placements: form.placements.map((pl) =>
-        pl.section === section
-          ? { ...pl, sort_order: Math.max(0, Math.floor(value) || 0) }
-          : pl
+        pl.section === section ? { ...pl, sort_order: value } : pl
       ),
     });
   };
@@ -655,15 +652,25 @@ export default function AdminProducts() {
   const validate = (f: ProductForm, targetStatus: string): string | null => {
     if (!f.name.trim()) return "نام محصول الزامی است.";
     if (!f.category || !f.brand) return "دسته‌بندی و برند محصول الزامی است.";
-    if (!Number.isFinite(f.base_price) || f.base_price < 0) {
+    const basePrice = parseIntegerInput(f.base_price);
+    if (basePrice === null) return "قیمت پایه الزامی است.";
+    if (Number.isNaN(basePrice) || basePrice < 0) {
       return "قیمت پایه نمی‌تواند منفی باشد.";
     }
+    const discountPercent = parseIntegerInput(f.discount_percent);
     if (
-      !Number.isInteger(f.discount_percent) ||
-      f.discount_percent < 0 ||
-      f.discount_percent > 100
+      discountPercent !== null &&
+      (Number.isNaN(discountPercent) ||
+        discountPercent < 0 ||
+        discountPercent > 100)
     ) {
       return "درصد تخفیف محصول باید بین ۰ تا ۱۰۰ باشد.";
+    }
+    for (const pl of f.placements) {
+      const order = parseIntegerInput(pl.sort_order);
+      if (order !== null && (Number.isNaN(order) || order < 0)) {
+        return "ترتیب نمایش در جایگاه‌ها باید عدد صحیح نامنفی باشد.";
+      }
     }
     if (
       f.discount_starts_at &&
@@ -697,11 +704,24 @@ export default function AdminProducts() {
       if (!colorNames.has(color)) {
         return `رنگ «${color}» در بخش رنگ‌ها تعریف نشده است.`;
       }
-      if (!Number.isFinite(v.stock) || v.stock < 0 || !Number.isInteger(v.stock)) {
+      const stock = parseIntegerInput(v.stock);
+      if (stock === null) {
+        return `موجودی سایز «${size}» رنگ «${color}» را وارد کنید.`;
+      }
+      if (Number.isNaN(stock) || stock < 0) {
         return `موجودی سایز «${size}» رنگ «${color}» باید عدد صحیح نامنفی باشد.`;
       }
-      if (v.id && v.stock < Number(v.reserved_stock ?? 0)) {
+      if (v.id && stock < Number(v.reserved_stock ?? 0)) {
         return `موجودی سایز «${size}» رنگ «${color}» نمی‌تواند کمتر از مقدار رزروشده (${v.reserved_stock ?? 0}) باشد.`;
+      }
+      const priceModifier = parseIntegerInput(v.price_modifier);
+      if (priceModifier !== null) {
+        if (Number.isNaN(priceModifier)) {
+          return `تغییر قیمت سایز «${size}» رنگ «${color}» باید عدد صحیح باشد.`;
+        }
+        if (basePrice + priceModifier < 0) {
+          return `قیمت نهایی سایز «${size}» رنگ «${color}» نمی‌تواند منفی باشد.`;
+        }
       }
       const pair = `${color.toLowerCase()}::${size}`;
       if (pairs.has(pair)) {
@@ -734,16 +754,27 @@ export default function AdminProducts() {
     fd.append("category", String(f.category));
     fd.append("brand", String(f.brand));
     fd.append("gender", f.gender);
-    fd.append("base_price", String(Math.floor(f.base_price || 0)));
+    fd.append("base_price", String(parseIntegerInput(f.base_price) ?? 0));
     fd.append("status", targetStatus);
     const selectedSections = new Set(f.placements.map((pl) => pl.section));
     fd.append("is_featured", selectedSections.has("editor_pick") ? "1" : "0");
     fd.append("is_bestseller", selectedSections.has("bestsellers") ? "1" : "0");
     fd.append("is_new", selectedSections.has("newest") ? "1" : "0");
-    fd.append("discount_percent", String(Math.floor(f.discount_percent || 0)));
+    fd.append(
+      "discount_percent",
+      String(parseIntegerInput(f.discount_percent) ?? 0)
+    );
     fd.append("discount_starts_at", toIsoOrEmpty(f.discount_starts_at));
     fd.append("discount_ends_at", toIsoOrEmpty(f.discount_ends_at));
-    fd.append("placements", JSON.stringify(f.placements));
+    fd.append(
+      "placements",
+      JSON.stringify(
+        f.placements.map((pl) => ({
+          section: pl.section,
+          sort_order: parseIntegerInput(pl.sort_order) ?? 0,
+        }))
+      )
+    );
 
     const colorHexByName = new Map(
       f.colors.map((c) => [c.name.trim(), normalizeHex(c.hex) || "#CCCCCC"])
@@ -757,8 +788,8 @@ export default function AdminProducts() {
         color_hex: colorHexByName.get(color) || normalizeHex(v.color_hex) || "#CCCCCC",
         size: v.size.trim(),
         sku: v.sku.trim(),
-        stock: Math.max(0, Math.floor(Number(v.stock) || 0)),
-        price_modifier: Math.floor(Number(v.price_modifier) || 0),
+        stock: Math.max(0, parseIntegerInput(v.stock) ?? 0),
+        price_modifier: parseIntegerInput(v.price_modifier) ?? 0,
         is_active: v.is_active !== false,
         image: v.image,
         imageRemoved: !!v.imageRemoved,
@@ -1012,32 +1043,20 @@ export default function AdminProducts() {
             <div className="kp-admin-grid kp-admin-grid-4">
               <label className="kp-admin-field">
                 <span className="kp-admin-label">قیمت پایه (تومان) *</span>
-                <input
-                  type="number"
-                  min={0}
-                  className="kp-admin-input"
-                  dir="ltr"
+                <NumberInput
                   value={form.base_price}
-                  onChange={(e) =>
-                    setField("base_price", Math.max(0, Number(e.target.value) || 0))
-                  }
+                  onValueChange={(v) => setField("base_price", v)}
+                  placeholder=""
                 />
               </label>
               <label className="kp-admin-field">
                 <span className="kp-admin-label">درصد تخفیف محصول</span>
-                <input
-                  type="number"
+                <NumberInput
                   min={0}
                   max={100}
-                  className="kp-admin-input"
-                  dir="ltr"
                   value={form.discount_percent}
-                  onChange={(e) =>
-                    setField(
-                      "discount_percent",
-                      Math.min(100, Math.max(0, Number(e.target.value) || 0))
-                    )
-                  }
+                  onValueChange={(v) => setField("discount_percent", v)}
+                  placeholder=""
                 />
               </label>
               <label className="kp-admin-field">
@@ -1065,9 +1084,9 @@ export default function AdminProducts() {
                 />
               </label>
             </div>
-            {form.discount_percent > 0 && (
+            {(parseIntegerInput(form.discount_percent) ?? 0) > 0 && (
               <p className="kp-admin-hint">
-                تخفیف {form.discount_percent}٪ در صورت فعال بودن بازه زمانی روی
+                تخفیف {parseIntegerInput(form.discount_percent)}٪ در صورت فعال بودن بازه زمانی روی
                 قیمت نهایی همه واریانت‌ها و بخش «محصولات تخفیف‌دار» اعمال می‌شود.
               </p>
             )}
@@ -1426,35 +1445,24 @@ export default function AdminProducts() {
                             ? ` (رزرو: ${v.reserved_stock})`
                             : ""}
                         </span>
-                        <input
-                          type="number"
+                        <NumberInput
                           min={0}
-                          className="kp-admin-input"
-                          dir="ltr"
                           value={v.stock}
-                          onChange={(e) =>
-                            setVariantField(
-                              v.key,
-                              "stock",
-                              Math.max(0, Math.floor(Number(e.target.value) || 0))
-                            )
+                          onValueChange={(value) =>
+                            setVariantField(v.key, "stock", value)
                           }
+                          placeholder=""
                         />
                       </label>
                       <label className="kp-admin-cell">
                         <span className="kp-admin-cell-label">تغییر قیمت</span>
-                        <input
-                          type="number"
-                          className="kp-admin-input"
-                          dir="ltr"
-                          value={v.price_modifier ?? 0}
-                          onChange={(e) =>
-                            setVariantField(
-                              v.key,
-                              "price_modifier",
-                              Math.floor(Number(e.target.value) || 0)
-                            )
+                        <NumberInput
+                          allowNegative
+                          value={v.price_modifier ?? ""}
+                          onValueChange={(value) =>
+                            setVariantField(v.key, "price_modifier", value)
                           }
+                          placeholder=""
                         />
                       </label>
                       <label className="kp-admin-checkbox-cell">
@@ -1517,18 +1525,13 @@ export default function AdminProducts() {
                     {checked && section.manual && (
                       <label className="kp-admin-placement-order">
                         <span>ترتیب دستی:</span>
-                        <input
-                          type="number"
+                        <NumberInput
                           min={0}
-                          className="kp-admin-input"
-                          dir="ltr"
-                          value={placement?.sort_order ?? 0}
-                          onChange={(e) =>
-                            setPlacementOrder(
-                              section.key,
-                              Number(e.target.value) || 0
-                            )
+                          value={placement?.sort_order ?? ""}
+                          onValueChange={(value) =>
+                            setPlacementOrder(section.key, value)
                           }
+                          placeholder=""
                         />
                       </label>
                     )}

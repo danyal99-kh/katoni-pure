@@ -39,6 +39,11 @@ class BannerAdmin(admin.ModelAdmin):
                     "display_title",
                     "description",
                     "button_text",
+                    "destination_type",
+                    "destination_page",
+                    "destination_category",
+                    "destination_product",
+                    "destination_brand",
                     "link_url",
                 )
             },

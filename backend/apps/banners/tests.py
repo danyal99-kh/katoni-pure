@@ -294,6 +294,88 @@ class BannerAdminAPITests(BannerTestBase):
         public = self.client.get("/api/banners/active/")
         self.assertEqual([s["id"] for s in public.data["banners"][0]["slides"]], [second_id])
 
+    def test_admin_banner_smart_destination_resolution_and_legacy_links(self):
+        from apps.catalog.models import Brand, Category, Product
+
+        category = Category.objects.create(name="دسته بنر", slug="banner-category", is_active=True)
+        brand = Brand.objects.create(name="برند بنر", slug="banner-brand", is_active=True)
+        product = Product.objects.create(
+            name="محصول بنر",
+            slug="banner-product",
+            description="توضیح",
+            category=category,
+            brand=brand,
+            gender="unisex",
+            base_price=500_000,
+            status="published",
+        )
+
+        category_payload = self._multipart_payload(placement="PROMO_LEFT")
+        category_payload.pop("link_url", None)
+        category_payload.update({
+            "destination_type": "category",
+            "destination_category": category.id,
+        })
+        created = self.admin_client.post(
+            "/api/admin/banners/", category_payload, format="multipart"
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        result = created.data["result"]
+        self.assertEqual(result["destination_type"], "category")
+        self.assertEqual(result["destination_category"], category.id)
+        self.assertEqual(result["link_url"], "/categories/banner-category")
+        banner_id = result["id"]
+
+        product_patch = self.admin_client.patch(
+            f"/api/admin/banners/{banner_id}/",
+            {"destination_type": "product", "destination_product": product.id},
+            format="json",
+        )
+        self.assertEqual(product_patch.status_code, status.HTTP_200_OK, product_patch.data)
+        self.assertEqual(product_patch.data["result"]["link_url"], "/products/banner-product")
+
+        brand_patch = self.admin_client.patch(
+            f"/api/admin/banners/{banner_id}/",
+            {"destination_type": "brand", "destination_brand": brand.id},
+            format="json",
+        )
+        self.assertEqual(brand_patch.status_code, status.HTTP_200_OK, brand_patch.data)
+        self.assertEqual(brand_patch.data["result"]["link_url"], "/shop?brand=banner-brand")
+
+        page_patch = self.admin_client.patch(
+            f"/api/admin/banners/{banner_id}/",
+            {"destination_type": "page", "destination_page": "about"},
+            format="json",
+        )
+        self.assertEqual(page_patch.status_code, status.HTTP_200_OK, page_patch.data)
+        self.assertEqual(page_patch.data["result"]["link_url"], "/about")
+
+        bad_page = self.admin_client.patch(
+            f"/api/admin/banners/{banner_id}/",
+            {"destination_type": "page", "destination_page": "../etc"},
+            format="json",
+        )
+        self.assertEqual(bad_page.status_code, status.HTTP_400_BAD_REQUEST)
+
+        bad_product = self.admin_client.patch(
+            f"/api/admin/banners/{banner_id}/",
+            {"destination_type": "product", "destination_product": 999999},
+            format="json",
+        )
+        self.assertEqual(bad_product.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # لینک خارجی قدیمی بدون ارسال فیلد مقصد باید بدون تغییر حفظ شود.
+        legacy_payload = self._multipart_payload(
+            title="بنر خارجی", placement="PROMO_RIGHT", link_url="https://example.com/landing"
+        )
+        legacy_payload.pop("destination_type", None)
+        legacy = self.admin_client.post(
+            "/api/admin/banners/", legacy_payload, format="multipart"
+        )
+        self.assertEqual(legacy.status_code, status.HTTP_201_CREATED, legacy.data)
+        self.assertEqual(legacy.data["result"]["destination_type"], "custom")
+        self.assertEqual(legacy.data["result"]["link_url"], "https://example.com/landing")
+
     def test_admin_slide_interval_defaults_validates_and_syncs_placement(self):
         first = self.admin_client.post(
             "/api/admin/banners/",

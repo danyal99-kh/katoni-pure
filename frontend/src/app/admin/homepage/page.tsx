@@ -14,13 +14,17 @@ import {
   type AdminProduct,
 } from "@/lib/api/admin";
 import { parseApiError } from "@/lib/api-errors";
+import NumberInput, {
+  parseIntegerInput,
+  toInputValue,
+} from "@/components/admin/NumberInput";
 
 type SectionForm = {
   title: string;
   subtitle: string;
   is_active: boolean;
-  display_limit: number;
-  sort_order: number;
+  display_limit: string;
+  sort_order: string;
   show_view_all: boolean;
 };
 
@@ -39,11 +43,11 @@ export default function AdminHomepagePage() {
   const [selectedKey, setSelectedKey] = useState("");
   const [section, setSection] = useState<AdminHomeSection | null>(null);
   const [products, setProducts] = useState<AdminHomeSectionProduct[]>([]);
-  const [orders, setOrders] = useState<Record<number, number>>({});
+  const [orders, setOrders] = useState<Record<number, string>>({});
   const [form, setForm] = useState<SectionForm | null>(null);
   const [allProducts, setAllProducts] = useState<AdminProduct[]>([]);
   const [addProductId, setAddProductId] = useState("");
-  const [addOrder, setAddOrder] = useState(0);
+  const [addOrder, setAddOrder] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
@@ -94,17 +98,17 @@ export default function AdminHomepagePage() {
         title: data.section.title,
         subtitle: data.section.subtitle,
         is_active: data.section.is_active,
-        display_limit: data.section.display_limit,
-        sort_order: data.section.sort_order,
+        display_limit: toInputValue(data.section.display_limit),
+        sort_order: toInputValue(data.section.sort_order),
         show_view_all: data.section.show_view_all,
       });
-      const nextOrders: Record<number, number> = {};
+      const nextOrders: Record<number, string> = {};
       data.products.forEach((p, idx) => {
-        nextOrders[p.id] = idx + 1;
+        nextOrders[p.id] = String(idx + 1);
       });
       setOrders(nextOrders);
       setAddProductId("");
-      setAddOrder(data.products.length + 1);
+      setAddOrder("");
     } catch (e) {
       fail(e);
     } finally {
@@ -133,8 +137,18 @@ export default function AdminHomepagePage() {
       setError("عنوان بخش الزامی است.");
       return;
     }
-    if (form.display_limit < 1 || form.display_limit > 50) {
+    const displayLimit = parseIntegerInput(form.display_limit);
+    if (displayLimit === null) {
+      setError("تعداد نمایش الزامی است.");
+      return;
+    }
+    if (Number.isNaN(displayLimit) || displayLimit < 1 || displayLimit > 50) {
       setError("تعداد نمایش باید بین ۱ تا ۵۰ باشد.");
+      return;
+    }
+    const sortOrder = parseIntegerInput(form.sort_order);
+    if (sortOrder !== null && (Number.isNaN(sortOrder) || sortOrder < 0)) {
+      setError("ترتیب بخش باید عدد صحیح نامنفی باشد.");
       return;
     }
     setBusy(true);
@@ -145,8 +159,8 @@ export default function AdminHomepagePage() {
         title: form.title.trim(),
         subtitle: form.subtitle.trim(),
         is_active: form.is_active,
-        display_limit: form.display_limit,
-        sort_order: form.sort_order,
+        display_limit: displayLimit,
+        sort_order: sortOrder ?? 0,
         show_view_all: form.show_view_all,
       });
       setSuccess("تنظیمات بخش ذخیره شد.");
@@ -181,10 +195,19 @@ export default function AdminHomepagePage() {
 
   const saveOrder = async () => {
     if (!section) return;
-    const items = products.map((p, idx) => ({
-      product_id: p.id,
-      sort_order: Math.max(0, Math.floor(orders[p.id] ?? idx + 1)),
-    }));
+    const items: { product_id: number; sort_order: number }[] = [];
+    for (const p of products) {
+      const order = parseIntegerInput(orders[p.id]);
+      if (order === null) {
+        setError("ترتیب نمایش همه محصولات را وارد کنید.");
+        return;
+      }
+      if (Number.isNaN(order) || order < 0) {
+        setError("ترتیب نمایش باید عدد صحیح نامنفی باشد.");
+        return;
+      }
+      items.push({ product_id: p.id, sort_order: order });
+    }
     const unique = new Set(items.map((i) => i.sort_order));
     if (unique.size !== items.length) {
       setError("ترتیب نمایش هر محصول باید یکتا باشد.");
@@ -231,15 +254,20 @@ export default function AdminHomepagePage() {
       setError("محصول مورد نظر را انتخاب کنید.");
       return;
     }
+    let sortOrder = 0;
+    if (isManual) {
+      const parsedOrder = parseIntegerInput(addOrder);
+      if (parsedOrder !== null && (Number.isNaN(parsedOrder) || parsedOrder < 0)) {
+        setError("ترتیب نمایش باید عدد صحیح نامنفی باشد.");
+        return;
+      }
+      sortOrder = parsedOrder ?? 0;
+    }
     setBusy(true);
     setError("");
     setSuccess("");
     try {
-      await addAdminHomeSectionProduct(
-        section.key,
-        id,
-        isManual ? Math.max(0, Math.floor(addOrder) || 0) : 0
-      );
+      await addAdminHomeSectionProduct(section.key, id, sortOrder);
       setSuccess("محصول به این بخش اضافه شد.");
       await loadSections();
       await loadSection(section.key);
@@ -359,35 +387,25 @@ export default function AdminHomepagePage() {
                   </label>
                   <label className="kp-admin-field">
                     <span className="kp-admin-label">تعداد نمایش (سقف)</span>
-                    <input
-                      type="number"
+                    <NumberInput
                       min={1}
                       max={50}
-                      dir="ltr"
-                      className="kp-admin-input"
                       value={form.display_limit}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          display_limit: Number(e.target.value) || 1,
-                        })
+                      onValueChange={(value) =>
+                        setForm({ ...form, display_limit: value })
                       }
+                      placeholder=""
                     />
                   </label>
                   <label className="kp-admin-field">
                     <span className="kp-admin-label">ترتیب بخش در صفحه اصلی</span>
-                    <input
-                      type="number"
+                    <NumberInput
                       min={0}
-                      dir="ltr"
-                      className="kp-admin-input"
                       value={form.sort_order}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          sort_order: Math.max(0, Number(e.target.value) || 0),
-                        })
+                      onValueChange={(value) =>
+                        setForm({ ...form, sort_order: value })
                       }
+                      placeholder=""
                     />
                   </label>
                 </div>
@@ -522,18 +540,17 @@ export default function AdminHomepagePage() {
                             </td>
                             {isManual && (
                               <td>
-                                <input
-                                  type="number"
+                                <NumberInput
                                   min={0}
-                                  dir="ltr"
                                   className="kp-admin-input !w-20 !min-h-[34px] !px-2 !py-1"
-                                  value={orders[p.id] ?? 0}
-                                  onChange={(e) =>
+                                  value={orders[p.id] ?? ""}
+                                  onValueChange={(value) =>
                                     setOrders({
                                       ...orders,
-                                      [p.id]: Math.max(0, Number(e.target.value) || 0),
+                                      [p.id]: value,
                                     })
                                   }
+                                  placeholder=""
                                 />
                               </td>
                             )}
@@ -576,15 +593,11 @@ export default function AdminHomepagePage() {
                   {isManual && (
                     <label className="kp-admin-field">
                       <span className="kp-admin-label">ترتیب نمایش</span>
-                      <input
-                        type="number"
+                      <NumberInput
                         min={0}
-                        dir="ltr"
-                        className="kp-admin-input"
                         value={addOrder}
-                        onChange={(e) =>
-                          setAddOrder(Math.max(0, Number(e.target.value) || 0))
-                        }
+                        onValueChange={setAddOrder}
+                        placeholder=""
                       />
                     </label>
                   )}
