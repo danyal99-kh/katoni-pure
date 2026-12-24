@@ -10,9 +10,9 @@ import { getStoreSettings } from "@/lib/server/catalog";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: 'درباره ما',
+  title: 'درباره کتونی پیور (KATONI PURE)',
   description:
-    'آشنایی با KATONI PURE، فروشگاه اینترنتی تخصصی کفش\u200cهای ورزشی و بسکتبال؛ حوزه فعالیت، ارزش\u200cها و اهداف ما.',
+    'آشنایی با کتونی پیور (KATONI PURE)، فروشگاه اینترنتی تخصصی کفش\u200cهای ورزشی و بسکتبال؛ حوزه فعالیت، ارزش\u200cها و اهداف ما.',
   path: '/about',
 });
 

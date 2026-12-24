@@ -501,6 +501,12 @@ export type StoreSettings = {
   size_guide_content: string;
   size_chart: Array<{ size: string; foot_length_cm: string; note: string }>;
   faq_items: Array<{ question: string; answer: string }>;
+  card_payment_enabled: boolean;
+  card_payment_account_name: string;
+  card_payment_bank_name: string;
+  card_payment_card_number: string;
+  card_payment_instructions: string;
+  card_payment_available?: boolean;
 };
 
 export async function fetchAdminSettings(): Promise<StoreSettings> {
@@ -764,4 +770,166 @@ export async function patchAdminBanner(
 
 export async function deleteAdminBanner(id: number): Promise<void> {
   await api.delete(`/admin/banners/${id}/`);
+}
+
+/* ==================== ADMIN CARD-TO-CARD PAYMENTS ==================== */
+
+export type AdminCardPayment = {
+  id: number;
+  payment_code: string;
+  status: "awaiting_payment" | "pending_review" | "approved" | "rejected" | "cancelled";
+  status_label: string;
+  expected_amount: number;
+  paid_amount: number | null;
+  amount_mismatch: boolean;
+  tracking_code: string;
+  paid_at: string | null;
+  submitted_at: string | null;
+  rejection_reason: string;
+  reviewed_at: string | null;
+  reviewed_by_name?: string | null;
+  reviewed_by_mobile?: string | null;
+  has_receipt: boolean;
+  is_active: boolean;
+  customer_name: string;
+  customer_mobile: string;
+  customer_type: "user" | "guest";
+  order_number?: string;
+  order_id?: number;
+  user_id?: number | null;
+  order: {
+    id: number;
+    order_number: string;
+    status: string;
+    status_label: string;
+    payment_status: string;
+    payment_status_label: string;
+    inventory_state?: string;
+    total_amount: number;
+    subtotal: number;
+    shipping_cost: number;
+    discount_amount: number;
+    guest_name: string;
+    guest_mobile: string;
+    guest_province: string;
+    guest_city: string;
+    guest_address: string;
+    guest_postal_code: string;
+    user_mobile?: string | null;
+    user_name?: string | null;
+    user_email?: string | null;
+    cancellation_reason?: string;
+    admin_note?: string;
+    created_at: string;
+    paid_at: string | null;
+    items: Array<{
+      id: number;
+      product_name_snapshot: string;
+      color: string;
+      size: string;
+      quantity: number;
+      unit_price: number;
+      total_price: number;
+    }>;
+  };
+  status_history?: Array<{
+    id: number;
+    from_status: string;
+    from_status_label?: string;
+    to_status: string;
+    to_status_label?: string;
+    note: string;
+    changed_by_name?: string | null;
+    created_at: string;
+  }>;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AdminCardPaymentTabCounts = {
+  all: number;
+  pending_review: number;
+  approved: number;
+  rejected: number;
+  awaiting_payment: number;
+  cancelled: number;
+};
+
+export type AdminCardPaymentListResponse = AdminPaginated<AdminCardPayment> & {
+  success: boolean;
+  total_all: number;
+  tab_counts: AdminCardPaymentTabCounts;
+};
+
+export type AdminCardPaymentFilters = {
+  status?: string;
+  q?: string;
+  date_from?: string;
+  date_to?: string;
+  amount_mismatch?: string;
+  page?: number;
+  page_size?: number;
+};
+
+export async function fetchAdminCardPayments(
+  params?: AdminCardPaymentFilters
+): Promise<AdminCardPaymentListResponse> {
+  const sp = new URLSearchParams();
+  if (params?.status && params.status !== "all") sp.set("status", params.status);
+  if (params?.q?.trim()) sp.set("q", params.q.trim());
+  if (params?.date_from) sp.set("date_from", params.date_from);
+  if (params?.date_to) sp.set("date_to", params.date_to);
+  if (params?.amount_mismatch) sp.set("amount_mismatch", params.amount_mismatch);
+  if (params?.page) sp.set("page", String(params.page));
+  if (params?.page_size) sp.set("page_size", String(params.page_size));
+  const query = sp.toString();
+  const { data } = await api.get<AdminCardPaymentListResponse>(
+    `/admin/card-payments/${query ? `?${query}` : ""}`
+  );
+  return data;
+}
+
+export async function fetchAdminCardPaymentDetail(
+  id: number
+): Promise<AdminCardPayment> {
+  const { data } = await api.get<{ success: boolean; result: AdminCardPayment }>(
+    `/admin/card-payments/${id}/`
+  );
+  return data.result;
+}
+
+export async function approveAdminCardPayment(
+  id: number,
+  note?: string
+): Promise<{ success: boolean; changed: boolean; result: AdminCardPayment; message: string }> {
+  const { data } = await api.post<{
+    success: boolean;
+    changed: boolean;
+    result: AdminCardPayment;
+    message: string;
+  }>(`/admin/card-payments/${id}/approve/`, { note: note || "" });
+  return data;
+}
+
+export async function rejectAdminCardPayment(
+  id: number,
+  reason: string
+): Promise<{ success: boolean; changed: boolean; result: AdminCardPayment; message: string }> {
+  const { data } = await api.post<{
+    success: boolean;
+    changed: boolean;
+    result: AdminCardPayment;
+    message: string;
+  }>(`/admin/card-payments/${id}/reject/`, { reason });
+  return data;
+}
+
+export async function fetchAdminCardPaymentReceiptBlob(
+  id: number
+): Promise<Blob> {
+  const { data } = await api.get<Blob>(
+    `/admin/card-payments/${id}/receipt/`,
+    { responseType: "blob" }
+  );
+  return data;
 }

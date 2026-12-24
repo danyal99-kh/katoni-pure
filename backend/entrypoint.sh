@@ -10,7 +10,7 @@ if [ "${SKIP_ENTRYPOINT_SETUP:-false}" != "true" ]; then
   fi
 
   echo "Collecting static files..."
-  mkdir -p /app/staticfiles /app/media
+  mkdir -p /app/staticfiles /app/media /app/private_media
   python manage.py collectstatic --noinput
 
   if [ "$(printf '%s' "${CREATE_SUPERUSER:-false}" | tr '[:upper:]' '[:lower:]')" = "true" ]; then

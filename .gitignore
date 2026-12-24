@@ -33,6 +33,7 @@ venv/
 
 *.sqlite3
 backend/media/*
+backend/private_media/
 backend/staticfiles/*
 
 # Backups / database dumps

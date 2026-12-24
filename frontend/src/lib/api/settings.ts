@@ -1,5 +1,13 @@
 import api from "../api";
 
+export type CardPaymentPublicInfo = {
+  enabled: boolean;
+  account_name: string;
+  bank_name: string;
+  card_number: string;
+  instructions: string;
+};
+
 export type PublicStoreSettings = {
   store_name: string;
   phone: string;
@@ -22,6 +30,7 @@ export type PublicStoreSettings = {
   size_guide_content?: string;
   size_chart?: Array<{ size: string; foot_length_cm: string; note?: string }>;
   faq_items?: Array<{ question: string; answer: string }>;
+  card_payment?: CardPaymentPublicInfo;
 };
 
 export async function fetchStoreSettings(): Promise<PublicStoreSettings> {
@@ -29,4 +38,12 @@ export async function fetchStoreSettings(): Promise<PublicStoreSettings> {
     "/store/settings/"
   );
   return data.settings;
+}
+
+export async function fetchCardPaymentSettings(): Promise<CardPaymentPublicInfo> {
+  const { data } = await api.get<{
+    success: boolean;
+    card_payment: CardPaymentPublicInfo;
+  }>("/payments/card/settings/");
+  return data.card_payment;
 }

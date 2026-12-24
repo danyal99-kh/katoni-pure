@@ -205,7 +205,7 @@ export function AboutPage({ settings }: { settings: PublicStoreSettings | null }
   return (
     <InfoShell
       breadcrumb="درباره ما"
-      title="درباره KATONI PURE"
+      title="درباره کتونی پیور (KATONI PURE)"
       subtitle="آشنایی با فروشگاه، حوزه فعالیت، ارزش‌ها و اهداف ما"
     >
       <div className="info-hero-card">
@@ -213,14 +213,14 @@ export function AboutPage({ settings }: { settings: PublicStoreSettings | null }
           <p className="info-eyebrow">MOVE BEYOND LIMITS</p>
           <h2>قدرت در هر قدم؛ انتخابی مطمئن برای ورزش و زندگی</h2>
           <p>
-            کاتونی پیور با تمرکز بر کفش‌های ورزشی باکیفیت و تجربه‌ای شفاف از خرید آنلاین، همراه
+            کتونی پیور با تمرکز بر کفش‌های ورزشی باکیفیت و تجربه‌ای شفاف از خرید آنلاین، همراه
             قدم‌های شما در انتخاب درست است.
           </p>
         </div>
         <div className="info-hero-stats">
           <div>
-            <strong>اصالت کالا</strong>
-            <span>تضمین کیفیت و مطابقت با مشخصات</span>
+            <strong>اطلاعات شفاف</strong>
+            <span>نمایش رنگ، سایز و موجودی واقعی</span>
           </div>
           <div>
             <strong>خرید شفاف</strong>
@@ -237,7 +237,7 @@ export function AboutPage({ settings }: { settings: PublicStoreSettings | null }
 
       <div className="info-card">
         <h2>
-          <Phone size={18} /> راه‌های ارتباطی
+          <Phone size={18} /> راه‌های تماس
         </h2>
         <p>
           برای مشاوره خرید، پیگیری سفارش یا هر پرسش دیگر از طریق راه‌های زیر با ما در ارتباط
@@ -326,8 +326,8 @@ export function ContactPage({ settings }: { settings: PublicStoreSettings | null
   return (
     <InfoShell
       breadcrumb="تماس با ما"
-      title="تماس با ما"
-      subtitle="در KATONI PURE خوشحال می‌شویم در کنار شما باشیم"
+      title="تماس با کتونی پیور (KATONI PURE)"
+      subtitle="در کتونی پیور (KATONI PURE) خوشحال می‌شویم در کنار شما باشیم"
     >
       {missingFields.length > 0 && (
         <div className="info-note info-note-warn">

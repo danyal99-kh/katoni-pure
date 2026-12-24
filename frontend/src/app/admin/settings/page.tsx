@@ -36,6 +36,11 @@ const EMPTY: SettingsForm = {
   size_guide_content: "",
   size_chart: [],
   faq_items: [],
+  card_payment_enabled: false,
+  card_payment_account_name: "",
+  card_payment_bank_name: "",
+  card_payment_card_number: "",
+  card_payment_instructions: "",
 };
 
 const box = "kp-admin-input";
@@ -106,7 +111,7 @@ export default function AdminSettings() {
       .finally(() => setLoading(false));
   }, []);
 
-  const set = (key: keyof SettingsForm, value: string | number) =>
+  const set = (key: keyof SettingsForm, value: string | number | boolean) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
   const setFaq = (index: number, field: "question" | "answer", value: string) =>
@@ -162,6 +167,29 @@ export default function AdminSettings() {
       setError("سقف ارسال رایگان باید عدد صحیح نامنفی باشد.");
       return;
     }
+    const normalizedCardNumber = form.card_payment_card_number
+      .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+      .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+      .replace(/[\s-]/g, "");
+    if (form.card_payment_enabled) {
+      if (
+        !form.card_payment_account_name.trim() ||
+        !form.card_payment_bank_name.trim()
+      ) {
+        setError("برای فعال‌سازی پرداخت کارت‌به‌کارت، نام صاحب حساب و نام بانک الزامی است.");
+        return;
+      }
+      if (!/^\d{16}$/.test(normalizedCardNumber)) {
+        setError("شماره کارت باید ۱۶ رقم باشد.");
+        return;
+      }
+    } else if (
+      form.card_payment_card_number.trim() &&
+      !/^\d{16}$/.test(normalizedCardNumber)
+    ) {
+      setError("شماره کارت باید ۱۶ رقم باشد.");
+      return;
+    }
     setSaving(true);
     try {
       const cleanedFaq = form.faq_items.filter(
@@ -172,6 +200,7 @@ export default function AdminSettings() {
       );
       const updated = await updateAdminSettings({
         ...form,
+        card_payment_card_number: normalizedCardNumber,
         size_chart: cleanedChart,
         faq_items: cleanedFaq,
         shipping_cost: shippingCost ?? 0,
@@ -367,6 +396,80 @@ export default function AdminSettings() {
               placeholder="در صورت خالی بودن، اطلاعاتی به‌عنوان روش ارسال منتشر نمی‌شود."
               value={form.shipping_methods}
               onChange={(e) => set("shipping_methods", e.target.value)}
+            />
+          </label>
+        </div>
+      </section>
+
+      <section className="kp-admin-card space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="kp-admin-section-title !mb-0 !text-[#4DA3FF]">پرداخت کارت‌به‌کارت</h2>
+            <p className="kp-admin-hint mt-1">
+              در صورت فعال‌سازی، روش پرداخت کارت‌به‌کارت با اطلاعات زیر در صفحه پرداخت سایت نمایش
+              داده می‌شود و تایید رسید فقط از پنل مدیریت انجام می‌شود.
+            </p>
+          </div>
+          <span
+            className={`kp-admin-badge ${
+              form.card_payment_enabled ? "is-success" : "is-muted"
+            }`}
+          >
+            {form.card_payment_enabled ? "فعال" : "غیرفعال"}
+          </span>
+        </div>
+        <label className="kp-admin-toggle">
+          <input
+            type="checkbox"
+            checked={form.card_payment_enabled}
+            onChange={(e) => set("card_payment_enabled", e.target.checked)}
+          />
+          <span>
+            <b>پرداخت کارت‌به‌کارت فعال باشد</b>
+            <small>
+              مشتری می‌تواند پس از واریز، مبلغ و تصویر رسید را ثبت کند؛ سفارش پس از تایید مدیر
+              پرداخت‌شده می‌شود.
+            </small>
+          </span>
+        </label>
+        <div className="kp-admin-grid kp-admin-grid-2">
+          <label className="kp-admin-field">
+            <span className="kp-admin-label">نام صاحب حساب</span>
+            <input
+              className={box}
+              placeholder="مثلاً نام و نام خانوادگی صاحب کارت"
+              value={form.card_payment_account_name}
+              onChange={(e) => set("card_payment_account_name", e.target.value)}
+            />
+          </label>
+          <label className="kp-admin-field">
+            <span className="kp-admin-label">نام بانک</span>
+            <input
+              className={box}
+              placeholder="مثلاً بانک ملت"
+              value={form.card_payment_bank_name}
+              onChange={(e) => set("card_payment_bank_name", e.target.value)}
+            />
+          </label>
+          <label className="kp-admin-field md:col-span-2">
+            <span className="kp-admin-label">شماره کارت (۱۶ رقم)</span>
+            <input
+              className={box}
+              dir="ltr"
+              inputMode="numeric"
+              placeholder="6104337812345678"
+              value={form.card_payment_card_number}
+              onChange={(e) => set("card_payment_card_number", e.target.value)}
+            />
+          </label>
+          <label className="kp-admin-field md:col-span-2">
+            <span className="kp-admin-label">راهنمای پرداخت برای مشتری (اختیاری)</span>
+            <textarea
+              className={box}
+              rows={3}
+              placeholder="مثلاً لطفاً مبلغ دقیق سفارش را واریز و تصویر رسید را بارگذاری کنید."
+              value={form.card_payment_instructions}
+              onChange={(e) => set("card_payment_instructions", e.target.value)}
             />
           </label>
         </div>

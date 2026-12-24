@@ -1,40 +1,78 @@
 import type { Metadata } from "next";
 import Storefront from "@/components/Storefront";
-import { buildPageMetadata } from "@/lib/seo";
+import {
+  HOME_PAGE_DESCRIPTION,
+  HOME_PAGE_TITLE,
+  buildPageMetadata,
+} from "@/lib/seo";
 import { getHomeInitialData, getStoreSettings } from "@/lib/server/catalog";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "KATONI PURE | فروشگاه اینترنتی کفش ورزشی و کتونی بسکتبال",
-  description:
-    "KATONI PURE؛ فروشگاه اینترنتی تخصصی کفش ورزشی، کفش بسکتبال، رانینگ، تمرینی و کتونی اسپرت. خرید آنلاین با ضمانت اصالت و راهنمای انتخاب سایز — MOVE BEYOND LIMITS.",
+  title: HOME_PAGE_TITLE,
+  description: HOME_PAGE_DESCRIPTION,
   path: "/",
   absoluteTitle: true,
   keywords: [
     "KATONI PURE",
     "کتونی پیور",
-    "کتونی پور",
-    "Katoni Pure Shoes",
     "خرید کفش ورزشی",
     "خرید کتونی ورزشی",
-    "کتونی اسپرت",
     "کفش بسکتبال",
-    "کفش رانینگ",
-    "کفش تمرینی",
+    "کتونی بسکتبال",
   ],
 });
+
+const normalizeBrandCopy = (value?: string | null) =>
+  String(value || "").replace(/کاتونی\s*پیور/g, "کتونی پیور");
 
 export default async function HomePage() {
   const [homeData, settings] = await Promise.all([
     getHomeInitialData(),
     getStoreSettings(),
   ]);
+  const normalizedHomeData = homeData
+    ? {
+        ...homeData,
+        sections: homeData.sections.map((section) => ({
+          ...section,
+          title: normalizeBrandCopy(section.title),
+          subtitle: normalizeBrandCopy(section.subtitle),
+        })),
+        banners: homeData.banners.map((banner) => ({
+          ...banner,
+          title: normalizeBrandCopy(banner.title),
+          display_title: banner.display_title
+            ? normalizeBrandCopy(banner.display_title)
+            : banner.display_title,
+          description: banner.description
+            ? normalizeBrandCopy(banner.description)
+            : banner.description,
+          button_text: banner.button_text
+            ? normalizeBrandCopy(banner.button_text)
+            : banner.button_text,
+          slides: banner.slides?.map((slide) => ({
+            ...slide,
+            title: normalizeBrandCopy(slide.title),
+            display_title: slide.display_title
+              ? normalizeBrandCopy(slide.display_title)
+              : slide.display_title,
+            description: slide.description
+              ? normalizeBrandCopy(slide.description)
+              : slide.description,
+            button_text: slide.button_text
+              ? normalizeBrandCopy(slide.button_text)
+              : slide.button_text,
+          })),
+        })),
+      }
+    : homeData;
   return (
     <Storefront
-      initialHome={homeData}
+      initialHome={normalizedHomeData}
       initialSettings={settings}
-      initialCategories={homeData?.categories ?? undefined}
+      initialCategories={normalizedHomeData?.categories ?? undefined}
     />
   );
 }

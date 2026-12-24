@@ -225,6 +225,9 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# Private storage for sensitive uploads (card-to-card receipts). Never mounted
+# under the public Nginx /media/ location.
+PRIVATE_MEDIA_ROOT = Path(env("PRIVATE_MEDIA_ROOT", default=str(BASE_DIR / "private_media")))
 
 # Default primary key field type
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -253,6 +256,7 @@ REST_FRAMEWORK = {
         "payment": "30/min",
         "discount": "30/min",
         "favorite": "120/min",
+        "card_payment": "30/min",
     },
 }
 
@@ -264,6 +268,7 @@ if TESTING:
         "payment": "100000/min",
         "discount": "100000/min",
         "favorite": "100000/min",
+        "card_payment": "100000/min",
     }
 
 # Redis (cache, Channels, Django Q)

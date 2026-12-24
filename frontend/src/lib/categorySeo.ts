@@ -39,7 +39,7 @@ const CURATED: CuratedCategory[] = [
     keywords: ["بسکتبال", "basketball", "basket ball"],
     metaTitle: "خرید کفش بسکتبال حرفه‌ای و کتونی بسکتبال",
     metaDescription:
-      "خرید کفش بسکتبال و کتونی بسکتبال مردانه و یونیسکس از KATONI PURE؛ بررسی مدل‌ها، رنگ‌ها و سایزهای موجود با ضمانت اصالت و راهنمای انتخاب.",
+      "خرید کفش بسکتبال و کتونی بسکتبال از کتونی پیور (KATONI PURE)؛ بررسی مدل‌ها، رنگ‌ها و سایزهای موجود و راهنمای انتخاب.",
     h1: "خرید کفش بسکتبال",
     introTitle: "کفش بسکتبال؛ پشتیبانی، کنترل و واکنش در زمین",
     introParagraph:
@@ -180,7 +180,7 @@ const CURATED: CuratedCategory[] = [
     keywords: ["ورزشی", "sport", "کتونی ورزشی"],
     metaTitle: "خرید کفش ورزشی و کتونی ورزشی",
     metaDescription:
-      "خرید کفش ورزشی و کتونی ورزشی از KATONI PURE؛ مرور مدل‌های موجود با رنگ‌ها و سایزهای واقعی، راهنمای انتخاب و ضمانت اصالت کالا.",
+      "خرید کفش ورزشی و کتونی ورزشی از کتونی پیور (KATONI PURE)؛ مرور مدل‌های موجود با رنگ‌ها و سایزهای واقعی و راهنمای انتخاب.",
     h1: "خرید کفش ورزشی",
     introTitle: "فروشگاه کفش ورزشی KATONI PURE",
     introParagraph:
@@ -210,7 +210,7 @@ const CURATED: CuratedCategory[] = [
 function descriptiveCategoryDescription(category: CategoryLike): string {
   const raw = cleanText(category.description);
   if (raw.length >= 12 && raw.length <= 190) return raw;
-  return `محصولات دسته‌بندی ${cleanText(category.name)} در فروشگاه اینترنتی KATONI PURE با مشخصات، رنگ‌ها و سایزهای واقعی.`;
+  return `محصولات دسته‌بندی ${cleanText(category.name)} در فروشگاه اینترنتی کتونی پیور (KATONI PURE) با مشخصات، رنگ‌ها و سایزهای واقعی.`;
 }
 
 export function getCategorySeoContent(category: CategoryLike): CategorySeoContent {

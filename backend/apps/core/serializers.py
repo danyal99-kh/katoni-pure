@@ -549,6 +549,14 @@ class SizeChartRowSerializer(serializers.Serializer):
     note = serializers.CharField(allow_blank=True)
 
 
+class CardPaymentSettingSerializer(serializers.Serializer):
+    enabled = serializers.BooleanField()
+    account_name = serializers.CharField(allow_blank=True)
+    bank_name = serializers.CharField(allow_blank=True)
+    card_number = serializers.CharField(allow_blank=True)
+    instructions = serializers.CharField(allow_blank=True)
+
+
 class StoreSettingSerializer(serializers.Serializer):
     store_name = serializers.CharField()
     phone = serializers.CharField(allow_blank=True)
@@ -571,6 +579,13 @@ class StoreSettingSerializer(serializers.Serializer):
     size_guide_content = serializers.CharField(allow_blank=True)
     size_chart = SizeChartRowSerializer(many=True)
     faq_items = FAQItemSerializer(many=True)
+    card_payment_enabled = serializers.BooleanField(required=False)
+    card_payment_account_name = serializers.CharField(required=False, allow_blank=True)
+    card_payment_bank_name = serializers.CharField(required=False, allow_blank=True)
+    card_payment_card_number = serializers.CharField(required=False, allow_blank=True)
+    card_payment_instructions = serializers.CharField(required=False, allow_blank=True)
+    card_payment_available = serializers.BooleanField(required=False)
+    card_payment = CardPaymentSettingSerializer(required=False)
 
 
 class AdminSettingsResponseSerializer(serializers.Serializer):
@@ -600,6 +615,17 @@ class AdminSettingsUpdateRequestSerializer(serializers.Serializer):
     size_guide_content = serializers.CharField(required=False, allow_blank=True)
     size_chart = SizeChartRowSerializer(many=True, required=False)
     faq_items = FAQItemSerializer(many=True, required=False)
+    card_payment_enabled = serializers.BooleanField(required=False)
+    card_payment_account_name = serializers.CharField(
+        required=False, allow_blank=True, max_length=120
+    )
+    card_payment_bank_name = serializers.CharField(
+        required=False, allow_blank=True, max_length=120
+    )
+    card_payment_card_number = serializers.CharField(
+        required=False, allow_blank=True, max_length=32
+    )
+    card_payment_instructions = serializers.CharField(required=False, allow_blank=True)
 
 
 class PublicSettingsResponseSerializer(serializers.Serializer):

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = buildPageMetadata({
   title: "دسته‌بندی‌های کفش ورزشی",
   description:
-    "مرور دسته‌بندی‌های کفش ورزشی، کفش بسکتبال، کفش رانینگ و کفش تمرینی در فروشگاه اینترنتی KATONI PURE.",
+    "مرور دسته‌بندی‌های کفش ورزشی و کفش بسکتبال در فروشگاه اینترنتی کتونی پیور (KATONI PURE).",
   path: "/categories",
 });
 

@@ -19,6 +19,7 @@ import {
   Home,
   Users,
   LayoutGrid,
+  CreditCard,
 } from "lucide-react";
 import { adminLogout, getAdminUser, isAdminAuthenticated, type AdminUser } from "@/lib/api/admin";
 
@@ -31,6 +32,7 @@ type NavItem = {
 const NAV: NavItem[] = [
   { href: "/admin/dashboard", label: "داشبورد", icon: LayoutDashboard },
   { href: "/admin/orders", label: "سفارش‌ها", icon: ShoppingCart },
+  { href: "/admin/card-payments", label: "پرداخت‌های کارت‌به‌کارت", icon: CreditCard },
   { href: "/admin/customers", label: "مشتریان", icon: Users },
   { href: "/admin/products", label: "محصولات", icon: Package },
   { href: "/admin/homepage", label: "صفحه اصلی", icon: LayoutGrid },

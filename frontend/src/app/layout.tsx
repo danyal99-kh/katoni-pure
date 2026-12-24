@@ -4,47 +4,43 @@ import JsonLd from "@/components/seo/JsonLd";
 import {
   DEFAULT_OG_IMAGE,
   DEFAULT_OG_IMAGE_ALT,
-  SITE_NAME,
+  HOME_PAGE_DESCRIPTION,
+  HOME_PAGE_TITLE,
+  SITE_BRAND,
   buildOrganizationJsonLd,
   buildWebsiteJsonLd,
   getSiteUrl,
 } from "@/lib/seo";
+import { getStoreSettings } from "@/lib/server/catalog";
 
 const siteUrl = getSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "KATONI PURE | فروشگاه اینترنتی کفش ورزشی و کتونی بسکتبال",
-    template: `%s | ${SITE_NAME}`,
+    default: HOME_PAGE_TITLE,
+    template: `%s | ${SITE_BRAND}`,
   },
-  description:
-    "KATONI PURE؛ فروشگاه اینترنتی تخصصی کفش ورزشی، کفش بسکتبال، رانینگ، تمرینی و کتونی اسپرت. خرید آنلاین با ضمانت اصالت و راهنمای انتخاب سایز — MOVE BEYOND LIMITS.",
+  description: HOME_PAGE_DESCRIPTION,
   keywords: [
     "KATONI PURE",
     "کتونی پیور",
-    "کتونی پور",
-    "Katoni Pure Shoes",
     "خرید کفش ورزشی",
     "خرید کتونی ورزشی",
-    "کتونی اسپرت",
-    "کفش اسپرت مردانه",
-    "خرید کفش ورزشی مردانه",
     "کفش بسکتبال",
-    "کفش رانینگ",
-    "کفش تمرینی",
+    "کتونی بسکتبال",
+    "کفش ورزشی",
   ],
-  authors: [{ name: SITE_NAME, url: siteUrl }],
-  creator: SITE_NAME,
-  publisher: SITE_NAME,
-  applicationName: SITE_NAME,
+  authors: [{ name: SITE_BRAND, url: siteUrl }],
+  creator: SITE_BRAND,
+  publisher: SITE_BRAND,
+  applicationName: SITE_BRAND,
   openGraph: {
-    title: "KATONI PURE | فروشگاه اینترنتی کفش ورزشی و کتونی بسکتبال",
-    description:
-      "فروشگاه تخصصی کفش ورزشی، بسکتبال، رانینگ، تمرینی و اسپرت روزمره. MOVE BEYOND LIMITS — قدرت در هر قدم.",
+    title: HOME_PAGE_TITLE,
+    description: HOME_PAGE_DESCRIPTION,
     type: "website",
     locale: "fa_IR",
-    siteName: SITE_NAME,
+    siteName: SITE_BRAND,
     url: "/",
     images: [
       {
@@ -57,9 +53,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "KATONI PURE | فروشگاه اینترنتی کفش ورزشی و کتونی بسکتبال",
-    description:
-      "فروشگاه تخصصی کفش ورزشی، بسکتبال، رانینگ، تمرینی و اسپرت روزمره KATONI PURE.",
+    title: HOME_PAGE_TITLE,
+    description: HOME_PAGE_DESCRIPTION,
     images: [DEFAULT_OG_IMAGE],
   },
   robots: {
@@ -75,11 +70,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const settings = await getStoreSettings();
   return (
     <html lang="fa" dir="rtl" suppressHydrationWarning>
       <head>
@@ -97,10 +93,10 @@ export default function RootLayout({
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <meta name="apple-mobile-web-app-title" content="KATONI PURE" />
+        <meta name="apple-mobile-web-app-title" content={SITE_BRAND} />
       </head>
       <body className="antialiased">
-        <JsonLd data={buildOrganizationJsonLd()} />
+        <JsonLd data={buildOrganizationJsonLd(settings)} />
         <JsonLd data={buildWebsiteJsonLd()} />
         {children}
       </body>

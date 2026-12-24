@@ -26,6 +26,18 @@ from .views import (
     NewsletterSubscribeView,
     HealthView,
 )
+from .notification_views import (
+    NotificationListView,
+    NotificationMarkAllReadView,
+    NotificationMarkReadView,
+)
+from apps.payments.card_views import (
+    AdminCardPaymentApproveView,
+    AdminCardPaymentDetailView,
+    AdminCardPaymentListView,
+    AdminCardPaymentReceiptView,
+    AdminCardPaymentRejectView,
+)
 
 urlpatterns = [
     path("health/", HealthView.as_view(), name="health"),
@@ -52,6 +64,14 @@ urlpatterns = [
     path("admin/homepage/sections/<str:key>/products/", AdminHomeSectionProductListView.as_view(), name="admin-homepage-section-products"),
     path("admin/homepage/sections/<str:key>/products/<int:product_id>/", AdminHomeSectionProductDetailView.as_view(), name="admin-homepage-section-product-detail"),
     path("admin/settings/", AdminSettingsView.as_view(), name="admin-settings"),
+    path("admin/card-payments/", AdminCardPaymentListView.as_view(), name="admin-card-payments"),
+    path("admin/card-payments/<int:pk>/", AdminCardPaymentDetailView.as_view(), name="admin-card-payment-detail"),
+    path("admin/card-payments/<int:pk>/approve/", AdminCardPaymentApproveView.as_view(), name="admin-card-payment-approve"),
+    path("admin/card-payments/<int:pk>/reject/", AdminCardPaymentRejectView.as_view(), name="admin-card-payment-reject"),
+    path("admin/card-payments/<int:pk>/receipt/", AdminCardPaymentReceiptView.as_view(), name="admin-card-payment-receipt"),
+    path("notifications/", NotificationListView.as_view(), name="notifications"),
+    path("notifications/read-all/", NotificationMarkAllReadView.as_view(), name="notifications-read-all"),
+    path("notifications/<int:pk>/read/", NotificationMarkReadView.as_view(), name="notification-read"),
     path("store/settings/", PublicSettingsView.as_view(), name="store-settings"),
     path("store/newsletter/", NewsletterSubscribeView.as_view(), name="newsletter-subscribe"),
 ]

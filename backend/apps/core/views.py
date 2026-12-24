@@ -2559,7 +2559,36 @@ def _serialize_store_setting(s):
         "size_guide_content": s.size_guide_content,
         "size_chart": s.size_chart if isinstance(s.size_chart, list) else [],
         "faq_items": s.faq_items if isinstance(s.faq_items, list) else [],
+        "card_payment_enabled": bool(s.card_payment_enabled),
+        "card_payment_account_name": s.card_payment_account_name,
+        "card_payment_bank_name": s.card_payment_bank_name,
+        "card_payment_card_number": s.card_payment_card_number,
+        "card_payment_instructions": s.card_payment_instructions,
+        "card_payment_available": s.card_payment_available(),
     }
+
+
+def _parse_setting_bool(value, label):
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value)
+    text = str(value or "").strip().lower()
+    if text in ("1", "true", "yes", "on"):
+        return True
+    if text in ("0", "false", "no", "off", ""):
+        return False
+    raise ValueError(f"مقدار «{label}» نامعتبر است.")
+
+
+def _normalize_card_number(value):
+    raw = str(value or "").translate(
+        str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+    )
+    cleaned = "".join(ch for ch in raw if ch not in " -\t")
+    if cleaned and (not cleaned.isdigit() or len(cleaned) != 16):
+        raise ValueError("شماره کارت باید دقیقاً ۱۶ رقم باشد.")
+    return cleaned
 
 
 def _clean_faq_items(value):
@@ -2676,6 +2705,31 @@ class AdminSettingsView(APIView):
                     s.faq_items = _clean_faq_items(d.get("faq_items"))
                 if "size_chart" in d:
                     s.size_chart = _clean_size_chart(d.get("size_chart"))
+                if "card_payment_enabled" in d:
+                    s.card_payment_enabled = _parse_setting_bool(
+                        d.get("card_payment_enabled"), "فعال بودن پرداخت کارت‌به‌کارت"
+                    )
+                if "card_payment_account_name" in d:
+                    s.card_payment_account_name = str(
+                        d.get("card_payment_account_name") or ""
+                    ).strip()[:120]
+                if "card_payment_bank_name" in d:
+                    s.card_payment_bank_name = str(
+                        d.get("card_payment_bank_name") or ""
+                    ).strip()[:120]
+                if "card_payment_card_number" in d:
+                    s.card_payment_card_number = _normalize_card_number(
+                        d.get("card_payment_card_number")
+                    )
+                if "card_payment_instructions" in d:
+                    instructions = str(d.get("card_payment_instructions") or "").strip()
+                    if len(instructions) > 3000:
+                        raise ValueError("راهنمای پرداخت کارت‌به‌کارت بیش از حد مجاز است.")
+                    s.card_payment_instructions = instructions
+                if s.card_payment_enabled and not s.card_payment_available():
+                    raise ValueError(
+                        "برای فعال‌سازی پرداخت کارت‌به‌کارت، نام صاحب حساب، نام بانک و شماره کارت ۱۶ رقمی الزامی است."
+                    )
                 if len(s.support_hours) > 255:
                     raise ValueError("ساعات پاسخگویی نمی‌تواند بیشتر از ۲۵۵ کاراکتر باشد.")
                 if len(s.delivery_time) > 255:
@@ -2730,9 +2784,28 @@ class PublicSettingsView(APIView):
                     "size_guide_content": s.size_guide_content,
                     "size_chart": s.size_chart if isinstance(s.size_chart, list) else [],
                     "faq_items": s.faq_items if isinstance(s.faq_items, list) else [],
+                    "card_payment": _serialize_public_card_payment(s),
                 },
             }
         )
+
+
+def _serialize_public_card_payment(setting):
+    available = setting.card_payment_available()
+    card_number = str(setting.card_payment_card_number or "")
+    return {
+        "enabled": available,
+        "account_name": str(setting.card_payment_account_name or "").strip()
+        if available
+        else "",
+        "bank_name": str(setting.card_payment_bank_name or "").strip()
+        if available
+        else "",
+        "card_number": card_number if available else "",
+        "instructions": str(setting.card_payment_instructions or "").strip()
+        if available
+        else "",
+    }
 
 
 class NewsletterSubscribeView(APIView):

@@ -10,9 +10,9 @@ import { getStoreSettings } from "@/lib/server/catalog";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: 'تماس با ما',
+  title: 'تماس با کتونی پیور (KATONI PURE)',
   description:
-    'راه\u200cهای ارتباط با پشتیبانی KATONI PURE؛ تلفن، ایمیل، نشانی، ساعات پاسخگویی و پیام\u200cرسان\u200cهای فروشگاه.',
+    'راه\u200cهای ارتباط با پشتیبانی کتونی پیور (KATONI PURE)؛ تلفن، ایمیل، نشانی، ساعات پاسخگویی و پیام\u200cرسان\u200cهای فروشگاه.',
   path: '/contact',
 });
 

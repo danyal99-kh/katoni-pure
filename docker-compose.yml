@@ -57,6 +57,7 @@ services:
     environment:
       SKIP_ENTRYPOINT_SETUP: "false"
       RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
+      PRIVATE_MEDIA_ROOT: /app/private_media
     depends_on:
       db:
         condition: service_healthy
@@ -67,6 +68,7 @@ services:
     volumes:
       - media_volume:/app/media
       - static_volume:/app/staticfiles
+      - private_media_volume:/app/private_media
     healthcheck:
       test:
         [
@@ -119,6 +121,7 @@ services:
         required: false
     environment:
       SKIP_ENTRYPOINT_SETUP: "true"
+      PRIVATE_MEDIA_ROOT: /app/private_media
     depends_on:
       db:
         condition: service_healthy
@@ -128,6 +131,7 @@ services:
         condition: service_healthy
     volumes:
       - media_volume:/app/media
+      - private_media_volume:/app/private_media
     command: ["python", "manage.py", "qcluster"]
     healthcheck:
       test: ["CMD-SHELL", "grep -qa qcluster /proc/1/cmdline"]
@@ -211,3 +215,11 @@ volumes:
   redis_data:
   media_volume:
   static_volume:
+  private_media_volume:
+
+networks:
+  default:
+    name: katoni-pure_default
+    driver: bridge
+    driver_opts:
+      com.docker.network.driver.mtu: "1400"

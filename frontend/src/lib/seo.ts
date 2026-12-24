@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 
 export const SITE_NAME = "KATONI PURE";
+export const SITE_NAME_FA = "کتونی پیور";
+export const SITE_BRAND = `${SITE_NAME_FA} (${SITE_NAME})`;
 export const CANONICAL_ORIGIN = "https://katoni-pure.ir";
 export const SITE_TAGLINE = "MOVE BEYOND LIMITS";
+export const HOME_PAGE_TITLE = `${SITE_BRAND} | فروشگاه اینترنتی کفش ورزشی و کتونی بسکتبال`;
+export const HOME_PAGE_DESCRIPTION =
+  `${SITE_BRAND}؛ فروشگاه اینترنتی تخصصی کفش ورزشی و کتونی بسکتبال. خرید آنلاین با نمایش رنگ‌ها، سایزها و موجودی واقعی — MOVE BEYOND LIMITS.`;
 export const DEFAULT_OG_IMAGE = "/assets/hero/hero-basketball.jpg";
 export const DEFAULT_OG_IMAGE_ALT =
-  "KATONI PURE — فروشگاه تخصصی کفش ورزشی و بسکتبال";
+  `${SITE_BRAND} — فروشگاه تخصصی کفش ورزشی و بسکتبال`;
 
 /**
  * دامنهٔ اصلی و کانونیکال سایت همیشه https://katoni-pure.ir است.
@@ -66,19 +71,14 @@ export function buildPageMetadata({
 }: PageMetadataInput): Metadata {
   const canonical = path ? absoluteUrl(path) : undefined;
   const ogImage = absoluteUrl(image || DEFAULT_OG_IMAGE);
-  const titleHasSiteName = title.includes(SITE_NAME);
-  const browserTitle = absoluteTitle
-    ? title
-    : titleHasSiteName
-      ? title.replace(new RegExp(`\\s*\\|\\s*${SITE_NAME}$`), "")
-      : title;
-  const fullTitle = titleHasSiteName ? title : `${title} | ${SITE_NAME}`;
+  const titleHasBrand =
+    title.includes(SITE_NAME_FA) || title.includes(SITE_NAME);
+  const fullTitle = titleHasBrand ? title : `${title} | ${SITE_BRAND}`;
   return {
-    title: absoluteTitle
-      ? { absolute: fullTitle }
-      : titleHasSiteName
-        ? { absolute: browserTitle }
-        : browserTitle,
+    title:
+      absoluteTitle || titleHasBrand
+        ? { absolute: fullTitle }
+        : title,
     description,
     ...(keywords ? { keywords } : {}),
     ...(canonical ? { alternates: { canonical } } : {}),
@@ -88,7 +88,7 @@ export function buildPageMetadata({
       description,
       type,
       locale: "fa_IR",
-      siteName: SITE_NAME,
+      siteName: SITE_BRAND,
       ...(canonical ? { url: canonical } : {}),
       images: [
         {
@@ -134,13 +134,62 @@ export function buildBreadcrumbJsonLd(entries: BreadcrumbEntry[]) {
   };
 }
 
-export function buildOrganizationJsonLd() {
+type OrganizationSettingsInput = {
+  instagram?: string | null;
+  telegram?: string | null;
+  phone?: string | null;
+  email?: string | null;
+};
+
+function socialProfileUrl(
+  kind: "instagram" | "telegram",
+  value?: string | null
+): string | null {
+  const raw = String(value || "").trim();
+  if (!raw) return null;
+  if (/^https?:\/\//i.test(raw)) return raw;
+  const handle = raw.replace(/^@/, "");
+  if (kind === "telegram") {
+    return /^[A-Za-z0-9_]{4,}$/.test(handle)
+      ? `https://t.me/${handle}`
+      : null;
+  }
+  if (/^[A-Za-z0-9._]{2,}$/.test(handle)) {
+    return `https://instagram.com/${handle}`;
+  }
+  return null;
+}
+
+export function buildOrganizationJsonLd(
+  settings?: OrganizationSettingsInput | null
+) {
+  const sameAs = [
+    socialProfileUrl("instagram", settings?.instagram),
+    socialProfileUrl("telegram", settings?.telegram),
+  ].filter(
+    (url, index, list): url is string =>
+      Boolean(url) && list.indexOf(url) === index
+  );
+  const phone = String(settings?.phone || "").trim();
+  const email = String(settings?.email || "").trim();
+  const contactPoint =
+    phone || email
+      ? {
+          "@type": "ContactPoint",
+          contactType: "customer service",
+          ...(phone ? { telephone: phone } : {}),
+          ...(email ? { email } : {}),
+          availableLanguage: ["fa"],
+        }
+      : null;
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
     "@id": `${getSiteUrl()}/#organization`,
-    name: SITE_NAME,
-    alternateName: ["کتونی پیور", "کتونی پور", "Katoni Pure Shoes"],
+    name: SITE_NAME_FA,
+    alternateName: SITE_NAME,
+    description:
+      `${SITE_BRAND}؛ فروشگاه اینترنتی کفش‌های ورزشی و کتونی بسکتبال با نمایش رنگ‌ها، سایزها و موجودی واقعی محصولات.`,
     url: getSiteUrl(),
     slogan: SITE_TAGLINE,
     logo: {
@@ -149,6 +198,8 @@ export function buildOrganizationJsonLd() {
       width: 512,
       height: 512,
     },
+    ...(sameAs.length ? { sameAs } : {}),
+    ...(contactPoint ? { contactPoint } : {}),
   };
 }
 
@@ -158,8 +209,8 @@ export function buildWebsiteJsonLd() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     "@id": `${site}/#website`,
-    name: SITE_NAME,
-    alternateName: ["کتونی پیور", "کتونی پور", "Katoni Pure Shoes"],
+    name: SITE_NAME_FA,
+    alternateName: SITE_NAME,
     url: site,
     inLanguage: "fa-IR",
     publisher: { "@id": `${site}/#organization` },
@@ -331,5 +382,5 @@ export function defaultProductSeoDescription(input: {
   const parts = [`خرید ${cleanText(input.name)}`];
   if (input.brand) parts.push(`از برند ${cleanText(input.brand)}`);
   if (input.category) parts.push(`در دسته ${cleanText(input.category)}`);
-  return `${parts.join(" ")} از KATONI PURE؛ مشاهده مشخصات، رنگ‌ها، سایزهای موجود و قیمت به‌همراه ضمانت اصالت کالا.`;
+  return `${parts.join(" ")} از کتونی پیور (KATONI PURE)؛ مشاهده مشخصات، رنگ‌ها، سایزهای موجود و قیمت.`;
 }

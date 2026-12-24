@@ -36,7 +36,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 RUN chmod +x /app/entrypoint.sh \
-    && mkdir -p /app/media /app/staticfiles \
+    && mkdir -p /app/media /app/staticfiles /app/private_media \
     && groupadd --system --gid 1000 appuser \
     && useradd --system --uid 1000 --gid 1000 --create-home appuser \
     && chown -R appuser:appuser /app

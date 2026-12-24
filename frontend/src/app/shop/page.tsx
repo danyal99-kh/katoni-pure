@@ -20,7 +20,7 @@ export function generateMetadata({ searchParams }: Props): Metadata {
   return buildPageMetadata({
     title: "فروشگاه کفش ورزشی",
     description:
-      "خرید آنلاین کفش بسکتبال، رانینگ، تمرینی و اسپرت از KATONI PURE با فیلتر قیمت، سایز، برند و جنسیت و نمایش موجودی واقعی.",
+      "خرید آنلاین کفش بسکتبال و کفش ورزشی از کتونی پیور (KATONI PURE) با فیلتر قیمت، سایز، برند و جنسیت و نمایش موجودی واقعی.",
     path: "/shop",
     ...(hasFilters ? { robots: NOINDEX_FOLLOW_ROBOTS } : {}),
   });

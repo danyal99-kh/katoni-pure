@@ -130,6 +130,34 @@ class StoreSetting(TimeStampedModel):
         verbose_name="جدول راهنمای سایزبندی",
         help_text="فهرستی از ردیف‌های سایز، طول پا (سانتی‌متر) و توضیح؛ فقط بر اساس منابع معتبر یا بررسی محصولات وارد شود.",
     )
+    # پرداخت کارت‌به‌کارت (تایید مدیر) — تمام اطلاعات از پنل مدیریت تنظیم می‌شود.
+    card_payment_enabled = models.BooleanField(
+        default=False,
+        verbose_name="فعال بودن پرداخت کارت‌به‌کارت",
+    )
+    card_payment_account_name = models.CharField(
+        max_length=120,
+        blank=True,
+        default="",
+        verbose_name="نام صاحب حساب",
+    )
+    card_payment_bank_name = models.CharField(
+        max_length=120,
+        blank=True,
+        default="",
+        verbose_name="نام بانک",
+    )
+    card_payment_card_number = models.CharField(
+        max_length=32,
+        blank=True,
+        default="",
+        verbose_name="شماره کارت",
+    )
+    card_payment_instructions = models.TextField(
+        blank=True,
+        default="",
+        verbose_name="راهنمای پرداخت کارت‌به‌کارت",
+    )
 
     class Meta:
         verbose_name = "تنظیمات فروشگاه"
@@ -151,6 +179,20 @@ class StoreSetting(TimeStampedModel):
             return 0
         return int(self.shipping_cost or 0)
 
+    def card_payment_available(self):
+        """آیا پرداخت کارت‌به‌کارت از طرف مدیر فعال و به‌طور کامل پیکربندی شده است؟"""
+        raw = str(self.card_payment_card_number or "").translate(
+            str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+        )
+        card_number = "".join(ch for ch in raw if ch not in " -")
+        return bool(
+            self.card_payment_enabled
+            and str(self.card_payment_account_name or "").strip()
+            and str(self.card_payment_bank_name or "").strip()
+            and len(card_number) == 16
+            and card_number.isdigit()
+        )
+
 
 class NewsletterSubscriber(TimeStampedModel):
     """عضو خبرنامه فروشگاه (ثبت واقعی از فرم صفحه اصلی)."""
@@ -168,3 +210,43 @@ class NewsletterSubscriber(TimeStampedModel):
 
     def __str__(self):
         return self.email
+
+class CustomerNotification(TimeStampedModel):
+    """اعلان درون‌پنلی مشتری درباره رویدادهای مهم سفارش و پرداخت."""
+
+    KIND_CHOICES = [
+        ("card_payment_submitted", "رسید کارت‌به‌کارت ثبت شد"),
+        ("card_payment_approved", "پرداخت کارت‌به‌کارت تایید شد"),
+        ("card_payment_rejected", "رسید کارت‌به‌کارت رد شد"),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+        verbose_name="کاربر",
+    )
+    order = models.ForeignKey(
+        "orders.Order",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="notifications",
+        verbose_name="سفارش",
+    )
+    kind = models.CharField(max_length=40, choices=KIND_CHOICES, verbose_name="نوع اعلان")
+    title = models.CharField(max_length=160, verbose_name="عنوان")
+    message = models.TextField(verbose_name="متن اعلان")
+    metadata = models.JSONField(null=True, blank=True, verbose_name="اطلاعات تکمیلی")
+    is_read = models.BooleanField(default=False, verbose_name="خوانده شده")
+
+    class Meta:
+        verbose_name = "اعلان مشتری"
+        verbose_name_plural = "اعلان‌های مشتریان"
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["user", "is_read", "-created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.user} — {self.title}"

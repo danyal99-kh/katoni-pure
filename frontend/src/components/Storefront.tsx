@@ -42,6 +42,8 @@ import {
   ExternalLink,
   Phone,
   Mail,
+  Bell,
+  Upload,
 } from "lucide-react";
 
 /* ==================== TYPES ==================== */
@@ -156,10 +158,28 @@ import {
   type Shipment,
   type TimelineItem,
 } from "@/lib/api/orders";
-import { initiatePayment, fetchPaymentStatus, type PaymentStatusResponse } from "@/lib/api/payments";
+import {
+  initiatePayment,
+  fetchPaymentStatus,
+  startCardPayment,
+  submitCardPayment,
+  fetchCardPayments,
+  fetchCardPaymentReceiptBlob,
+  type CardPayment,
+  type CardPaymentIdentity,
+  type PaymentStatusResponse,
+} from "@/lib/api/payments";
+import {
+  fetchNotifications,
+  markNotificationRead,
+  markAllNotificationsRead,
+  type CustomerNotification,
+} from "@/lib/api/notifications";
 import { validateDiscountCode } from "@/lib/api/discounts";
 import {
   fetchStoreSettings,
+  fetchCardPaymentSettings,
+  type CardPaymentPublicInfo,
   type PublicStoreSettings,
 } from "@/lib/api/settings";
 import { InfoPage, type InfoPageKind } from "@/components/InfoPages";
@@ -249,6 +269,21 @@ const normalizeDigits = (value: string) =>
     .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
     .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
     .replace(/[\s-]/g, "");
+
+const CARD_PAYMENT_STATUS_LABELS: Record<string, string> = {
+  awaiting_payment: "در انتظار پرداخت",
+  pending_review: "در انتظار بررسی مدیر",
+  approved: "تایید شده توسط مدیر",
+  rejected: "رد شده",
+  cancelled: "لغو شده",
+};
+
+const cardStatusTone = (status: string) => {
+  if (status === "approved") return "status-pill status-success";
+  if (status === "rejected" || status === "cancelled") return "status-pill status-danger";
+  if (status === "pending_review" || status === "awaiting_payment") return "status-pill status-gold";
+  return "status-pill status-neutral";
+};
 
 const statusTone = (status: string) => {
   if (status === "delivered") return "status-pill status-success";
@@ -464,6 +499,9 @@ function BrandLockup({ compact = false }: { compact?: boolean }) {
   return (
     <span className={`brand-lockup${compact ? " compact" : ""}`}>
       <span className="brand-name">KATONI PURE</span>
+      <span className="brand-fa" lang="fa" dir="rtl">
+        کتونی پیور
+      </span>
       <span className="brand-tagline">MOVE BEYOND LIMITS</span>
     </span>
   );
@@ -471,6 +509,7 @@ function BrandLockup({ compact = false }: { compact?: boolean }) {
 
 /* ==================== BRAND HELPERS ==================== */
 const BRAND_SLOGAN = "MOVE BEYOND LIMITS";
+const HOME_BRAND_H1 = "کتونی پیور؛ فروشگاه تخصصی کفش ورزشی و کتونی بسکتبال";
 
 const safeDecodeRoutePart = (value?: string): string => {
   const raw = String(value || "");
@@ -488,7 +527,8 @@ const brandify = (value?: string | null): string => {
     .replace(/FARVIN\s*SHOES/gi, "KATONI PURE")
     .replace(/FARVIN/gi, "KATONI PURE")
     .replace(/فروین\s*شوز/g, "KATONI PURE")
-    .replace(/فروین/g, "KATONI PURE");
+    .replace(/فروین/g, "KATONI PURE")
+    .replace(/کاتونی\s*پیور/g, "کتونی پیور");
 };
 
 type DisplayBrand = {
@@ -539,11 +579,11 @@ function BrandLogo({
 
 function BrandMarquee({
   brands,
-  onSelect,
+  getHref,
   ariaLabel,
 }: {
   brands: DisplayBrand[];
-  onSelect: (brand: DisplayBrand) => void;
+  getHref: (brand: DisplayBrand) => string;
   ariaLabel: string;
 }) {
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -691,21 +731,23 @@ function BrandMarquee({
         {items.map((brand, index) => {
           const isClone = shouldLoop && index >= brands.length;
           return (
-            <button
-              type="button"
+            <Link
               key={`${brand.slug}-${index}`}
+              href={getHref(brand)}
               className="katoni-brand-logo home-brands-item"
-              aria-label={`مشاهده محصولات ${brand.name}`}
+              aria-label={`مشاهده محصولات ${brand.name} از کتونی پیور`}
               aria-hidden={isClone || undefined}
               tabIndex={isClone ? -1 : undefined}
               draggable={false}
-              onClick={() => {
-                if (isClone || movedRef.current) return;
-                onSelect(brand);
+              prefetch={false}
+              onClick={(event) => {
+                if (isClone || movedRef.current) {
+                  event.preventDefault();
+                }
               }}
             >
               <BrandLogo brand={brand} width={110} height={38} />
-            </button>
+            </Link>
           );
         })}
       </div>
@@ -875,7 +917,11 @@ function Header({
             >
               <Icon name="menu" />
             </button>
-            <Link href="/" className="logo" aria-label="صفحه اصلی KATONI PURE — MOVE BEYOND LIMITS">
+            <Link
+              href="/"
+              className="logo"
+              aria-label="صفحه اصلی کتونی پیور (KATONI PURE) — MOVE BEYOND LIMITS"
+            >
               <BrandLockup />
             </Link>
           </div>
@@ -1539,9 +1585,9 @@ function HeroBannerSlider({
       <section className="home-hero home-hero-fallback">
         <div className="home-hero-content">
           <p className="home-eyebrow">KATONI PURE · MOVE BEYOND LIMITS</p>
-          <h1>MOVE BEYOND LIMITS</h1>
+          <h1 className="home-hero-brand-h1">{HOME_BRAND_H1}</h1>
           <p className="home-hero-copy">
-            کالکشن تخصصی کفش‌های بسکتبال، رانینگ، تمرینی و اسپرت KATONI PURE؛ قدرت در هر قدم.
+            کالکشن تخصصی کفش‌های بسکتبال، رانینگ، تمرینی و اسپرت کتونی پیور (KATONI PURE)؛ قدرت در هر قدم.
           </p>
           <button className="primary-btn home-cta" onClick={onShop}>
             مشاهده فروشگاه <Icon name="arrow" size={18} />
@@ -1579,17 +1625,16 @@ function HeroBannerSlider({
             >
               <BannerSlideImage
                 slide={slide}
-                alt={title || "KATONI PURE — MOVE BEYOND LIMITS"}
+                alt={title || "کتونی پیور (KATONI PURE) — MOVE BEYOND LIMITS"}
                 onError={() => carousel.markFailed(slide.key)}
               />
               <div className="home-hero-shade" aria-hidden="true" />
               <div className="home-hero-content">
                 <p className="home-eyebrow">KATONI PURE · MOVE BEYOND LIMITS</p>
                 {slideIndex === carousel.index ? (
-                  <h1>{title || "MOVE BEYOND LIMITS"}</h1>
-                ) : (
-                  <h2 className="home-hero-h2">{title || "MOVE BEYOND LIMITS"}</h2>
-                )}
+                  <h1 className="home-hero-brand-h1">{HOME_BRAND_H1}</h1>
+                ) : null}
+                <h2 className="home-hero-h2">{title || "MOVE BEYOND LIMITS"}</h2>
                 {description ? (
                   <p className="home-hero-copy">{description}</p>
                 ) : null}
@@ -2066,8 +2111,8 @@ function Home({
         <section className="home-hero home-hero-loading" aria-label="در حال بارگذاری صفحه اصلی">
           <div className="home-hero-content">
             <p className="home-eyebrow">KATONI PURE · MOVE BEYOND LIMITS</p>
-            <h1>MOVE BEYOND LIMITS</h1>
-            <p className="home-hero-copy">در حال آماده‌سازی ویترین ورزشی...</p>
+            <h1 className="home-hero-brand-h1">{HOME_BRAND_H1}</h1>
+            <p className="home-hero-copy">در حال آماده‌سازی ویترین ورزشی کتونی پیور...</p>
           </div>
         </section>
         <div className="home-loading-grid" aria-hidden="true">
@@ -2152,7 +2197,7 @@ function Home({
   const SECTION_COPY: Record<string, { title: string; description: string }> = {
     bestsellers: {
       title: "پرفروش‌ترین کفش‌ها",
-      description: "انتخاب ورزشکارها؛ محبوب‌ترین کفش‌های بسکتبال و ورزشی KATONI PURE",
+      description: "انتخاب ورزشکارها؛ محبوب‌ترین کفش‌های بسکتبال و ورزشی کتونی پیور (KATONI PURE)",
     },
     newest: {
       title: "جدیدترین محصولات",
@@ -2294,19 +2339,20 @@ function Home({
               {[...displayBrands, ...displayBrands].map((brand, index) => {
                 const isClone = index >= displayBrands.length;
                 return (
-                  <button
-                    type="button"
+                  <Link
                     key={`${brand.slug}-${index}`}
+                    href={resolveBrandHref(brand.name, brand.slug)}
                     className="katoni-brand-logo"
-                    aria-label={`خرید محصولات ${brand.name}`}
+                    aria-label={`خرید محصولات ${brand.name} از کتونی پیور`}
                     aria-hidden={isClone || undefined}
                     tabIndex={isClone ? -1 : undefined}
-                    onClick={() => {
-                      if (!isClone) router.push(resolveBrandHref(brand.name, brand.slug));
+                    prefetch={false}
+                    onClick={(event) => {
+                      if (isClone) event.preventDefault();
                     }}
                   >
                     <BrandLogo brand={brand} width={110} height={38} />
-                  </button>
+                  </Link>
                 );
               })}
             </div>
@@ -2383,7 +2429,7 @@ function Home({
               بازی رو <em>متفاوت</em> شروع کن.
             </h2>
             <p>
-              کفش‌های بسکتبال KATONI PURE با پشتیبانی مچ، زیره چسبنده و واکنش سریع ساخته شده‌اند
+              کفش‌های بسکتبال کتونی پیور (KATONI PURE) با پشتیبانی مچ، زیره چسبنده و واکنش سریع ساخته شده‌اند
               تا در هر دریبل، پرش و شوت یک قدم جلوتر باشی.
             </p>
             <div className="basketball-tags">
@@ -2497,8 +2543,8 @@ function Home({
           />
           <BrandMarquee
             brands={displayBrands}
-            ariaLabel="نوار برندهای KATONI PURE"
-            onSelect={(brand) => router.push(resolveBrandHref(brand.name, brand.slug))}
+            ariaLabel="نوار برندهای کتونی پیور (KATONI PURE)"
+            getHref={(brand) => resolveBrandHref(brand.name, brand.slug)}
           />
         </section>
       )}
@@ -3556,7 +3602,7 @@ function ProductPage({
                 ? "✓ ارسال رایگان"
                 : "✓ ارسال امن و مطمئن"}
             </span>
-            <span>✓ ضمانت اصالت</span>
+            <span>✓ پشتیبانی پاسخگو</span>
             <span>✓ امکان تعویض</span>
           </div>
           <div className="product-policy-link">
@@ -3954,6 +4000,533 @@ function OrderItemsTable({ items }: { items?: OrderItem[] }) {
   );
 }
 
+const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
+const RECEIPT_MIME_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+
+function validateReceiptFile(file: File | null): string {
+  if (!file) return "بارگذاری تصویر رسید الزامی است.";
+  if (!RECEIPT_MIME_TYPES.includes((file.type || "").toLowerCase())) {
+    return "فقط تصویر JPG، PNG یا WebP مجاز است.";
+  }
+  if (file.size > MAX_RECEIPT_BYTES) {
+    return "حجم تصویر رسید نباید بیشتر از ۵ مگابایت باشد.";
+  }
+  return "";
+}
+
+const receiptTypeText = (raw: string) => {
+  const value = (raw || "").split(";")[0].trim().toLowerCase();
+  return value.replace("image/jpeg", "image/jpg").replace("image/", "").toUpperCase();
+};
+
+async function copyToClipboard(value: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(value);
+      return true;
+    }
+    const area = document.createElement("textarea");
+    area.value = value;
+    area.setAttribute("readonly", "true");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(area);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function CardPaymentInfoBox({
+  info,
+  compact = false,
+  orderAmount,
+}: {
+  info: CardPaymentPublicInfo;
+  compact?: boolean;
+  orderAmount?: number;
+}) {
+  const [copied, setCopied] = useState<"" | "ok" | "fail">("");
+
+  const copyCard = async () => {
+    const ok = await copyToClipboard(info.card_number);
+    setCopied(ok ? "ok" : "fail");
+    window.setTimeout(() => setCopied(""), 1800);
+  };
+
+  if (!info.enabled || !info.card_number) return null;
+  return (
+    <div className={`card-payment-box ${compact ? "compact" : ""}`}>
+      <div className="card-payment-row">
+        <span>شماره کارت مقصد</span>
+        <b className="card-number-line" dir="ltr">
+          {toFaDigits(info.card_number)}
+        </b>
+        <button type="button" className="btn-tiny card-payment-copy" onClick={copyCard}>
+          {copied === "ok" ? <Check size={13} /> : <Copy size={13} />}
+          {copied === "ok" ? "کپی شد" : copied === "fail" ? "کپی نشد" : "کپی شماره کارت"}
+        </button>
+      </div>
+      <div className="card-payment-row">
+        <span>به نام / بانک</span>
+        <b>
+          {info.account_name} — {info.bank_name}
+        </b>
+      </div>
+      {orderAmount != null && (
+        <div className="card-payment-row">
+          <span>مبلغ قابل پرداخت سفارش</span>
+          <b>{formatPrice(orderAmount)}</b>
+        </div>
+      )}
+      {info.instructions && <p className="card-instructions">{info.instructions}</p>}
+    </div>
+  );
+}
+
+function CardPaymentPanel({
+  order,
+  guestMobile,
+  guestToken,
+  onOrderRefresh,
+}: {
+  order: Order;
+  guestMobile?: string;
+  guestToken?: string;
+  onOrderRefresh?: () => void | Promise<void>;
+}) {
+  const identity: CardPaymentIdentity = useMemo(
+    () => ({
+      orderId: order.id,
+      orderNumber: order.order_number,
+      mobile: guestMobile || order.guest_mobile || undefined,
+      guestToken: guestToken || undefined,
+    }),
+    [order.id, order.order_number, order.guest_mobile, guestMobile, guestToken]
+  );
+  const [cardInfo, setCardInfo] = useState<CardPaymentPublicInfo | null>(null);
+  const [payments, setPayments] = useState<CardPayment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const [paidAmount, setPaidAmount] = useState("");
+  const [trackingCode, setTrackingCode] = useState("");
+  const [paidAt, setPaidAt] = useState("");
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptPreview, setReceiptPreview] = useState("");
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const [receiptUrl, setReceiptUrl] = useState("");
+  const [receiptLoading, setReceiptLoading] = useState(false);
+  const [zoomOpen, setZoomOpen] = useState(false);
+
+  const loadPayments = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetchCardPayments(identity);
+      setPayments(res.results || []);
+    } catch (e: unknown) {
+      setError(getErrorMessage(e, "دریافت وضعیت پرداخت کارت‌به‌کارت انجام نشد."));
+    } finally {
+      setLoading(false);
+    }
+  }, [identity]);
+
+  useEffect(() => {
+    fetchCardPaymentSettings()
+      .then((info) => setCardInfo(info))
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    loadPayments();
+  }, [loadPayments, order.payment_status, order.status, order.updated_at]);
+
+  useEffect(() => {
+    if (!receiptFile) {
+      setReceiptPreview("");
+      return;
+    }
+    const url = URL.createObjectURL(receiptFile);
+    setReceiptPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [receiptFile]);
+
+  const latest = payments[0] || null;
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl = "";
+    setReceiptUrl("");
+    if (!latest?.has_receipt) return;
+    setReceiptLoading(true);
+    fetchCardPaymentReceiptBlob(latest.id, identity)
+      .then((blob) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setReceiptUrl(objectUrl);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setReceiptLoading(false);
+      });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [latest?.id, latest?.has_receipt, identity]);
+
+  const orderPaid = order.payment_status === "successful" || order.status === "cancelled";
+  const cardEnabled = Boolean(cardInfo?.enabled && cardInfo.card_number);
+  const canUseExisting =
+    latest?.status === "awaiting_payment" && order.payment_status !== "successful" && order.status !== "cancelled";
+  const canStartNew =
+    !orderPaid &&
+    cardEnabled &&
+    (!latest || latest.status === "rejected" || latest.status === "cancelled");
+  const canSubmit = canUseExisting || canStartNew;
+
+  const openForm = () => {
+    setActionError("");
+    setSuccessMsg("");
+    setPaidAmount(String(latest?.status === "awaiting_payment" ? latest.expected_amount : order.total_amount || ""));
+    setTrackingCode("");
+    setPaidAt("");
+    setReceiptFile(null);
+    setUploadProgress(0);
+    setShowForm(true);
+  };
+
+  const onReceiptChange = (file: File | null) => {
+    setActionError("");
+    const validation = validateReceiptFile(file);
+    if (validation) {
+      setActionError(validation);
+      if (!file) setReceiptFile(null);
+      return;
+    }
+    setReceiptFile(file);
+    setUploadProgress(0);
+  };
+
+  const submitReupload = async () => {
+    setActionError("");
+    setSuccessMsg("");
+    const amountDigits = normalizeDigits(paidAmount.trim());
+    if (!amountDigits || !/^\d+$/.test(amountDigits) || Number(amountDigits) <= 0) {
+      setActionError("مبلغ واریز شده را به تومان و به صورت عدد صحیح مثبت وارد کنید.");
+      return;
+    }
+    const receiptError = validateReceiptFile(receiptFile);
+    if (receiptError || !receiptFile) {
+      setActionError(receiptError || "بارگذاری تصویر رسید الزامی است.");
+      return;
+    }
+    setSubmitting(true);
+    setUploadProgress(0);
+    let startedNew = false;
+    try {
+      let target = canUseExisting ? latest : null;
+      if (!target) {
+        const started = await startCardPayment(order.id, identity);
+        target = started.payment;
+        startedNew = true;
+      }
+      const res = await submitCardPayment(
+        target.id,
+        {
+          paidAmount: amountDigits,
+          trackingCode: trackingCode.trim(),
+          paidAt: paidAt ? new Date(paidAt).toISOString() : undefined,
+          receipt: receiptFile,
+        },
+        identity,
+        setUploadProgress
+      );
+      setSuccessMsg(res.message || "رسید پرداخت با موفقیت ثبت شد.");
+      setShowForm(false);
+      setReceiptFile(null);
+      await loadPayments();
+      await onOrderRefresh?.();
+    } catch (e: unknown) {
+      setActionError(getErrorMessage(e, "ثبت رسید پرداخت انجام نشد."));
+      setUploadProgress(0);
+      if (startedNew) await loadPayments();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (!latest && !cardEnabled) return null;
+  if (!latest && order.payment_status === "successful") return null;
+  if (loading && !latest && !cardInfo) return null;
+
+  return (
+    <div className="order-detail-section card-payment-panel">
+      <div className="card-payment-status-head">
+        <div>
+          <h3>پرداخت کارت‌به‌کارت</h3>
+          <small>
+            شماره سفارش: <span dir="ltr">{order.order_number}</span>
+          </small>
+          {latest && (
+            <small>
+              کد پیگیری درخواست: <span dir="ltr">{latest.payment_code}</span>
+            </small>
+          )}
+        </div>
+        {latest ? (
+          <span className={cardStatusTone(latest.status)}>
+            {latest.status_label || CARD_PAYMENT_STATUS_LABELS[latest.status] || latest.status}
+          </span>
+        ) : (
+          <span className="status-pill status-gold">در انتظار ثبت رسید</span>
+        )}
+      </div>
+
+      {loading && !payments.length && <p className="muted-line">در حال دریافت وضعیت پرداخت...</p>}
+      {error && (
+        <div className="account-message error">
+          <AlertCircle size={15} />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {latest && (
+        <>
+          <div className="card-payment-info-grid">
+            <div>
+              <span>مبلغ مورد انتظار سفارش</span>
+              <b>{formatPrice(latest.expected_amount)}</b>
+            </div>
+            <div>
+              <span>مبلغ اعلام‌شده واریزی</span>
+              <b>{latest.paid_amount != null ? formatPrice(latest.paid_amount) : "—"}</b>
+            </div>
+            <div>
+              <span>کد پیگیری / مرجع</span>
+              <b dir="ltr">{latest.tracking_code || "—"}</b>
+            </div>
+            <div>
+              <span>زمان ثبت رسید</span>
+              <b>{latest.submitted_at ? formatDateTime(latest.submitted_at) : "—"}</b>
+            </div>
+          </div>
+          {latest.amount_mismatch && (
+            <div className="account-message warning">
+              <AlertCircle size={15} />
+              <span>
+                مبلغ واریزی اعلام‌شده با مبلغ سفارش تطابق ندارد؛ درخواست برای بررسی دستی مدیر علامت‌گذاری شده است.
+              </span>
+            </div>
+          )}
+          {latest.status === "pending_review" && (
+            <p className="card-payment-note">
+              رسید شما ثبت شده و در انتظار بررسی مدیر است. پس از تایید یا رد، نتیجه از طریق اعلان‌های حساب کاربری و همین بخش نمایش داده می‌شود.
+            </p>
+          )}
+          {latest.status === "approved" && (
+            <div className="account-message success">
+              <CheckCircle2 size={15} />
+              <span>پرداخت شما توسط مدیر تایید شده و سفارش وارد مراحل پردازش شده است.</span>
+            </div>
+          )}
+          {latest.status === "rejected" && latest.rejection_reason && (
+            <div className="account-message error">
+              <AlertCircle size={15} />
+              <span>دلیل رد رسید: {latest.rejection_reason}</span>
+            </div>
+          )}
+          {(latest.status === "cancelled") && (
+            <div className="account-message error">
+              <AlertCircle size={15} />
+              <span>این درخواست پرداخت لغو شده است؛ در صورت نیاز می‌توانید درخواست جدید ثبت کنید.</span>
+            </div>
+          )}
+
+          {latest.has_receipt && (
+            <div className="card-receipt-preview">
+              <div className="card-receipt-preview-head">
+                <span>تصویر رسید ثبت‌شده</span>
+                {receiptUrl && (
+                  <button type="button" className="btn-tiny" onClick={() => setZoomOpen(true)}>
+                    <Eye size={13} />
+                    بزرگ‌نمایی
+                  </button>
+                )}
+              </div>
+              {receiptLoading ? (
+                <p className="muted-line">در حال بارگذاری تصویر رسید...</p>
+              ) : receiptUrl ? (
+                <button type="button" className="card-receipt-thumb" onClick={() => setZoomOpen(true)}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- private receipt shown from authenticated blob URL */}
+                  <img src={receiptUrl} alt="تصویر رسید پرداخت" />
+                </button>
+              ) : (
+                <p className="muted-line">نمایش تصویر رسید در دسترس نیست.</p>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {successMsg && (
+        <div className="account-message success">
+          <CheckCircle2 size={15} />
+          <span>{successMsg}</span>
+        </div>
+      )}
+      {actionError && (
+        <div className="account-message error">
+          <AlertCircle size={15} />
+          <span>{actionError}</span>
+        </div>
+      )}
+
+      {latest?.status === "rejected" && !cardEnabled && !canUseExisting && (
+        <p className="card-payment-note">
+          امکان ثبت رسید جدید در حال حاضر توسط مدیر غیرفعال شده است؛ لطفاً با پشتیبانی تماس بگیرید.
+        </p>
+      )}
+
+      {canSubmit && !showForm && (
+        <div className="order-detail-actions card-payment-actions">
+          <button type="button" className="btn-gold" onClick={openForm}>
+            <Upload size={14} />
+            {latest?.status === "rejected" ? "ارسال رسید جدید" : "بارگذاری رسید پرداخت"}
+          </button>
+        </div>
+      )}
+
+      {showForm && canSubmit && (
+        <div className="card-payment-form">
+          {cardInfo?.enabled && cardInfo.card_number && (
+            <CardPaymentInfoBox info={cardInfo} compact orderAmount={order.total_amount} />
+          )}
+          <div className="card-payment-fields">
+            <label>
+              مبلغ واریز شده (تومان)
+              <input
+                dir="ltr"
+                inputMode="numeric"
+                placeholder={String(order.total_amount)}
+                value={paidAmount}
+                onChange={(e) => setPaidAmount(e.target.value)}
+              />
+              <small>مبلغ مورد انتظار سفارش: {formatPrice(order.total_amount)}</small>
+            </label>
+            <label>
+              کد پیگیری / شماره مرجع (اختیاری)
+              <input
+                dir="ltr"
+                placeholder="مثلاً ۱۲۳۴۵۶"
+                value={trackingCode}
+                onChange={(e) => setTrackingCode(e.target.value)}
+              />
+            </label>
+            <label>
+              تاریخ و ساعت واریز (اختیاری)
+              <input
+                dir="ltr"
+                type="datetime-local"
+                value={paidAt}
+                onChange={(e) => setPaidAt(e.target.value)}
+              />
+            </label>
+            <label className="wide">
+              تصویر رسید پرداخت (JPG، PNG یا WebP تا ۵ مگابایت)
+              <input
+                className="card-file-input"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onClick={(e) => {
+                  (e.currentTarget as HTMLInputElement).value = "";
+                }}
+                onChange={(e) => onReceiptChange(e.target.files?.[0] || null)}
+              />
+            </label>
+          </div>
+          {receiptFile && (
+            <div className="card-receipt-upload-preview">
+              {receiptPreview && (
+                // eslint-disable-next-line @next/next/no-img-element -- local object URL preview
+                <img src={receiptPreview} alt="پیش‌نمایش رسید" />
+              )}
+              <div>
+                <b>{receiptFile.name}</b>
+                <small>
+                  {receiptTypeText(receiptFile.type)} • {toFaDigits(Math.ceil(receiptFile.size / 1024))} کیلوبایت
+                </small>
+                <div className="card-receipt-preview-actions">
+                  <label className="btn-tiny">
+                    تغییر تصویر
+                    <input
+                      type="file"
+                      hidden
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => onReceiptChange(e.target.files?.[0] || null)}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="btn-tiny danger"
+                    onClick={() => {
+                      setReceiptFile(null);
+                      setUploadProgress(0);
+                    }}
+                  >
+                    <Trash2 size={13} />
+                    حذف تصویر
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+          {uploadProgress > 0 && submitting && (
+            <div className="card-upload-progress">
+              <div className="card-upload-bar">
+                <span style={{ width: `${uploadProgress}%` }} />
+              </div>
+              <small>در حال بارگذاری رسید: {toFaDigits(uploadProgress)}٪</small>
+            </div>
+          )}
+          <div className="form-actions">
+            <button type="button" className="btn-gold" onClick={submitReupload} disabled={submitting}>
+              {submitting
+                ? uploadProgress > 0 && uploadProgress < 100
+                  ? `در حال بارگذاری ${toFaDigits(uploadProgress)}٪...`
+                  : "در حال ثبت رسید..."
+                : "ثبت رسید پرداخت"}
+            </button>
+            <button type="button" className="btn-ghost" onClick={() => setShowForm(false)} disabled={submitting}>
+              انصراف
+            </button>
+          </div>
+          <p className="card-payment-note">
+            سفارش شما فقط پس از بررسی و تایید مدیر پرداخت‌شده می‌شود. مبلغ مورد انتظار از مبلغ واقعی سفارش در سرور خوانده می‌شود.
+          </p>
+        </div>
+      )}
+
+      {zoomOpen && receiptUrl && (
+        <div className="card-receipt-lightbox" role="dialog" aria-modal="true" onClick={() => setZoomOpen(false)}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- private receipt shown from authenticated blob URL */}
+          <img src={receiptUrl} alt="تصویر بزرگ رسید پرداخت" onClick={(e) => e.stopPropagation()} />
+          <button type="button" className="card-lightbox-close" onClick={() => setZoomOpen(false)} aria-label="بستن">
+            <Close size={20} />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function OrderDetailView({
   order,
   onBack,
@@ -3961,6 +4534,9 @@ function OrderDetailView({
   cancelling,
   actionError,
   showTracking = true,
+  guestMobile,
+  guestToken,
+  onOrderRefresh,
 }: {
   order: Order;
   onBack?: () => void;
@@ -3968,6 +4544,9 @@ function OrderDetailView({
   cancelling?: boolean;
   actionError?: string;
   showTracking?: boolean;
+  guestMobile?: string;
+  guestToken?: string;
+  onOrderRefresh?: () => void | Promise<void>;
 }) {
   const canCancel = !!onCancel && order.status !== "cancelled" && order.payment_status !== "successful";
   const itemsTotal = (order.items || []).reduce((sum, item) => sum + item.total_price, 0);
@@ -4013,6 +4592,13 @@ function OrderDetailView({
           <TrackingBox shipment={order.shipment} />
         </div>
       )}
+
+      <CardPaymentPanel
+        order={order}
+        guestMobile={guestMobile}
+        guestToken={guestToken}
+        onOrderRefresh={onOrderRefresh}
+      />
 
       {order.status === "cancelled" && order.cancellation_reason && (
         <div className="account-message error">
@@ -4110,7 +4696,12 @@ function Checkout({
   const [discount, setDiscount] = useState(0);
   const [couponError, setCouponError] = useState("");
   const [serverShipping, setServerShipping] = useState<number | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<"gateway" | "card">("gateway");
+  const [cardOrder, setCardOrder] = useState<Order | null>(null);
+  const [cardMobile, setCardMobile] = useState("");
   const idempotencyRef = useRef<string>("");
+  const cardPaymentInfo = settings?.card_payment;
+  const cardPaymentEnabled = Boolean(cardPaymentInfo?.enabled && cardPaymentInfo.card_number);
 
   const newIdempotencyKey = () => {
     if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
@@ -4283,6 +4874,13 @@ function Checkout({
       });
       setServerShipping(order.shipping_cost);
 
+      if (paymentMethod === "card" && cardPaymentEnabled) {
+        setCardMobile(mobile);
+        setCardOrder(order);
+        onPaymentRedirect?.();
+        return;
+      }
+
       const payment = await initiatePayment(order.id, order.guest_token);
       if (!payment.success || !payment.payment_url) {
         idempotencyRef.current = newIdempotencyKey();
@@ -4315,6 +4913,83 @@ function Checkout({
       setSubmitting(false);
     }
   };
+
+  if (cardOrder) {
+    const refreshCardOrder = async () => {
+      try {
+        const fresh = getAccessToken()
+          ? await fetchOrderDetail(cardOrder.order_number)
+          : await trackOrder({ order_number: cardOrder.order_number, mobile: cardMobile });
+        setCardOrder(fresh);
+      } catch {
+        // وضعیت پرداخت در پنل مستقل به‌روزرسانی شده است.
+      }
+    };
+    return (
+      <main className="inner-page checkout-page">
+        <div className="page-heading compact">
+          <p>سبد خرید / تکمیل سفارش / پرداخت کارت‌به‌کارت</p>
+          <h1>پرداخت کارت‌به‌کارت</h1>
+        </div>
+        <div className="checkout-card-stage">
+          <div className="card-payment-stage-head">
+            <div>
+              <p>سفارش شما با شماره زیر ثبت شد</p>
+              <h2 dir="ltr">{cardOrder.order_number}</h2>
+              <small>
+                مبلغ سفارش: <b>{formatPrice(cardOrder.total_amount)}</b>
+              </small>
+            </div>
+            <span className="status-pill status-gold">در انتظار پرداخت و تایید مدیر</span>
+          </div>
+          <div className="checkout-card-stage-grid">
+            <div className="account-card checkout-card-panel">
+              <CardPaymentPanel
+                order={cardOrder}
+                guestMobile={cardMobile}
+                guestToken={getAccessToken() ? undefined : cardOrder.guest_token}
+                onOrderRefresh={refreshCardOrder}
+              />
+            </div>
+            <aside className="order-summary card-stage-summary">
+              <h2>خلاصه پرداخت</h2>
+              <p>
+                <span>شماره سفارش</span>
+                <b dir="ltr">{cardOrder.order_number}</b>
+              </p>
+              <p>
+                <span>مبلغ قابل پرداخت</span>
+                <b>{formatPrice(cardOrder.total_amount)}</b>
+              </p>
+              <p>
+                <span>وضعیت سفارش</span>
+                <b>{ORDER_STATUS_LABELS[cardOrder.status] || cardOrder.status}</b>
+              </p>
+              <p>
+                <span>وضعیت پرداخت</span>
+                <b>{PAYMENT_STATUS_LABELS[cardOrder.payment_status] || cardOrder.payment_status}</b>
+              </p>
+              <div className="card-stage-actions">
+                <button
+                  type="button"
+                  className="btn-outline"
+                  onClick={() => go(getAccessToken() ? "account" : "order-track")}
+                >
+                  {getAccessToken() ? "مشاهده در حساب کاربری" : "پیگیری سفارش"}
+                </button>
+                <button type="button" className="btn-ghost" onClick={() => go("shop")}>
+                  بازگشت به فروشگاه
+                </button>
+              </div>
+              <small className="safe">
+                سفارش شما فقط پس از ثبت و تایید رسید توسط مدیر پرداخت‌شده محسوب می‌شود.
+              </small>
+            </aside>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   if (items.length === 0) {
     return (
@@ -4427,13 +5102,43 @@ function Checkout({
             <span>۲</span>
             روش پرداخت
           </h2>
-          <label className="payment">
-            <input type="radio" defaultChecked name="payment" />
-            <div>
-              <b>پرداخت امن اینترنتی</b>
-              <small>کلیه کارت‌های عضو شبکه شتاب</small>
+          <div className="payment-methods">
+            <label className={`payment ${paymentMethod === "gateway" ? "selected" : ""}`}>
+              <input
+                type="radio"
+                name="payment"
+                checked={paymentMethod === "gateway"}
+                onChange={() => setPaymentMethod("gateway")}
+              />
+              <div>
+                <b>پرداخت امن اینترنتی</b>
+                <small>درگاه زرین‌پال • کلیه کارت‌های عضو شبکه شتاب</small>
+              </div>
+            </label>
+            {cardPaymentEnabled && (
+              <label className={`payment ${paymentMethod === "card" ? "selected" : ""}`}>
+                <input
+                  type="radio"
+                  name="payment"
+                  checked={paymentMethod === "card"}
+                  onChange={() => setPaymentMethod("card")}
+                />
+                <div>
+                  <b>پرداخت کارت‌به‌کارت</b>
+                  <small>واریز به کارت فروشگاه و تایید رسید توسط مدیر</small>
+                </div>
+              </label>
+            )}
+          </div>
+          {paymentMethod === "card" && cardPaymentInfo && (
+            <div className="checkout-card-info">
+              <CardPaymentInfoBox info={cardPaymentInfo} orderAmount={total} />
+              <p className="card-payment-note">
+                پس از ثبت سفارش، مبلغ واریز شده و تصویر رسید را بارگذاری می‌کنید. مبلغ نهایی سفارش
+                در سرور محاسبه و مبنای بررسی قرار می‌گیرد.
+              </p>
             </div>
-          </label>
+          )}
         </form>
         <aside className="order-summary">
           <h2>سفارش شما</h2>
@@ -4477,7 +5182,13 @@ function Checkout({
             <b>{formatPrice(total)}</b>
           </p>
           <button type="button" className="add-cart" disabled={submitting} onClick={handleSubmit}>
-            {submitting ? "در حال اتصال به درگاه..." : "پرداخت و ثبت سفارش"}
+            {submitting
+              ? paymentMethod === "card"
+                ? "در حال ثبت سفارش..."
+                : "در حال اتصال به درگاه..."
+              : paymentMethod === "card"
+              ? "ثبت سفارش و ادامه پرداخت کارت‌به‌کارت"
+              : "پرداخت و ثبت سفارش"}
           </button>
           <p className="checkout-legal-note">
             با ثبت سفارش،{" "}
@@ -4486,7 +5197,9 @@ function Checkout({
             <Link href="/returns">شرایط تعویض و مرجوعی</Link> فروشگاه را می‌پذیرید.
           </p>
           <small className="safe">
-            پرداخت از طریق درگاه امن بانکی انجام می‌شود و مبلغ نهایی در سرور محاسبه می‌گردد.
+            {paymentMethod === "card"
+              ? "پس از ثبت سفارش، رسید پرداخت را بارگذاری می‌کنید و مدیر آن را بررسی می‌کند."
+              : "پرداخت از طریق درگاه امن بانکی انجام می‌شود و مبلغ نهایی در سرور محاسبه می‌گردد."}
           </small>
         </aside>
       </div>
@@ -4585,7 +5298,18 @@ function OrderTrack({ settings }: { settings: PublicStoreSettings | null }) {
       </div>
       {order && (
         <div className="account-card track-order-card">
-          <OrderDetailView order={order} />
+          <OrderDetailView
+            order={order}
+            guestMobile={mobile}
+            onOrderRefresh={async () => {
+              try {
+                const fresh = await trackOrder({ order_number: order.order_number, mobile });
+                setOrder(fresh);
+              } catch {
+                // به‌روزرسانی اختیاری است؛ وضعیت پرداخت در پنل مستقل نمایش داده می‌شود.
+              }
+            }}
+          />
         </div>
       )}
     </main>
@@ -4888,7 +5612,7 @@ function Compare({
 }
 
 /* ==================== ACCOUNT ==================== */
-type AccountTab = "overview" | "profile" | "addresses" | "orders" | "history" | "wishlist" | "security";
+type AccountTab = "overview" | "profile" | "addresses" | "orders" | "history" | "wishlist" | "security" | "notifications";
 
 type AddressFormState = {
   title: string;
@@ -4960,6 +5684,12 @@ function Account({
   const [orderStatusFilter, setOrderStatusFilter] = useState("");
   const [ordersRefreshing, setOrdersRefreshing] = useState(false);
 
+  // Notifications
+  const [notifications, setNotifications] = useState<CustomerNotification[]>([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationsError, setNotificationsError] = useState("");
+  const [notificationsUnread, setNotificationsUnread] = useState(0);
+
   // Security
   const [passwordForm, setPasswordForm] = useState({
     old_password: "",
@@ -5024,6 +5754,55 @@ function Account({
       // خطای شبکه مانع نمایش وضعیت فعلی نمی‌شود
     }
   }, []);
+
+  const loadNotifications = useCallback(async (silent = false) => {
+    if (!getAccessToken()) return;
+    if (!silent) setNotificationsLoading(true);
+    setNotificationsError("");
+    try {
+      const res = await fetchNotifications({ page_size: 50 });
+      setNotifications(res.results || []);
+      setNotificationsUnread(res.unread_count || 0);
+    } catch (err: unknown) {
+      if (!silent) {
+        setNotificationsError(getErrorMessage(err, "دریافت اعلان‌ها انجام نشد."));
+      }
+    } finally {
+      if (!silent) setNotificationsLoading(false);
+    }
+  }, []);
+
+  const markOneNotificationRead = async (id: number) => {
+    setNotificationsError("");
+    try {
+      const res = await markNotificationRead(id);
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
+      );
+      setNotificationsUnread(res.unread_count || 0);
+    } catch (err: unknown) {
+      setNotificationsError(getErrorMessage(err, "به‌روزرسانی وضعیت اعلان انجام نشد."));
+    }
+  };
+
+  const markAllNotificationsAsRead = async () => {
+    setNotificationsError("");
+    try {
+      const res = await markAllNotificationsRead();
+      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+      setNotificationsUnread(res.unread_count || 0);
+    } catch (err: unknown) {
+      setNotificationsError(getErrorMessage(err, "خوانده‌شدن همه اعلان‌ها انجام نشد."));
+    }
+  };
+
+  useEffect(() => {
+    if (user) loadNotifications(true);
+  }, [user, loadNotifications]);
+
+  useEffect(() => {
+    if (user && tab === "notifications") loadNotifications();
+  }, [user, tab, loadNotifications]);
 
   useEffect(() => {
     if (isAdminAuthenticated()) {
@@ -5115,6 +5894,8 @@ function Account({
     setUser(null);
     setOrders([]);
     setAddresses([]);
+    setNotifications([]);
+    setNotificationsUnread(0);
     setSelectedOrder(null);
     go("home");
   };
@@ -5440,6 +6221,11 @@ function Account({
   const tabs: { key: AccountTab; label: string; icon: React.ElementType }[] = [
     { key: "overview", label: "پیشخوان", icon: Package },
     { key: "orders", label: "سفارش‌های من", icon: Truck },
+    {
+      key: "notifications",
+      label: notificationsUnread > 0 ? `اعلان‌ها (${toFaDigits(notificationsUnread)})` : "اعلان‌ها",
+      icon: Bell,
+    },
     { key: "history", label: "سابقه خرید", icon: History },
     { key: "addresses", label: "آدرس‌ها", icon: MapPin },
     { key: "profile", label: "مشخصات فردی", icon: User },
@@ -5656,6 +6442,15 @@ function Account({
                           onCancel={handleCancelOrder}
                           cancelling={orderActionLoading}
                           actionError={orderActionError}
+                          onOrderRefresh={async () => {
+                            await refreshOrders();
+                            try {
+                              const fresh = await fetchOrderDetail(selectedOrder.order_number);
+                              setSelectedOrder(fresh);
+                            } catch {
+                              // وضعیت پرداخت در پنل مستقل به‌روزرسانی شده است.
+                            }
+                          }}
                         />
                       </div>
                     )
@@ -5801,6 +6596,118 @@ function Account({
                           </div>
                         </article>
                       ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ===== NOTIFICATIONS ===== */}
+              {tab === "notifications" && (
+                <div className="account-panel">
+                  <div className="account-card-head">
+                    <h2 className="panel-title">اعلان‌ها</h2>
+                    <div className="notification-head-actions">
+                      <button
+                        type="button"
+                        className="btn-outline"
+                        onClick={() => loadNotifications()}
+                        disabled={notificationsLoading}
+                      >
+                        <RefreshCw size={14} />
+                        {notificationsLoading ? "در حال به‌روزرسانی..." : "به‌روزرسانی"}
+                      </button>
+                      {notificationsUnread > 0 && (
+                        <button
+                          type="button"
+                          className="btn-outline"
+                          onClick={markAllNotificationsAsRead}
+                        >
+                          <CheckCircle2 size={14} />
+                          خواندن همه
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {notificationsError && (
+                    <div className="account-message error">
+                      <AlertCircle size={16} />
+                      <span>{notificationsError}</span>
+                    </div>
+                  )}
+                  {notificationsLoading && notifications.length === 0 ? (
+                    <div className="account-card account-loading">
+                      <span className="spinner" /> در حال دریافت اعلان‌ها...
+                    </div>
+                  ) : notifications.length === 0 ? (
+                    <div className="account-card">
+                      <div className="empty-state">
+                        <Bell size={34} />
+                        <h3>اعلانی وجود ندارد</h3>
+                        <p>
+                          اطلاع‌رسانی‌های مربوط به ثبت رسید، تایید یا رد پرداخت کارت‌به‌کارت در این
+                          بخش نمایش داده می‌شود.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="notification-list">
+                      {notifications.map((item) => {
+                        const metaOrderNumber =
+                          typeof item.metadata?.order_number === "string"
+                            ? item.metadata.order_number
+                            : null;
+                        const orderNumber = item.order_number || metaOrderNumber;
+                        const reason =
+                          typeof item.metadata?.reason === "string"
+                            ? item.metadata.reason
+                            : "";
+                        return (
+                          <article
+                            key={item.id}
+                            className={`account-card notification-card ${item.is_read ? "" : "unread"}`}
+                          >
+                            <div className="notification-card-head">
+                              <div className="notification-card-title">
+                                {!item.is_read && <span className="notification-dot" />}
+                                <b>{item.title}</b>
+                                <span className="status-pill status-neutral">{item.kind_label}</span>
+                              </div>
+                              <small>{formatDateTime(item.created_at)}</small>
+                            </div>
+                            <p>{item.message}</p>
+                            {reason && (
+                              <div className="account-message error compact">
+                                <AlertCircle size={14} />
+                                <span>دلیل رد رسید: {reason}</span>
+                              </div>
+                            )}
+                            <div className="notification-card-actions">
+                              {orderNumber && (
+                                <button
+                                  type="button"
+                                  className="btn-tiny"
+                                  onClick={() => {
+                                    setTab("orders");
+                                    openOrder(orderNumber);
+                                  }}
+                                >
+                                  مشاهده سفارش و وضعیت پرداخت
+                                </button>
+                              )}
+                              {!item.is_read && (
+                                <button
+                                  type="button"
+                                  className="btn-tiny"
+                                  onClick={() => markOneNotificationRead(item.id)}
+                                >
+                                  <CheckCircle2 size={13} />
+                                  علامت‌گذاری به‌عنوان خوانده‌شده
+                                </button>
+                              )}
+                            </div>
+                          </article>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -6342,7 +7249,12 @@ function Footer({ settings }: { go?: (p: Page) => void; settings: PublicStoreSet
           <div className="logo light">
             <BrandLockup />
           </div>
-          <p>KATONI PURE، مقصد تخصصی کفش‌های ورزشی و بسکتبال؛ برای کسانی که برای رقابت ساخته شده‌اند.</p>
+          <p>
+            <Link href="/" className="footer-brand-link" prefetch={false}>
+              کتونی پیور
+            </Link>{" "}
+            (KATONI PURE)، مقصد تخصصی کفش‌های ورزشی و بسکتبال؛ برای کسانی که برای رقابت ساخته شده‌اند.
+          </p>
           {socials.length > 0 && (
             <div className="socials">
               {socials.map((item) => (
