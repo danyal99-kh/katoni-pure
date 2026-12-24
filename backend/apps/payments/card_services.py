@@ -433,11 +433,10 @@ def start_card_payment(request, *, order_id=None):
     order = _get_accessible_order(request, order_id=order_id)
     try:
         with transaction.atomic():
-            locked_order = (
-                Order.objects.select_for_update()
-                .select_related("user")
-                .get(pk=order.pk)
-            )
+            # ستون user در Order اختیاری است؛ select_related("user") همراه با
+            # select_for_update روی PostgreSQL باعث OUTER JOIN قابل قفل‌شدن
+            # نمی‌شود. بنابراین فقط خود ردیف سفارش قفل می‌شود.
+            locked_order = Order.objects.select_for_update().get(pk=order.pk)
             # بررسی مجدد مالکیت پس از قفل برای جلوگیری از تغییر هم‌زمان.
             if not authorize_order_customer(request, locked_order):
                 raise CardPaymentError("سفارش یافت نشد.", 404)
@@ -599,10 +598,8 @@ def submit_card_payment(request, payment_id):
             ContentFileFactory(processed.content),
         )
         with transaction.atomic():
-            locked_payment = (
-                CardTransferPayment.objects.select_for_update()
-                .select_related("order", "user")
-                .get(pk=payment.pk)
+            locked_payment = CardTransferPayment.objects.select_for_update().get(
+                pk=payment.pk
             )
             locked_order = Order.objects.select_for_update().get(
                 pk=locked_payment.order_id
@@ -762,7 +759,6 @@ def approve_card_payment(admin_user, payment_id, *, note="", request=None):
         with transaction.atomic():
             payment = (
                 CardTransferPayment.objects.select_for_update()
-                .select_related("order", "user")
                 .filter(pk=payment_id)
                 .first()
             )
@@ -868,7 +864,6 @@ def reject_card_payment(admin_user, payment_id, *, reason="", request=None):
         with transaction.atomic():
             payment = (
                 CardTransferPayment.objects.select_for_update()
-                .select_related("order", "user")
                 .filter(pk=payment_id)
                 .first()
             )
