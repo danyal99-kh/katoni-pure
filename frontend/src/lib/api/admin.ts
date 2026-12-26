@@ -970,6 +970,8 @@ export type AdminBasketballBannerPatch = Partial<
     | "is_active"
   >
 > & {
+  image?: File | null;
+  remove_image?: boolean;
   logo?: File | null;
   remove_logo?: boolean;
 };
@@ -1021,6 +1023,8 @@ function basketballBannerFormData(payload: AdminBasketballBannerPatch): FormData
   if ("tags" in payload && Array.isArray(payload.tags)) {
     form.append("tags", JSON.stringify(payload.tags));
   }
+  if (payload.remove_image) form.append("remove_image", "true");
+  if (payload.image) form.append("image", payload.image);
   if (payload.remove_logo) form.append("remove_logo", "true");
   if (payload.logo) form.append("logo", payload.logo);
   return form;

@@ -113,6 +113,7 @@ import {
   fetchActiveBanners,
   fetchBasketballBanner,
   fetchHomeSections,
+  DEFAULT_BASKETBALL_IMAGE,
   normalizeBannerPlacement,
   normalizeBasketballBanner,
   toggleProductFavorite,
@@ -1696,6 +1697,11 @@ function BasketballCategoryBanner({
   productCount: number;
 }) {
   const logoUrl = (banner.logo || "").trim();
+  const uploadedImage = (banner.image || "").trim();
+  const [imageSrc, setImageSrc] = useState(uploadedImage || DEFAULT_BASKETBALL_IMAGE);
+  useEffect(() => {
+    setImageSrc(uploadedImage || DEFAULT_BASKETBALL_IMAGE);
+  }, [uploadedImage]);
   const logoNode = logoUrl ? (
     <img
       className="basketball-logo"
@@ -1763,12 +1769,16 @@ function BasketballCategoryBanner({
     >
       <div className="basketball-visual">
         <Image
-          src="/assets/collections/basketball-collection.jpg"
+          src={imageSrc}
           alt="کالکشن کفش بسکتبال KATONI PURE"
           width={1200}
           height={800}
+          unoptimized
           loading="lazy"
           decoding="async"
+          onError={() => {
+            if (imageSrc !== DEFAULT_BASKETBALL_IMAGE) setImageSrc(DEFAULT_BASKETBALL_IMAGE);
+          }}
         />
         {logoNode && banner.logo_position === "media" ? (
           <span className="basketball-logo-overlay">{logoNode}</span>

@@ -504,6 +504,7 @@ class BasketballBannerAPITests(BannerTestBase):
         self.assertEqual(banner["min_height"], 420)
         self.assertEqual(banner["border_radius"], 22)
         self.assertEqual(banner["logo"], "")
+        self.assertEqual(banner["image"], "")
         self.assertTrue(banner["show_title"])
         self.assertFalse(BasketballBanner.objects.exists())
 
@@ -737,3 +738,62 @@ class BasketballBannerAPITests(BannerTestBase):
         self.assertEqual(BasketballBanner.objects.count(), 1)
         with self.assertRaises(IntegrityError):
             BasketballBanner.objects.create(singleton_pk=1)
+
+    def test_admin_uploads_replaces_and_removes_banner_image(self):
+        first = self.admin_client.patch(
+            ADMIN_BASKETBALL_URL,
+            {"image": make_logo("hero.png", "PNG")},
+            format="multipart",
+        )
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        first_url = first.data["result"]["image"]
+        self.assertTrue(first_url.startswith("/media/banners/basketball/"))
+        first_name = first_url.rsplit("/", 1)[-1]
+        first_path = os.path.join(self.media_dir, "banners", "basketball", first_name)
+        self.assertTrue(os.path.exists(first_path))
+
+        # تصویر در API عمومی هم دیده می‌شود
+        public = self.client.get(PUBLIC_BASKETBALL_URL)
+        self.assertEqual(public.data["banner"]["image"], first_url)
+
+        # جایگزینی تصویر، فایل قبلی را حذف می‌کند
+        second = self.admin_client.patch(
+            ADMIN_BASKETBALL_URL,
+            {"image": make_image("hero2.jpg")},
+            format="multipart",
+        )
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        second_url = second.data["result"]["image"]
+        self.assertNotEqual(second_url, first_url)
+        self.assertTrue(second_url.endswith(".jpg"))
+        self.assertFalse(os.path.exists(first_path))
+        second_name = second_url.rsplit("/", 1)[-1]
+        second_path = os.path.join(self.media_dir, "banners", "basketball", second_name)
+        self.assertTrue(os.path.exists(second_path))
+
+        # حذف تصویر: بازگشت به تصویر پیش‌فرض فرانت‌اند و پاک شدن فایل
+        removed = self.admin_client.patch(
+            ADMIN_BASKETBALL_URL, {"remove_image": True}, format="json"
+        )
+        self.assertEqual(removed.status_code, status.HTTP_200_OK)
+        self.assertEqual(removed.data["result"]["image"], "")
+        self.assertFalse(os.path.exists(second_path))
+        self.assertEqual(BasketballBanner.objects.count(), 1)
+        self.assertEqual(BasketballBanner.objects.get().image.name or "", "")
+
+    def test_admin_rejects_invalid_banner_images(self):
+        bad_files = [
+            SimpleUploadedFile("hero.txt", b"not-an-image", content_type="text/plain"),
+            SimpleUploadedFile("hero.png", b"not-a-png", content_type="image/png"),
+            SimpleUploadedFile("hero.svg", SVG_LOGO, content_type="image/svg+xml"),
+        ]
+        for upload in bad_files:
+            response = self.admin_client.patch(
+                ADMIN_BASKETBALL_URL, {"image": upload}, format="multipart"
+            )
+            self.assertEqual(
+                response.status_code,
+                status.HTTP_400_BAD_REQUEST,
+                f"تصویر باید رد می‌شد: {upload.name}",
+            )
+        self.assertEqual(BasketballBanner.objects.count(), 0)

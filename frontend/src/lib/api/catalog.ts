@@ -393,6 +393,7 @@ export type BasketballBanner = {
   show_cta: boolean;
   show_secondary_cta: boolean;
   show_product_count: boolean;
+  image: string;
   logo: string;
   logo_position: BasketballBannerLogoPosition;
   logo_height: number;
@@ -405,6 +406,9 @@ export type BasketballBanner = {
   media_position: BasketballBannerMediaPosition;
   updated_at?: string;
 };
+
+/** تصویر پیش‌فرض بنر بسکتبال زمانی که تصویری در پنل آپلود نشده باشد. */
+export const DEFAULT_BASKETBALL_IMAGE = "/assets/collections/basketball-collection.jpg";
 
 /**
  * مقادیر پیش‌فرض بنر بخش دسته‌بندی بسکتبال؛ دقیقاً همان طراحی فعلی سایت.
@@ -429,6 +433,7 @@ export const DEFAULT_BASKETBALL_BANNER: BasketballBanner = {
   show_cta: true,
   show_secondary_cta: true,
   show_product_count: true,
+  image: "",
   logo: "",
   logo_position: "top",
   logo_height: 56,
@@ -481,6 +486,7 @@ export function normalizeBasketballBanner(
     show_cta: keep(raw.show_cta, base.show_cta),
     show_secondary_cta: keep(raw.show_secondary_cta, base.show_secondary_cta),
     show_product_count: keep(raw.show_product_count, base.show_product_count),
+    image: keepText(raw.image, ""),
     logo: keepText(raw.logo, ""),
     logo_position: keep(raw.logo_position, base.logo_position),
     logo_height: Number.isFinite(logoHeight) && logoHeight > 0 ? logoHeight : base.logo_height,

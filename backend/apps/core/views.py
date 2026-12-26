@@ -76,6 +76,7 @@ from apps.banners.models import (
     normalize_basketball_tags,
     normalize_hex_color,
     normalize_placement,
+    validate_basketball_image,
     validate_basketball_logo,
 )
 from .models import NewsletterSubscriber, StoreSetting
@@ -1865,20 +1866,30 @@ class AdminBasketballBannerView(APIView):
                         or DEFAULT_BASKETBALL_TEXT_COLOR
                     )
 
-                stale_logo = None
+                stale_files = []
+                image_file = request.FILES.get("image")
+                if image_file is not None:
+                    validate_basketball_image(image_file)
+                    if b.image:
+                        stale_files.append((b.image.storage, b.image.name))
+                    b.image = image_file
+                elif _truthy(d.get("remove_image"), False) and b.image:
+                    stale_files.append((b.image.storage, b.image.name))
+                    b.image = None
+
                 logo_file = request.FILES.get("logo")
                 if logo_file is not None:
                     validate_basketball_logo(logo_file)
                     if b.logo:
-                        stale_logo = (b.logo.storage, b.logo.name)
+                        stale_files.append((b.logo.storage, b.logo.name))
                     b.logo = logo_file
                 elif _truthy(d.get("remove_logo"), False) and b.logo:
-                    stale_logo = (b.logo.storage, b.logo.name)
+                    stale_files.append((b.logo.storage, b.logo.name))
                     b.logo = None
 
                 b.save()
-                if stale_logo:
-                    _delete_stored_file(*stale_logo)
+                for storage, name in stale_files:
+                    _delete_stored_file(storage, name)
         except (ValueError, IntegrityError) as exc:
             return Response(
                 {"success": False, "error": str(exc)},

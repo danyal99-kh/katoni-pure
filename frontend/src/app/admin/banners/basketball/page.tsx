@@ -20,6 +20,7 @@ import {
 } from "@/lib/api/admin";
 import {
   DEFAULT_BASKETBALL_BANNER,
+  DEFAULT_BASKETBALL_IMAGE,
   normalizeBasketballBanner,
   type BasketballBanner,
   type BasketballBannerAlign,
@@ -158,6 +159,9 @@ export default function AdminBasketballBannerPage() {
     normalizeBasketballBanner(DEFAULT_BASKETBALL_BANNER)
   );
   const [form, setForm] = useState<FormState | null>(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string>("");
+  const [removeImage, setRemoveImage] = useState(false);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string>("");
   const [removeLogo, setRemoveLogo] = useState(false);
@@ -166,15 +170,20 @@ export default function AdminBasketballBannerPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const applyBanner = useCallback((next: BasketballBanner) => {
     const normalized = normalizeBasketballBanner(next);
     setBanner(normalized);
     setForm(toForm(normalized));
+    setImageFile(null);
+    setRemoveImage(false);
+    setImagePreview(normalized.image || "");
     setLogoFile(null);
     setRemoveLogo(false);
     setLogoPreview(normalized.logo || "");
+    if (imageInputRef.current) imageInputRef.current.value = "";
     if (fileInputRef.current) fileInputRef.current.value = "";
   }, []);
 
@@ -197,6 +206,13 @@ export default function AdminBasketballBannerPage() {
   }, [load]);
 
   useEffect(() => {
+    if (!imageFile) return;
+    const url = URL.createObjectURL(imageFile);
+    setImagePreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [imageFile]);
+
+  useEffect(() => {
     if (!logoFile) return;
     const url = URL.createObjectURL(logoFile);
     setLogoPreview(url);
@@ -210,12 +226,14 @@ export default function AdminBasketballBannerPage() {
   const dirty = useMemo(() => {
     if (!form) return false;
     const saved = toForm(banner);
-    if (logoFile || removeLogo) return true;
+    if (imageFile || removeImage || logoFile || removeLogo) return true;
     return (Object.keys(saved) as Array<keyof FormState>).some(
       (key) => saved[key] !== form[key]
     );
-  }, [banner, form, logoFile, removeLogo]);
+  }, [banner, form, imageFile, removeImage, logoFile, removeLogo]);
 
+  const showImage = Boolean(imagePreview) && !removeImage;
+  const bannerImageSrc = showImage ? imagePreview : DEFAULT_BASKETBALL_IMAGE;
   const showLogo = Boolean(logoPreview) && !removeLogo;
 
   const save = async () => {
@@ -265,6 +283,8 @@ export default function AdminBasketballBannerPage() {
       media_position: form.media_position,
       is_active: form.is_active,
     };
+    if (imageFile) payload.image = imageFile;
+    if (removeImage && !imageFile) payload.remove_image = true;
     if (logoFile) payload.logo = logoFile;
     if (removeLogo && !logoFile) payload.remove_logo = true;
 
@@ -304,6 +324,24 @@ export default function AdminBasketballBannerPage() {
     setError("");
     setSuccess("");
     applyBanner(banner);
+  };
+
+  const onPickImage = (file: File | null) => {
+    if (!file) return;
+    const name = file.name.toLowerCase();
+    if (!/\.(jpe?g|png|webp|gif)$/.test(name)) {
+      setError("فرمت تصویر مجاز نیست؛ فقط JPEG، PNG، WebP یا GIF.");
+      if (imageInputRef.current) imageInputRef.current.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("حجم تصویر بنر نباید بیشتر از ۵ مگابایت باشد.");
+      if (imageInputRef.current) imageInputRef.current.value = "";
+      return;
+    }
+    setError("");
+    setRemoveImage(false);
+    setImageFile(file);
   };
 
   const onPickLogo = (file: File | null) => {
@@ -539,6 +577,66 @@ export default function AdminBasketballBannerPage() {
                   />
                   نمایش تعداد محصولات
                 </label>
+              </div>
+            </section>
+
+            {/* تصویر بنر */}
+            <section className="kp-admin-card space-y-4">
+              <h2 className="kp-admin-section-title !mb-0">تصویر بنر</h2>
+              <div className="kp-admin-grid kp-admin-grid-2">
+                <div className="rounded-xl border border-[rgba(200,210,225,0.18)] p-3 space-y-3">
+                  <span className="kp-admin-label">تصویر پس‌زمینه بنر</span>
+                  <div className="h-40 rounded-lg overflow-hidden border border-[#3C4A60] bg-[#1D2430]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={bannerImageSrc}
+                      alt="پیش‌نمایش تصویر بنر"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="kp-admin-file-btn">
+                      <Upload size={14} />
+                      {showImage ? "جایگزینی تصویر" : "آپلود تصویر"}
+                      <input
+                        ref={imageInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        onChange={(e) => onPickImage(e.target.files?.[0] || null)}
+                      />
+                    </label>
+                    {showImage && (
+                      <button
+                        type="button"
+                        className="kp-admin-btn kp-admin-btn-danger kp-admin-btn-sm"
+                        onClick={() => {
+                          setImageFile(null);
+                          setRemoveImage(true);
+                          setImagePreview("");
+                          if (imageInputRef.current) imageInputRef.current.value = "";
+                        }}
+                      >
+                        <Trash2 size={14} />
+                        حذف تصویر
+                      </button>
+                    )}
+                    {!showImage && <span className="kp-admin-badge is-muted">تصویر پیش‌فرض سایت</span>}
+                  </div>
+                  <p className="kp-admin-hint">
+                    فرمت‌های مجاز: JPEG، PNG، WebP یا GIF — حداکثر ۵ مگابایت. تصویر با برش خودکار
+                    (بدون کشیدگی) در کادر بنر قرار می‌گیرد. با حذف تصویر، تصویر پیش‌فرض کالکشن
+                    بسکتبال نمایش داده می‌شود. تغییر تصویر پس از ذخیره اعمال می‌شود.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[rgba(200,210,225,0.18)] p-3 space-y-2 text-[11.5px] leading-7 text-[#C8D2E1]">
+                  <p className="font-semibold text-white">راهنمای تصویر بنر</p>
+                  <ul className="list-disc pr-4 space-y-1">
+                    <li>ابعاد پیشنهادی: افقی ۳:۲ (مثلاً ۱۲۰۰×۸۰۰ پیکسل) یا بزرگ‌تر.</li>
+                    <li>رنگ غالب تصویر را با رنگ پس‌زمینه بنر هماهنگ انتخاب کنید.</li>
+                    <li>تصویر موبایل و دسکتاپ یکی است و به‌صورت واکنش‌گرا برش می‌خورد.</li>
+                    <li>در دسکتاپ تصویر در یک ستون کنار متن و در موبایل بالای متن نمایش داده می‌شود.</li>
+                  </ul>
+                </div>
               </div>
             </section>
 
@@ -803,7 +901,7 @@ export default function AdminBasketballBannerPage() {
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/assets/collections/basketball-collection.jpg"
+                    src={bannerImageSrc}
                     alt="تصویر بنر بسکتبال"
                     className="w-full h-full object-cover"
                   />

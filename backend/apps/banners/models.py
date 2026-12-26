@@ -298,6 +298,8 @@ BASKETBALL_MEDIA_POSITION_CHOICES = [
 
 BASKETBALL_LOGO_EXTENSIONS = ("svg", "png", "webp")
 BASKETBALL_LOGO_MAX_BYTES = 2 * 1024 * 1024
+BASKETBALL_IMAGE_FORMATS = ("JPEG", "PNG", "WEBP", "GIF")
+BASKETBALL_IMAGE_MAX_BYTES = 5 * 1024 * 1024
 BASKETBALL_MAX_TAGS = 6
 BASKETBALL_TAG_MAX_LENGTH = 40
 BASKETBALL_MAX_LOGO_HEIGHT = 240
@@ -426,6 +428,27 @@ def validate_basketball_logo(uploaded):
         raise ValueError("فرمت فایل لوگو با پسوند آن مطابقت ندارد.")
 
 
+def validate_basketball_image(uploaded):
+    """اعتبارسنجی تصویر بنر بسکتبال (JPEG، PNG، WebP یا GIF) پیش از ذخیره."""
+    if uploaded is None:
+        return
+    if getattr(uploaded, "size", 0) > BASKETBALL_IMAGE_MAX_BYTES:
+        raise ValueError("حجم تصویر بنر نباید بیشتر از ۵ مگابایت باشد.")
+    try:
+        image = Image.open(uploaded)
+        detected = (image.format or "").upper()
+        image.verify()
+    except Exception:
+        raise ValueError("فایل تصویر بنر تصویر معتبر نیست.")
+    finally:
+        try:
+            uploaded.seek(0)
+        except Exception:
+            pass
+    if detected not in BASKETBALL_IMAGE_FORMATS:
+        raise ValueError("فرمت تصویر بنر مجاز نیست (JPEG، PNG، WebP یا GIF).")
+
+
 class BasketballBanner(models.Model):
     """بنر بخش دسته‌بندی تخصصی بسکتبال (تک‌رکوردی و کاملاً مدیریت‌شده از پنل)."""
 
@@ -495,6 +518,15 @@ class BasketballBanner(models.Model):
     show_cta = models.BooleanField(default=True, verbose_name="نمایش دکمه اصلی")
     show_secondary_cta = models.BooleanField(default=True, verbose_name="نمایش دکمه دوم")
     show_product_count = models.BooleanField(default=True, verbose_name="نمایش تعداد محصولات")
+
+    # تصویر پس‌زمینه بنر
+    image = models.FileField(
+        upload_to="banners/basketball/",
+        blank=True,
+        null=True,
+        verbose_name="تصویر بنر",
+        help_text="فرمت‌های مجاز: JPEG، PNG، WebP یا GIF — حداکثر ۵ مگابایت. خالی بودن یعنی تصویر پیش‌فرض کالکشن بسکتبال.",
+    )
 
     # لوگو
     logo = models.FileField(
@@ -594,6 +626,14 @@ class BasketballBanner(models.Model):
         except ValueError:
             return ""
 
+    def image_url(self):
+        if not self.image:
+            return ""
+        try:
+            return self.image.url
+        except ValueError:
+            return ""
+
     @classmethod
     def load(cls):
         """خواندن رکورد فعلی؛ اگر هنوز ذخیره نشده باشد نمونه پیش‌فرض (بدون نوشتن در DB)."""
@@ -631,6 +671,7 @@ class BasketballBanner(models.Model):
             "show_cta": bool(self.show_cta),
             "show_secondary_cta": bool(self.show_secondary_cta),
             "show_product_count": bool(self.show_product_count),
+            "image": self.image_url(),
             "logo": self.logo_url(),
             "logo_position": self.logo_position,
             "logo_height": self.logo_height,

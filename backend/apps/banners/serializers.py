@@ -173,6 +173,7 @@ class BasketballBannerSerializer(serializers.Serializer):
     show_cta = serializers.BooleanField()
     show_secondary_cta = serializers.BooleanField()
     show_product_count = serializers.BooleanField()
+    image = serializers.CharField(allow_blank=True)
     logo = serializers.CharField(allow_blank=True)
     logo_position = serializers.ChoiceField(
         choices=[choice[0] for choice in BASKETBALL_LOGO_POSITION_CHOICES]

@@ -334,6 +334,8 @@ class AdminBasketballBannerUpdateRequestSerializer(serializers.Serializer):
     show_cta = serializers.BooleanField(required=False)
     show_secondary_cta = serializers.BooleanField(required=False)
     show_product_count = serializers.BooleanField(required=False)
+    image = serializers.FileField(required=False, allow_null=True)
+    remove_image = serializers.BooleanField(required=False)
     logo = serializers.FileField(required=False, allow_null=True)
     remove_logo = serializers.BooleanField(required=False)
     logo_position = serializers.ChoiceField(

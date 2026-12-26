@@ -178,8 +178,16 @@ class BasketballBannerAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "لوگو",
-            {"fields": ("logo", "logo_position", "logo_height", "logo_preview")},
+            "تصویر و لوگو",
+            {
+                "fields": (
+                    "image",
+                    "logo",
+                    "logo_position",
+                    "logo_height",
+                    "logo_preview",
+                )
+            },
         ),
         (
             "ظاهر بنر",
