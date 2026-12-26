@@ -51,6 +51,20 @@ from apps.accounts.models import Address, User
 from apps.accounts.serializers import AddressSerializer
 from apps.discounts.models import DiscountCode
 from apps.banners.models import (
+    BASKETBALL_ALIGN_CHOICES,
+    BASKETBALL_LOGO_POSITION_CHOICES,
+    BASKETBALL_MAX_LOGO_HEIGHT,
+    BASKETBALL_MAX_MIN_HEIGHT,
+    BASKETBALL_MAX_RADIUS,
+    BASKETBALL_MEDIA_POSITION_CHOICES,
+    BASKETBALL_MIN_LOGO_HEIGHT,
+    BASKETBALL_MIN_MIN_HEIGHT,
+    BASKETBALL_MIN_RADIUS,
+    DEFAULT_BASKETBALL_BORDER_RADIUS,
+    DEFAULT_BASKETBALL_LOGO_HEIGHT,
+    DEFAULT_BASKETBALL_MIN_HEIGHT,
+    DEFAULT_BASKETBALL_TEXT_COLOR,
+    DEFAULT_BASKETBALL_TITLE_COLOR,
     DEFAULT_SLIDE_INTERVAL_MS,
     DESTINATION_TYPE_CUSTOM,
     DESTINATION_TYPES,
@@ -58,7 +72,11 @@ from apps.banners.models import (
     MIN_SLIDE_INTERVAL_MS,
     STATIC_DESTINATION_PATHS,
     Banner,
+    BasketballBanner,
+    normalize_basketball_tags,
+    normalize_hex_color,
     normalize_placement,
+    validate_basketball_logo,
 )
 from .models import NewsletterSubscriber, StoreSetting
 from .schema import APIErrorSerializer
@@ -67,6 +85,8 @@ from .serializers import (
     AdminBannerListResponseSerializer,
     AdminBannerResponseSerializer,
     AdminBannerWriteSerializer,
+    AdminBasketballBannerResponseSerializer,
+    AdminBasketballBannerUpdateRequestSerializer,
     AdminBrandCreateRequestSerializer,
     AdminBrandListResponseSerializer,
     AdminBrandResponseSerializer,
@@ -1685,6 +1705,186 @@ class AdminBannerDetailView(APIView):
         b = self.get_object(pk)
         b.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ---------------------------------------------------------------------------
+# Basketball category banner (بنر بخش دسته‌بندی تخصصی بسکتبال)
+# ---------------------------------------------------------------------------
+
+def _delete_stored_file(storage, name):
+    if not storage or not name:
+        return
+    try:
+        storage.delete(name)
+    except Exception:
+        pass
+
+
+def _basketball_text_value(data, key, label, max_length):
+    if key not in data:
+        return None
+    value = str(data.get(key) or "").strip()
+    if len(value) > max_length:
+        raise ValueError(f"«{label}» نباید بیشتر از {max_length} کاراکتر باشد.")
+    return value
+
+
+def _basketball_int_value(data, key, label, current, minimum, maximum):
+    if key not in data:
+        return current
+    value = _int_value(data.get(key), label, current)
+    if value < minimum or value > maximum:
+        raise ValueError(f"«{label}» باید بین {minimum} تا {maximum} باشد.")
+    return value
+
+
+def _basketball_choice_value(data, key, label, choices):
+    if key not in data:
+        return None
+    value = str(data.get(key) or "").strip()
+    if value not in dict(choices):
+        raise ValueError(f"«{label}» نامعتبر است.")
+    return value
+
+
+class AdminBasketballBannerView(APIView):
+    """مدیریت بنر بخش «دسته‌بندی تخصصی بسکتبال» در صفحه اصلی.
+
+    همیشه روی یک رکورد تک‌نسخه‌ای کار می‌کند و امکان ویرایش متن‌ها، لینک‌ها،
+    نمایش/مخفی‌سازی هر بخش، آپلود/حذف لوگو، رنگ‌ها و ابعاد را فراهم می‌کند.
+    """
+
+    permission_classes = [IsAdminUser]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    @extend_schema(
+        operation_id="admin_basketball_banner_retrieve",
+        responses={200: AdminBasketballBannerResponseSerializer},
+    )
+    def get(self, request):
+        banner = BasketballBanner.load()
+        return Response({"success": True, "result": banner.serialized()})
+
+    @extend_schema(
+        operation_id="admin_basketball_banner_update",
+        request=AdminBasketballBannerUpdateRequestSerializer,
+        responses={200: AdminBasketballBannerResponseSerializer, 400: APIErrorSerializer},
+    )
+    def patch(self, request):
+        d = request.data
+        try:
+            with transaction.atomic():
+                b = BasketballBanner.get_solo()
+
+                for field, label, limit in (
+                    ("eyebrow", "عنوان کوچک بالای بنر", 120),
+                    ("title", "عنوان اصلی", 200),
+                    ("description", "متن توضیحات", 2000),
+                    ("cta_text", "متن دکمه اصلی", 60),
+                    ("secondary_cta_text", "متن دکمه دوم", 60),
+                ):
+                    value = _basketball_text_value(d, field, label, limit)
+                    if value is not None:
+                        setattr(b, field, value)
+
+                for field, label in (
+                    ("cta_link", "لینک دکمه اصلی"),
+                    ("secondary_cta_link", "لینک دکمه دوم"),
+                ):
+                    if field in d:
+                        setattr(b, field, _validate_link_url(d.get(field) or ""))
+
+                if "tags" in d:
+                    b.tags = normalize_basketball_tags(d.get("tags"))
+
+                for field in (
+                    "show_eyebrow",
+                    "show_title",
+                    "show_description",
+                    "show_tags",
+                    "show_cta",
+                    "show_secondary_cta",
+                    "show_product_count",
+                ):
+                    if field in d:
+                        setattr(b, field, _truthy(d.get(field), getattr(b, field)))
+
+                if "is_active" in d:
+                    b.is_active = _truthy(d.get("is_active"), b.is_active)
+
+                b.logo_height = _basketball_int_value(
+                    d,
+                    "logo_height",
+                    "ارتفاع لوگو",
+                    b.logo_height,
+                    BASKETBALL_MIN_LOGO_HEIGHT,
+                    BASKETBALL_MAX_LOGO_HEIGHT,
+                )
+                b.min_height = _basketball_int_value(
+                    d,
+                    "min_height",
+                    "حداقل ارتفاع بنر",
+                    b.min_height,
+                    BASKETBALL_MIN_MIN_HEIGHT,
+                    BASKETBALL_MAX_MIN_HEIGHT,
+                )
+                b.border_radius = _basketball_int_value(
+                    d,
+                    "border_radius",
+                    "گردی گوشه‌ها",
+                    b.border_radius,
+                    BASKETBALL_MIN_RADIUS,
+                    BASKETBALL_MAX_RADIUS,
+                )
+
+                for field, label, choices in (
+                    ("logo_position", "موقعیت لوگو", BASKETBALL_LOGO_POSITION_CHOICES),
+                    ("content_align", "چینش متن", BASKETBALL_ALIGN_CHOICES),
+                    ("media_position", "موقعیت تصویر", BASKETBALL_MEDIA_POSITION_CHOICES),
+                ):
+                    value = _basketball_choice_value(d, field, label, choices)
+                    if value is not None:
+                        setattr(b, field, value)
+
+                if "background_color" in d:
+                    b.background_color = normalize_hex_color(
+                        d.get("background_color"), "رنگ پس‌زمینه", allow_blank=True
+                    )
+                if "title_color" in d:
+                    b.title_color = (
+                        normalize_hex_color(
+                            d.get("title_color"), "رنگ عنوان", allow_blank=True
+                        )
+                        or DEFAULT_BASKETBALL_TITLE_COLOR
+                    )
+                if "text_color" in d:
+                    b.text_color = (
+                        normalize_hex_color(
+                            d.get("text_color"), "رنگ توضیحات", allow_blank=True
+                        )
+                        or DEFAULT_BASKETBALL_TEXT_COLOR
+                    )
+
+                stale_logo = None
+                logo_file = request.FILES.get("logo")
+                if logo_file is not None:
+                    validate_basketball_logo(logo_file)
+                    if b.logo:
+                        stale_logo = (b.logo.storage, b.logo.name)
+                    b.logo = logo_file
+                elif _truthy(d.get("remove_logo"), False) and b.logo:
+                    stale_logo = (b.logo.storage, b.logo.name)
+                    b.logo = None
+
+                b.save()
+                if stale_logo:
+                    _delete_stored_file(*stale_logo)
+        except (ValueError, IntegrityError) as exc:
+            return Response(
+                {"success": False, "error": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response({"success": True, "result": b.serialized()})
 
 
 # ---------------------------------------------------------------------------

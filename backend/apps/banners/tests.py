@@ -1,11 +1,13 @@
 """تست‌های API بنرهای صفحه اصلی KATONI PURE."""
 
+import os
 import shutil
 import tempfile
 from datetime import timedelta
 from io import BytesIO
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from PIL import Image
@@ -15,6 +17,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import User
 from .models import (
     Banner,
+    BasketballBanner,
     deactivate_other_active_heroes,
     normalize_placement,
     safe_banner_link,
@@ -461,3 +464,276 @@ class BannerAdminAPITests(BannerTestBase):
         promo.refresh_from_db()
         self.assertTrue(other_hero.is_active)
         self.assertTrue(promo.is_active)
+
+
+PUBLIC_BASKETBALL_URL = "/api/banners/basketball-section/"
+ADMIN_BASKETBALL_URL = "/api/admin/banners/basketball-banner/"
+
+SVG_LOGO = (
+    b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40">'
+    b'<rect width="120" height="40" fill="#4DA3FF"/></svg>'
+)
+
+
+def make_logo(name="logo.png", fmt="PNG"):
+    buffer = BytesIO()
+    Image.new("RGBA", (60, 24), (77, 163, 255, 255)).save(buffer, format=fmt)
+    buffer.seek(0)
+    content_type = {"PNG": "image/png", "WEBP": "image/webp"}[fmt]
+    return SimpleUploadedFile(name, buffer.read(), content_type=content_type)
+
+
+def make_svg_logo(name="logo.svg", content=SVG_LOGO):
+    return SimpleUploadedFile(name, content, content_type="image/svg+xml")
+
+
+class BasketballBannerAPITests(BannerTestBase):
+    """تست‌های بنر بخش دسته‌بندی تخصصی بسکتبال (عمومی و پنل مدیریت)."""
+
+    def test_public_endpoint_serves_defaults_without_creating_record(self):
+        response = self.client.get(PUBLIC_BASKETBALL_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data["success"])
+        banner = response.data["banner"]
+        self.assertTrue(banner["is_active"])
+        self.assertEqual(banner["title"], "بازی رو [متفاوت] شروع کن.")
+        self.assertEqual(banner["cta_text"], "کالکشن بسکتبال")
+        self.assertEqual(banner["eyebrow"], "BASKETBALL COLLECTION")
+        self.assertEqual(banner["tags"], ["پشتیبانی حرفه‌ای", "واکنش سریع", "چسبندگی بالا"])
+        self.assertEqual(banner["title_color"], "#FFFFFF")
+        self.assertEqual(banner["min_height"], 420)
+        self.assertEqual(banner["border_radius"], 22)
+        self.assertEqual(banner["logo"], "")
+        self.assertTrue(banner["show_title"])
+        self.assertFalse(BasketballBanner.objects.exists())
+
+    def test_admin_endpoints_require_staff(self):
+        for method, payload in (("get", None), ("patch", {"title": "تست"})):
+            request = getattr(self.client, method)
+            if payload is None:
+                response = request(ADMIN_BASKETBALL_URL)
+            else:
+                response = request(ADMIN_BASKETBALL_URL, payload, format="json")
+            self.assertIn(
+                response.status_code,
+                (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN),
+            )
+
+        self.client.force_authenticate(self.regular)
+        self.assertEqual(
+            self.client.get(ADMIN_BASKETBALL_URL).status_code, status.HTTP_403_FORBIDDEN
+        )
+        self.assertEqual(
+            self.client.patch(ADMIN_BASKETBALL_URL, {"title": "تست"}, format="json").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertFalse(BasketballBanner.objects.exists())
+
+    def test_admin_get_returns_defaults_before_first_save(self):
+        response = self.admin_client.get(ADMIN_BASKETBALL_URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["result"]["title"], "بازی رو [متفاوت] شروع کن.")
+        self.assertFalse(BasketballBanner.objects.exists())
+
+    def test_admin_updates_texts_links_toggles_and_persists_single_record(self):
+        payload = {
+            "eyebrow": "BASKETBALL 2026",
+            "title": "عنوان [جدید] بنر",
+            "description": "توضیح تازه برای بسکتبال",
+            "tags": ["تگ یک", "تگ دو"],
+            "cta_text": "خرید کالکشن",
+            "cta_link": "/shop?search=basketball",
+            "secondary_cta_text": "پیشنهاد ویژه",
+            "secondary_cta_link": "/shop?section=discounted",
+            "show_eyebrow": False,
+            "show_title": True,
+            "show_description": False,
+            "show_tags": False,
+            "show_cta": True,
+            "show_secondary_cta": False,
+            "show_product_count": False,
+        }
+        response = self.admin_client.patch(ADMIN_BASKETBALL_URL, payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        result = response.data["result"]
+        self.assertEqual(result["eyebrow"], "BASKETBALL 2026")
+        self.assertEqual(result["title"], "عنوان [جدید] بنر")
+        self.assertEqual(result["description"], "توضیح تازه برای بسکتبال")
+        self.assertEqual(result["tags"], ["تگ یک", "تگ دو"])
+        self.assertEqual(result["cta_text"], "خرید کالکشن")
+        self.assertEqual(result["cta_link"], "/shop?search=basketball")
+        self.assertEqual(result["secondary_cta_link"], "/shop?section=discounted")
+        self.assertFalse(result["show_eyebrow"])
+        self.assertTrue(result["show_title"])
+        self.assertFalse(result["show_description"])
+        self.assertFalse(result["show_tags"])
+        self.assertTrue(result["show_cta"])
+        self.assertFalse(result["show_secondary_cta"])
+        self.assertFalse(result["show_product_count"])
+
+        self.assertEqual(BasketballBanner.objects.count(), 1)
+
+        # تغییرات در API عمومی هم دیده می‌شوند
+        public = self.client.get(PUBLIC_BASKETBALL_URL)
+        self.assertEqual(public.data["banner"]["title"], "عنوان [جدید] بنر")
+        self.assertEqual(public.data["banner"]["cta_text"], "خرید کالکشن")
+
+        # ذخیره دوم رکورد تکراری نمی‌سازد
+        self.admin_client.patch(ADMIN_BASKETBALL_URL, {"title": "عنوان دوم"}, format="json")
+        self.assertEqual(BasketballBanner.objects.count(), 1)
+        self.assertEqual(BasketballBanner.objects.get().title, "عنوان دوم")
+
+    def test_admin_updates_colors_layout_and_active_flag(self):
+        payload = {
+            "background_color": "#101820",
+            "title_color": "#ffcc00",
+            "text_color": "#eee",
+            "min_height": 500,
+            "border_radius": 0,
+            "content_align": "center",
+            "media_position": "end",
+            "logo_position": "media",
+            "logo_height": 120,
+            "is_active": False,
+        }
+        # رنگ سه‌رقمی نامعتبر است
+        bad = self.admin_client.patch(ADMIN_BASKETBALL_URL, payload, format="json")
+        self.assertEqual(bad.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(BasketballBanner.objects.count(), 0)
+
+        payload["text_color"] = "#EEEEEE"
+        response = self.admin_client.patch(ADMIN_BASKETBALL_URL, payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        result = response.data["result"]
+        self.assertEqual(result["background_color"], "#101820")
+        self.assertEqual(result["title_color"], "#FFCC00")
+        self.assertEqual(result["text_color"], "#EEEEEE")
+        self.assertEqual(result["min_height"], 500)
+        self.assertEqual(result["border_radius"], 0)
+        self.assertEqual(result["content_align"], "center")
+        self.assertEqual(result["media_position"], "end")
+        self.assertEqual(result["logo_position"], "media")
+        self.assertEqual(result["logo_height"], 120)
+        self.assertFalse(result["is_active"])
+
+        # خالی کردن پس‌زمینه یعنی بازگشت به پس‌زمینه پیش‌فرض سایت
+        cleared = self.admin_client.patch(
+            ADMIN_BASKETBALL_URL, {"background_color": "", "title_color": ""}, format="json"
+        )
+        self.assertEqual(cleared.status_code, status.HTTP_200_OK)
+        self.assertEqual(cleared.data["result"]["background_color"], "")
+        self.assertEqual(cleared.data["result"]["title_color"], "#FFFFFF")
+
+        # غیرفعال بودن بنر در API عمومی هم مشخص است
+        public = self.client.get(PUBLIC_BASKETBALL_URL)
+        self.assertFalse(public.data["banner"]["is_active"])
+
+    def test_admin_validates_links_numbers_choices_and_tags(self):
+        cases = [
+            {"cta_link": "javascript:alert(1)"},
+            {"secondary_cta_link": "not-a-link"},
+            {"min_height": 50},
+            {"min_height": 5000},
+            {"border_radius": 999},
+            {"logo_height": 5},
+            {"logo_position": "inside"},
+            {"content_align": "right"},
+            {"media_position": "top"},
+            {"background_color": "blue"},
+            {"tags": ["۱", "۲", "۳", "۴", "۵", "۶", "۷"]},
+            {"tags": ["x" * 60]},
+            {"title": "x" * 201},
+        ]
+        for payload in cases:
+            response = self.admin_client.patch(ADMIN_BASKETBALL_URL, payload, format="json")
+            self.assertEqual(
+                response.status_code,
+                status.HTTP_400_BAD_REQUEST,
+                f"payload باید رد می‌شد: {payload}",
+            )
+        self.assertEqual(BasketballBanner.objects.count(), 0)
+
+    def test_admin_uploads_svg_png_and_webp_logos(self):
+        for upload in (
+            make_svg_logo(),
+            make_logo("logo.png", "PNG"),
+            make_logo("logo.webp", "WEBP"),
+        ):
+            response = self.admin_client.patch(
+                ADMIN_BASKETBALL_URL, {"logo": upload}, format="multipart"
+            )
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            logo_url = response.data["result"]["logo"]
+            self.assertTrue(logo_url.startswith("/media/banners/basketball/"))
+            filename = logo_url.rsplit("/", 1)[-1]
+            self.assertTrue(
+                os.path.exists(os.path.join(self.media_dir, "banners", "basketball", filename))
+            )
+        # فقط آخرین لوگو در رکورد باقی می‌ماند
+        self.assertEqual(BasketballBanner.objects.count(), 1)
+        banner = BasketballBanner.objects.get()
+        self.assertTrue(banner.logo.name.startswith("banners/basketball/"))
+
+    def test_admin_rejects_invalid_or_unsafe_logos(self):
+        bad_files = [
+            SimpleUploadedFile("logo.txt", b"not-an-image", content_type="text/plain"),
+            SimpleUploadedFile("logo.gif", b"GIF89a", content_type="image/gif"),
+            SimpleUploadedFile("logo.png", b"not-a-png", content_type="image/png"),
+            SimpleUploadedFile("logo.jpg", b"\xff\xd8\xff", content_type="image/jpeg"),
+            make_svg_logo(
+                "evil.svg",
+                b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+            ),
+            make_svg_logo("plain.svg", b"<html><body>x</body></html>"),
+            # فایل png واقعی با پسوند اشتباه webp
+            SimpleUploadedFile(
+                "misnamed.webp", make_logo("x.png", "PNG").read(), content_type="image/webp"
+            ),
+        ]
+        for upload in bad_files:
+            response = self.admin_client.patch(
+                ADMIN_BASKETBALL_URL, {"logo": upload}, format="multipart"
+            )
+            self.assertEqual(
+                response.status_code,
+                status.HTTP_400_BAD_REQUEST,
+                f"لوگو باید رد می‌شد: {upload.name}",
+            )
+        self.assertEqual(BasketballBanner.objects.count(), 0)
+
+    def test_admin_replaces_and_removes_logo_and_deletes_old_file(self):
+        first = self.admin_client.patch(
+            ADMIN_BASKETBALL_URL, {"logo": make_logo("first.png", "PNG")}, format="multipart"
+        )
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        first_name = first.data["result"]["logo"].rsplit("/", 1)[-1]
+        first_path = os.path.join(self.media_dir, "banners", "basketball", first_name)
+        self.assertTrue(os.path.exists(first_path))
+
+        second = self.admin_client.patch(
+            ADMIN_BASKETBALL_URL, {"logo": make_svg_logo("second.svg")}, format="multipart"
+        )
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        second_url = second.data["result"]["logo"]
+        self.assertTrue(second_url.endswith(".svg"))
+        # فایل لوگوی قبلی پس از جایگزینی حذف می‌شود
+        self.assertFalse(os.path.exists(first_path))
+        second_name = second_url.rsplit("/", 1)[-1]
+        second_path = os.path.join(self.media_dir, "banners", "basketball", second_name)
+        self.assertTrue(os.path.exists(second_path))
+
+        removed = self.admin_client.patch(
+            ADMIN_BASKETBALL_URL, {"remove_logo": True}, format="json"
+        )
+        self.assertEqual(removed.status_code, status.HTTP_200_OK)
+        self.assertEqual(removed.data["result"]["logo"], "")
+        self.assertFalse(os.path.exists(second_path))
+        self.assertEqual(BasketballBanner.objects.get().logo.name or "", "")
+
+    def test_basketball_banner_is_singleton(self):
+        first = BasketballBanner.get_solo()
+        second = BasketballBanner.get_solo()
+        self.assertEqual(first.pk, second.pk)
+        self.assertEqual(BasketballBanner.objects.count(), 1)
+        with self.assertRaises(IntegrityError):
+            BasketballBanner.objects.create(singleton_pk=1)

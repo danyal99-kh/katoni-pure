@@ -4,14 +4,20 @@ from rest_framework import viewsets
 from rest_framework.permissions import IsAdminUser, AllowAny
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from .models import (
     DEFAULT_SLIDE_INTERVAL_MS,
     PLACEMENT_SLOT_ORDER,
     Banner,
+    BasketballBanner,
     safe_banner_link,
 )
-from .serializers import ActiveBannersResponseSerializer, BannerSerializer
+from .serializers import (
+    ActiveBannersResponseSerializer,
+    BannerSerializer,
+    BasketballBannerResponseSerializer,
+)
 
 
 def _image_url(file_field):
@@ -105,3 +111,18 @@ class BannerViewSet(viewsets.ModelViewSet):
                 "slides": slides,
             })
         return Response({"success": True, "banners": data})
+
+
+class BasketballBannerPublicView(APIView):
+    """تنظیمات بنر بخش «دسته‌بندی تخصصی بسکتبال» در صفحه اصلی (فقط خواندنی).
+
+    مقادیر از دیتابیس خوانده می‌شوند و اگر هنوز رکوردی ذخیره نشده باشد همان
+    مقادیر پیش‌فرض مدل (طراحی فعلی سایت) برگردانده می‌شود.
+    """
+
+    permission_classes = [AllowAny]
+
+    @extend_schema(responses=BasketballBannerResponseSerializer)
+    def get(self, request):
+        banner = BasketballBanner.load()
+        return Response({"success": True, "banner": banner.serialized()})

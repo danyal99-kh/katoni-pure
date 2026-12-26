@@ -111,11 +111,14 @@ import {
   fetchCategories,
   fetchBrands,
   fetchActiveBanners,
+  fetchBasketballBanner,
   fetchHomeSections,
   normalizeBannerPlacement,
+  normalizeBasketballBanner,
   toggleProductFavorite,
   type Banner,
   type BannerSlide,
+  type BasketballBanner,
   type Brand,
   type Category,
   type ProductListItem,
@@ -1669,6 +1672,145 @@ function HeroBannerSlider({
   );
 }
 
+function renderBasketballBannerTitleParts(title: string): React.ReactNode[] {
+  // متن داخل [] با رنگ تأکیدی (em) نمایش داده می‌شود؛ بقیه متن ساده است.
+  const parts: React.ReactNode[] = [];
+  const pattern = /\[([^\]]+)\]/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+  while ((match = pattern.exec(title)) !== null) {
+    if (match.index > lastIndex) parts.push(title.slice(lastIndex, match.index));
+    parts.push(<em key={`basketball-hl-${key++}`}>{match[1]}</em>);
+    lastIndex = match.index + match[0].length;
+  }
+  if (lastIndex < title.length) parts.push(title.slice(lastIndex));
+  return parts;
+}
+
+function BasketballCategoryBanner({
+  banner,
+  productCount,
+}: {
+  banner: BasketballBanner;
+  productCount: number;
+}) {
+  const logoUrl = (banner.logo || "").trim();
+  const logoNode = logoUrl ? (
+    <img
+      className="basketball-logo"
+      src={logoUrl}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      style={{ height: `${banner.logo_height}px` }}
+    />
+  ) : null;
+
+  const style = {
+    ...(banner.background_color ? { "--bb-bg": banner.background_color } : {}),
+    "--bb-title-color": banner.title_color,
+    "--bb-text-color": banner.text_color,
+    "--bb-radius": `${banner.border_radius}px`,
+    "--bb-min-height": `${banner.min_height}px`,
+  } as React.CSSProperties;
+
+  const renderCta = (
+    href: string,
+    text: string,
+    className: string,
+    withArrow = false
+  ) => {
+    if (!href) return null;
+    const content = (
+      <>
+        {text}
+        {withArrow ? <Icon name="arrow" size={18} /> : null}
+      </>
+    );
+    if (bannerIsExternal(href)) {
+      return (
+        <a className={className} href={href} target="_blank" rel="noopener noreferrer">
+          {content}
+        </a>
+      );
+    }
+    return (
+      <Link className={className} href={href} prefetch={false}>
+        {content}
+      </Link>
+    );
+  };
+
+  const tags = Array.isArray(banner.tags) ? banner.tags.filter(Boolean) : [];
+  const ctaNode = banner.show_cta
+    ? renderCta(banner.cta_link, banner.cta_text || "مشاهده", "primary-btn", true)
+    : null;
+  const secondaryCtaNode = banner.show_secondary_cta
+    ? renderCta(
+        banner.secondary_cta_link,
+        banner.secondary_cta_text || "مشاهده",
+        "home-outline-btn"
+      )
+    : null;
+
+  return (
+    <div
+      className={`basketball-showcase${
+        banner.media_position === "end" ? " is-media-end" : ""
+      }${banner.content_align === "center" ? " is-centered" : ""}`}
+      style={style}
+    >
+      <div className="basketball-visual">
+        <Image
+          src="/assets/collections/basketball-collection.jpg"
+          alt="کالکشن کفش بسکتبال KATONI PURE"
+          width={1200}
+          height={800}
+          loading="lazy"
+          decoding="async"
+        />
+        {logoNode && banner.logo_position === "media" ? (
+          <span className="basketball-logo-overlay">{logoNode}</span>
+        ) : null}
+      </div>
+      <div className="basketball-copy">
+        {logoNode && banner.logo_position === "top" ? logoNode : null}
+        {banner.show_eyebrow && banner.eyebrow ? (
+          <p className="home-eyebrow">{brandify(banner.eyebrow)}</p>
+        ) : null}
+        {banner.show_title && banner.title ? (
+          <h2 id="home-basketball-title">
+            {renderBasketballBannerTitleParts(brandify(banner.title))}
+          </h2>
+        ) : null}
+        {banner.show_description && banner.description ? (
+          <p>{brandify(banner.description)}</p>
+        ) : null}
+        {banner.show_tags && tags.length > 0 ? (
+          <div className="basketball-tags">
+            {tags.map((tag, index) => (
+              <span key={`basketball-tag-${index}`}>{brandify(tag)}</span>
+            ))}
+          </div>
+        ) : null}
+        {ctaNode || secondaryCtaNode ? (
+          <div className="basketball-actions">
+            {ctaNode}
+            {secondaryCtaNode}
+          </div>
+        ) : null}
+        {logoNode && banner.logo_position === "bottom" ? logoNode : null}
+        {banner.show_product_count && productCount > 0 ? (
+          <span className="basketball-count">
+            {toFaDigits(productCount)} محصول بسکتبال آماده خرید
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function PromoBannerCard({
   banner,
   onNavigate,
@@ -2033,6 +2175,9 @@ function Home({
   const [discountedFallback, setDiscountedFallback] = useState<Product[]>(() =>
     (initial?.discountedProducts || []).map(toProductItem)
   );
+  const [basketballBanner, setBasketballBanner] = useState<BasketballBanner>(() =>
+    normalizeBasketballBanner(initial?.basketballBanner ?? null)
+  );
   const [loading, setLoading] = useState(!initial);
 
   useEffect(() => {
@@ -2047,6 +2192,7 @@ function Home({
           brandsRes,
           basketballRes,
           discountedRes,
+          basketballBannerRes,
         ] = await Promise.all([
           fetchActiveBanners().catch(() => [] as Banner[]),
           fetchHomeSections().catch(() => [] as HomeSection[]),
@@ -2054,6 +2200,7 @@ function Home({
           fetchBrands().catch(() => [] as Brand[]),
           fetchProducts({ search: "بسکتبال", page_size: 8 }).catch(() => null),
           fetchProducts({ discount: "true", ordering: "newest", page_size: 8 }).catch(() => null),
+          fetchBasketballBanner().catch(() => normalizeBasketballBanner(null)),
         ]);
         if (!alive) return;
         setBanners(bannersRes);
@@ -2064,6 +2211,7 @@ function Home({
         setDiscountedFallback(
           ((discountedRes?.results || []) as ProductListItem[]).map(toProductItem)
         );
+        setBasketballBanner(normalizeBasketballBanner(basketballBannerRes));
         setBrands(
           (brandsRes || [])
             .filter((brand) => Boolean(brand?.slug && brand?.name))
@@ -2317,7 +2465,8 @@ function Home({
     Boolean(newestSection) ||
     Boolean(discountedSection) ||
     remainingSections.length > 0 ||
-    basketballShowcaseProducts.length > 0;
+    basketballShowcaseProducts.length > 0 ||
+    basketballBanner.is_active;
 
   return (
     <main className="home-page">
@@ -2411,69 +2560,36 @@ function Home({
       </section>
 
       {/* 5. Basketball Collection */}
-      <section className="home-section basketball-section" aria-labelledby="home-basketball-title">
-        <div className="basketball-showcase">
-          <div className="basketball-visual">
-            <Image
-              src="/assets/collections/basketball-collection.jpg"
-              alt="کالکشن کفش بسکتبال KATONI PURE"
-              width={1200}
-              height={800}
-              loading="lazy"
-              decoding="async"
+      {(basketballBanner.is_active || basketballShowcaseProducts.length > 0) && (
+        <section
+          className="home-section basketball-section"
+          aria-labelledby={
+            basketballBanner.is_active && basketballBanner.show_title && basketballBanner.title
+              ? "home-basketball-title"
+              : undefined
+          }
+        >
+          {basketballBanner.is_active && (
+            <BasketballCategoryBanner
+              banner={basketballBanner}
+              productCount={basketballShowcaseProducts.length}
             />
-          </div>
-          <div className="basketball-copy">
-            <p className="home-eyebrow">BASKETBALL COLLECTION</p>
-            <h2 id="home-basketball-title">
-              بازی رو <em>متفاوت</em> شروع کن.
-            </h2>
-            <p>
-              کفش‌های بسکتبال کتونی پیور (KATONI PURE) با پشتیبانی مچ، زیره چسبنده و واکنش سریع ساخته شده‌اند
-              تا در هر دریبل، پرش و شوت یک قدم جلوتر باشی.
-            </p>
-            <div className="basketball-tags">
-              <span>پشتیبانی حرفه‌ای</span>
-              <span>واکنش سریع</span>
-              <span>چسبندگی بالا</span>
+          )}
+          {basketballShowcaseProducts.length > 0 && (
+            <div className="products-grid">
+              {basketballShowcaseProducts.map((p) => (
+                <ProductCard
+                  key={`basketball-${p.id}`}
+                  product={p}
+                  onAdd={() => addToCart(p)}
+                  onToggleWish={() => toggleWish(p)}
+                  liked={wishlistIds.includes(p.id)}
+                />
+              ))}
             </div>
-            <div className="basketball-actions">
-              <Link
-                className="primary-btn"
-                href="/shop?search=%D8%A8%D8%B3%DA%A9%D8%AA%D8%A8%D8%A7%D9%84"
-                prefetch={false}
-              >
-                کالکشن بسکتبال <Icon name="arrow" size={18} />
-              </Link>
-              <Link
-                className="home-outline-btn"
-                href="/shop?section=bestsellers"
-                prefetch={false}
-              >
-                پرفروش‌ترین‌ها
-              </Link>
-            </div>
-            {basketballShowcaseProducts.length > 0 && (
-              <span className="basketball-count">
-                {toFaDigits(basketballShowcaseProducts.length)} محصول بسکتبال آماده خرید
-              </span>
-            )}
-          </div>
-        </div>
-        {basketballShowcaseProducts.length > 0 && (
-          <div className="products-grid">
-            {basketballShowcaseProducts.map((p) => (
-              <ProductCard
-                key={`basketball-${p.id}`}
-                product={p}
-                onAdd={() => addToCart(p)}
-                onToggleWish={() => toggleWish(p)}
-                liked={wishlistIds.includes(p.id)}
-              />
-            ))}
-          </div>
-        )}
-      </section>
+          )}
+        </section>
+      )}
 
       {/* 6. Bestsellers */}
       {bestsellersSection && renderHomeSection(bestsellersSection)}

@@ -3,6 +3,9 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import (
+    BASKETBALL_ALIGN_CHOICES,
+    BASKETBALL_LOGO_POSITION_CHOICES,
+    BASKETBALL_MEDIA_POSITION_CHOICES,
     DEFAULT_SLIDE_INTERVAL_MS,
     MAX_SLIDE_INTERVAL_MS,
     MIN_SLIDE_INTERVAL_MS,
@@ -148,3 +151,47 @@ class ActiveBannerSerializer(serializers.Serializer):
 class ActiveBannersResponseSerializer(serializers.Serializer):
     success = serializers.BooleanField()
     banners = ActiveBannerSerializer(many=True)
+
+
+class BasketballBannerSerializer(serializers.Serializer):
+    """ساختار پاسخ بنر بخش دسته‌بندی تخصصی بسکتبال (مشترک بین API عمومی و پنل)."""
+
+    id = serializers.IntegerField(allow_null=True)
+    is_active = serializers.BooleanField()
+    eyebrow = serializers.CharField(allow_blank=True)
+    title = serializers.CharField(allow_blank=True)
+    description = serializers.CharField(allow_blank=True)
+    tags = serializers.ListField(child=serializers.CharField())
+    cta_text = serializers.CharField(allow_blank=True)
+    cta_link = serializers.CharField(allow_blank=True)
+    secondary_cta_text = serializers.CharField(allow_blank=True)
+    secondary_cta_link = serializers.CharField(allow_blank=True)
+    show_eyebrow = serializers.BooleanField()
+    show_title = serializers.BooleanField()
+    show_description = serializers.BooleanField()
+    show_tags = serializers.BooleanField()
+    show_cta = serializers.BooleanField()
+    show_secondary_cta = serializers.BooleanField()
+    show_product_count = serializers.BooleanField()
+    logo = serializers.CharField(allow_blank=True)
+    logo_position = serializers.ChoiceField(
+        choices=[choice[0] for choice in BASKETBALL_LOGO_POSITION_CHOICES]
+    )
+    logo_height = serializers.IntegerField()
+    background_color = serializers.CharField(allow_blank=True)
+    title_color = serializers.CharField()
+    text_color = serializers.CharField()
+    min_height = serializers.IntegerField()
+    border_radius = serializers.IntegerField()
+    content_align = serializers.ChoiceField(
+        choices=[choice[0] for choice in BASKETBALL_ALIGN_CHOICES]
+    )
+    media_position = serializers.ChoiceField(
+        choices=[choice[0] for choice in BASKETBALL_MEDIA_POSITION_CHOICES]
+    )
+    updated_at = serializers.CharField(allow_blank=True)
+
+
+class BasketballBannerResponseSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    banner = BasketballBannerSerializer()

@@ -368,3 +368,141 @@ export async function fetchActiveBanners(): Promise<Banner[]> {
     };
   });
 }
+
+/* ==================== BASKETBALL CATEGORY BANNER ==================== */
+
+export type BasketballBannerLogoPosition = "top" | "bottom" | "media";
+export type BasketballBannerAlign = "start" | "center";
+export type BasketballBannerMediaPosition = "start" | "end";
+
+export type BasketballBanner = {
+  id: number | null;
+  is_active: boolean;
+  eyebrow: string;
+  title: string;
+  description: string;
+  tags: string[];
+  cta_text: string;
+  cta_link: string;
+  secondary_cta_text: string;
+  secondary_cta_link: string;
+  show_eyebrow: boolean;
+  show_title: boolean;
+  show_description: boolean;
+  show_tags: boolean;
+  show_cta: boolean;
+  show_secondary_cta: boolean;
+  show_product_count: boolean;
+  logo: string;
+  logo_position: BasketballBannerLogoPosition;
+  logo_height: number;
+  background_color: string;
+  title_color: string;
+  text_color: string;
+  min_height: number;
+  border_radius: number;
+  content_align: BasketballBannerAlign;
+  media_position: BasketballBannerMediaPosition;
+  updated_at?: string;
+};
+
+/**
+ * مقادیر پیش‌فرض بنر بخش دسته‌بندی بسکتبال؛ دقیقاً همان طراحی فعلی سایت.
+ * این مقادیر فقط زمانی استفاده می‌شوند که API داده‌ای برنگرداند.
+ */
+export const DEFAULT_BASKETBALL_BANNER: BasketballBanner = {
+  id: null,
+  is_active: true,
+  eyebrow: "BASKETBALL COLLECTION",
+  title: "بازی رو [متفاوت] شروع کن.",
+  description:
+    "کفش‌های بسکتبال کتونی پیور (KATONI PURE) با پشتیبانی مچ، زیره چسبنده و واکنش سریع ساخته شده‌اند تا در هر دریبل، پرش و شوت یک قدم جلوتر باشی.",
+  tags: ["پشتیبانی حرفه‌ای", "واکنش سریع", "چسبندگی بالا"],
+  cta_text: "کالکشن بسکتبال",
+  cta_link: "/shop?search=%D8%A8%D8%B3%DA%A9%D8%AA%D8%A8%D8%A7%D9%84",
+  secondary_cta_text: "پرفروش‌ترین‌ها",
+  secondary_cta_link: "/shop?section=bestsellers",
+  show_eyebrow: true,
+  show_title: true,
+  show_description: true,
+  show_tags: true,
+  show_cta: true,
+  show_secondary_cta: true,
+  show_product_count: true,
+  logo: "",
+  logo_position: "top",
+  logo_height: 56,
+  background_color: "",
+  title_color: "#FFFFFF",
+  text_color: "#C2CEE0",
+  min_height: 420,
+  border_radius: 22,
+  content_align: "start",
+  media_position: "start",
+  updated_at: "",
+};
+
+function keep<T>(value: T | null | undefined, fallback: T): T {
+  return value === null || value === undefined ? fallback : value;
+}
+
+function keepText(value: string | null | undefined, fallback: string): string {
+  if (typeof value !== "string") return fallback;
+  return value;
+}
+
+/** نرمال‌سازی پاسخ API بنر بسکتبال و اعمال مقادیر پیش‌فرض در صورت خالی بودن. */
+export function normalizeBasketballBanner(
+  raw?: Partial<BasketballBanner> | null
+): BasketballBanner {
+  if (!raw) return { ...DEFAULT_BASKETBALL_BANNER, tags: [...DEFAULT_BASKETBALL_BANNER.tags] };
+  const base = DEFAULT_BASKETBALL_BANNER;
+  const logoHeight = Number(raw.logo_height);
+  const minHeight = Number(raw.min_height);
+  const radius = Number(raw.border_radius);
+  const rawTags = Array.isArray(raw.tags)
+    ? raw.tags.map((tag) => String(tag || "").trim()).filter(Boolean)
+    : [];
+  return {
+    id: keep(raw.id, base.id),
+    is_active: keep(raw.is_active, base.is_active),
+    eyebrow: keepText(raw.eyebrow, base.eyebrow),
+    title: keepText(raw.title, base.title),
+    description: keepText(raw.description, base.description),
+    tags: rawTags,
+    cta_text: keepText(raw.cta_text, base.cta_text),
+    cta_link: keepText(raw.cta_link, ""),
+    secondary_cta_text: keepText(raw.secondary_cta_text, base.secondary_cta_text),
+    secondary_cta_link: keepText(raw.secondary_cta_link, ""),
+    show_eyebrow: keep(raw.show_eyebrow, base.show_eyebrow),
+    show_title: keep(raw.show_title, base.show_title),
+    show_description: keep(raw.show_description, base.show_description),
+    show_tags: keep(raw.show_tags, base.show_tags),
+    show_cta: keep(raw.show_cta, base.show_cta),
+    show_secondary_cta: keep(raw.show_secondary_cta, base.show_secondary_cta),
+    show_product_count: keep(raw.show_product_count, base.show_product_count),
+    logo: keepText(raw.logo, ""),
+    logo_position: keep(raw.logo_position, base.logo_position),
+    logo_height: Number.isFinite(logoHeight) && logoHeight > 0 ? logoHeight : base.logo_height,
+    background_color: keepText(raw.background_color, ""),
+    title_color: keepText(raw.title_color, base.title_color) || base.title_color,
+    text_color: keepText(raw.text_color, base.text_color) || base.text_color,
+    min_height: Number.isFinite(minHeight) && minHeight > 0 ? minHeight : base.min_height,
+    border_radius:
+      Number.isFinite(radius) && radius >= 0 ? radius : base.border_radius,
+    content_align: keep(raw.content_align, base.content_align),
+    media_position: keep(raw.media_position, base.media_position),
+    updated_at: raw.updated_at || "",
+  };
+}
+
+export async function fetchBasketballBanner(): Promise<BasketballBanner> {
+  try {
+    const { data } = await api.get<{ banner?: Partial<BasketballBanner> }>(
+      "/banners/basketball-section/"
+    );
+    return normalizeBasketballBanner(data?.banner ?? null);
+  } catch {
+    return normalizeBasketballBanner(null);
+  }
+}

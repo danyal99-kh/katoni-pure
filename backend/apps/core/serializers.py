@@ -7,6 +7,12 @@
 from rest_framework import serializers
 
 from apps.accounts.serializers import AddressSerializer
+from apps.banners.models import (
+    BASKETBALL_ALIGN_CHOICES,
+    BASKETBALL_LOGO_POSITION_CHOICES,
+    BASKETBALL_MEDIA_POSITION_CHOICES,
+)
+from apps.banners.serializers import BasketballBannerSerializer
 from apps.catalog.models import Product
 from apps.catalog.serializers import ProductListSerializer
 from apps.discounts.models import DiscountCode
@@ -305,6 +311,47 @@ class AdminBannerCreateRequestSerializer(AdminBannerWriteSerializer):
     title = serializers.CharField(max_length=200)
     start_date = serializers.DateTimeField()
     end_date = serializers.DateTimeField()
+
+
+class AdminBasketballBannerResponseSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    result = BasketballBannerSerializer()
+
+
+class AdminBasketballBannerUpdateRequestSerializer(serializers.Serializer):
+    eyebrow = serializers.CharField(required=False, allow_blank=True, max_length=120)
+    title = serializers.CharField(required=False, allow_blank=True, max_length=200)
+    description = serializers.CharField(required=False, allow_blank=True, max_length=2000)
+    tags = serializers.ListField(child=serializers.CharField(), required=False)
+    cta_text = serializers.CharField(required=False, allow_blank=True, max_length=60)
+    cta_link = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    secondary_cta_text = serializers.CharField(required=False, allow_blank=True, max_length=60)
+    secondary_cta_link = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    show_eyebrow = serializers.BooleanField(required=False)
+    show_title = serializers.BooleanField(required=False)
+    show_description = serializers.BooleanField(required=False)
+    show_tags = serializers.BooleanField(required=False)
+    show_cta = serializers.BooleanField(required=False)
+    show_secondary_cta = serializers.BooleanField(required=False)
+    show_product_count = serializers.BooleanField(required=False)
+    logo = serializers.FileField(required=False, allow_null=True)
+    remove_logo = serializers.BooleanField(required=False)
+    logo_position = serializers.ChoiceField(
+        choices=[choice[0] for choice in BASKETBALL_LOGO_POSITION_CHOICES], required=False
+    )
+    logo_height = serializers.IntegerField(required=False, min_value=24, max_value=240)
+    background_color = serializers.CharField(required=False, allow_blank=True, max_length=7)
+    title_color = serializers.CharField(required=False, allow_blank=True, max_length=7)
+    text_color = serializers.CharField(required=False, allow_blank=True, max_length=7)
+    min_height = serializers.IntegerField(required=False, min_value=240, max_value=900)
+    border_radius = serializers.IntegerField(required=False, min_value=0, max_value=60)
+    content_align = serializers.ChoiceField(
+        choices=[choice[0] for choice in BASKETBALL_ALIGN_CHOICES], required=False
+    )
+    media_position = serializers.ChoiceField(
+        choices=[choice[0] for choice in BASKETBALL_MEDIA_POSITION_CHOICES], required=False
+    )
+    is_active = serializers.BooleanField(required=False)
 
 
 class AdminUserSerializer(serializers.Serializer):

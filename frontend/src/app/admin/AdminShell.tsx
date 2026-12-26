@@ -40,6 +40,7 @@ const NAV: NavItem[] = [
   { href: "/admin/brands", label: "برندها", icon: LucideImage },
   { href: "/admin/discounts", label: "تخفیف‌ها", icon: Tag },
   { href: "/admin/banners", label: "بنرها", icon: LucideImage },
+  { href: "/admin/banners/basketball", label: "بنر دسته‌بندی بسکتبال", icon: LucideImage },
   { href: "/admin/users", label: "کاربران", icon: User },
   { href: "/admin/settings", label: "تنظیمات", icon: Settings },
 ];

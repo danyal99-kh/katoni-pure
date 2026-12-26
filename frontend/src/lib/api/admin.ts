@@ -1,5 +1,9 @@
 import api from "../api";
 import type { OrderItem, Shipment, StatusHistoryItem, TimelineItem } from "./orders";
+import {
+  normalizeBasketballBanner,
+  type BasketballBanner,
+} from "./catalog";
 
 export type AdminUser = {
   id: number;
@@ -932,4 +936,110 @@ export async function fetchAdminCardPaymentReceiptBlob(
     { responseType: "blob" }
   );
   return data;
+}
+
+/* ==================== ADMIN BASKETBALL CATEGORY BANNER ==================== */
+
+export type AdminBasketballBannerPatch = Partial<
+  Pick<
+    BasketballBanner,
+    | "eyebrow"
+    | "title"
+    | "description"
+    | "tags"
+    | "cta_text"
+    | "cta_link"
+    | "secondary_cta_text"
+    | "secondary_cta_link"
+    | "show_eyebrow"
+    | "show_title"
+    | "show_description"
+    | "show_tags"
+    | "show_cta"
+    | "show_secondary_cta"
+    | "show_product_count"
+    | "logo_position"
+    | "logo_height"
+    | "background_color"
+    | "title_color"
+    | "text_color"
+    | "min_height"
+    | "border_radius"
+    | "content_align"
+    | "media_position"
+    | "is_active"
+  >
+> & {
+  logo?: File | null;
+  remove_logo?: boolean;
+};
+
+const BASKETBALL_TEXT_FIELDS = [
+  "eyebrow",
+  "title",
+  "description",
+  "cta_text",
+  "cta_link",
+  "secondary_cta_text",
+  "secondary_cta_link",
+  "logo_position",
+  "background_color",
+  "title_color",
+  "text_color",
+  "content_align",
+  "media_position",
+] as const;
+
+const BASKETBALL_NUMBER_FIELDS = [
+  "logo_height",
+  "min_height",
+  "border_radius",
+] as const;
+
+const BASKETBALL_BOOLEAN_FIELDS = [
+  "show_eyebrow",
+  "show_title",
+  "show_description",
+  "show_tags",
+  "show_cta",
+  "show_secondary_cta",
+  "show_product_count",
+  "is_active",
+] as const;
+
+function basketballBannerFormData(payload: AdminBasketballBannerPatch): FormData {
+  const form = new FormData();
+  for (const key of BASKETBALL_TEXT_FIELDS) {
+    if (key in payload) form.append(key, String(payload[key] ?? ""));
+  }
+  for (const key of BASKETBALL_NUMBER_FIELDS) {
+    if (key in payload) form.append(key, String(payload[key] ?? ""));
+  }
+  for (const key of BASKETBALL_BOOLEAN_FIELDS) {
+    if (key in payload) form.append(key, payload[key] ? "true" : "false");
+  }
+  if ("tags" in payload && Array.isArray(payload.tags)) {
+    form.append("tags", JSON.stringify(payload.tags));
+  }
+  if (payload.remove_logo) form.append("remove_logo", "true");
+  if (payload.logo) form.append("logo", payload.logo);
+  return form;
+}
+
+export async function fetchAdminBasketballBanner(): Promise<BasketballBanner> {
+  const { data } = await api.get<{ success: boolean; result: Partial<BasketballBanner> }>(
+    "/admin/banners/basketball-banner/"
+  );
+  return normalizeBasketballBanner(data.result ?? null);
+}
+
+export async function updateAdminBasketballBanner(
+  payload: AdminBasketballBannerPatch
+): Promise<BasketballBanner> {
+  const { data } = await api.patch<{ success: boolean; result: Partial<BasketballBanner> }>(
+    "/admin/banners/basketball-banner/",
+    basketballBannerFormData(payload),
+    { headers: { "Content-Type": "multipart/form-data" } }
+  );
+  return normalizeBasketballBanner(data.result ?? null);
 }

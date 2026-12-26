@@ -3,6 +3,7 @@ import "server-only";
 import type {
   Banner,
   BannerSlide,
+  BasketballBanner,
   Brand,
   Category,
   HomeSection,
@@ -11,7 +12,10 @@ import type {
   ProductListItem,
 } from "@/lib/api/catalog";
 import type { PublicStoreSettings } from "@/lib/api/settings";
-import { normalizeBannerPlacement } from "@/lib/api/catalog";
+import {
+  normalizeBannerPlacement,
+  normalizeBasketballBanner,
+} from "@/lib/api/catalog";
 import type { HomeInitialData, ShopInitialData } from "@/lib/storefront-types";
 
 function backendUrl(): string {
@@ -210,6 +214,15 @@ export async function getActiveBanners(): Promise<Banner[] | null> {
   });
 }
 
+export async function getBasketballBanner(): Promise<BasketballBanner> {
+  // بدون کش: تغییرات پنل مدیریت بلافاصله در صفحه اصلی دیده می‌شود.
+  const data = await fetchBackend<{ banner?: Partial<BasketballBanner> }>(
+    "/api/banners/basketball-section/",
+    0
+  );
+  return normalizeBasketballBanner(data?.banner ?? null);
+}
+
 export async function getHomeSections(): Promise<HomeSection[] | null> {
   const data = await fetchBackend<{ sections?: HomeSection[] }>(
     "/api/catalog/home/",
@@ -219,7 +232,7 @@ export async function getHomeSections(): Promise<HomeSection[] | null> {
 }
 
 export async function getHomeInitialData(): Promise<HomeInitialData | null> {
-  const [banners, sections, categories, brands, basketball, discounted] =
+  const [banners, sections, categories, brands, basketball, discounted, basketballBanner] =
     await Promise.all([
       getActiveBanners(),
       getHomeSections(),
@@ -227,6 +240,7 @@ export async function getHomeInitialData(): Promise<HomeInitialData | null> {
       getBrands(),
       getProducts({ search: "بسکتبال", page_size: 8 }),
       getProducts({ discount: "true", ordering: "newest", page_size: 8 }),
+      getBasketballBanner(),
     ]);
   if (
     banners === null &&
@@ -245,6 +259,7 @@ export async function getHomeInitialData(): Promise<HomeInitialData | null> {
     brands: brands ?? [],
     basketballProducts: basketball?.results ?? [],
     discountedProducts: discounted?.results ?? [],
+    basketballBanner: basketballBanner ?? normalizeBasketballBanner(null),
   };
 }
 

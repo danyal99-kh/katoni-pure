@@ -1,5 +1,6 @@
 import type {
   Banner,
+  BasketballBanner,
   Brand,
   Category,
   HomeSection,
@@ -15,6 +16,7 @@ export type HomeInitialData = {
   brands: Brand[];
   basketballProducts: ProductListItem[];
   discountedProducts: ProductListItem[];
+  basketballBanner?: BasketballBanner;
 };
 
 export type ShopInitialData = {
