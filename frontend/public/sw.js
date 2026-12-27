@@ -1,48 +1,86 @@
-const CACHE_NAME = "katoni-pure-v1";
-const STATIC_ASSETS = [
-  "/",
-  "/manifest.json",
-  "/icons/icon-192x192.png",
-  "/icons/icon-512x512.png",
+/**
+ * Service Worker امن KATONI PURE
+ *
+ * فقط فایل‌های استاتیک تغییرناپذیر (build assets / فونت / آیکون) کش می‌شوند.
+ * HTML، RSC payload، API، صفحات حساب/سبد/پرداخت و درخواست‌های دارای query هرگز
+ * از کش پاسخ داده نمی‌شوند تا پس از هر Deploy نسخه قدیمی صفحه/چانک به کاربر
+ * تحویل داده نشود (ریشه خطای «Failed to find Server Action» و چانک‌های قدیمی).
+ */
+const CACHE_VERSION = "katoni-pure-static-v2";
+const STATIC_PREFIXES = [
+  "/_next/static/",
+  "/static/",
+  "/fonts/",
+  "/icons/",
+  "/assets/",
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
-  );
   self.skipWaiting();
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key !== CACHE_VERSION)
+          .map((key) => caches.delete(key))
+      )
+    )
+  );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_VERSION)
+            .map((key) => caches.delete(key))
+        )
       )
-    )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
+function isCacheableStaticRequest(request, url) {
+  if (request.method !== "GET") return false;
+  if (url.origin !== self.location.origin) return false;
+  if (url.search) return false;
+  if (
+    url.pathname === "/manifest.json" ||
+    url.pathname === "/favicon.svg" ||
+    url.pathname.startsWith("/assets/logo")
+  ) {
+    return true;
+  }
+  return STATIC_PREFIXES.some(
+    (prefix) =>
+      url.pathname.startsWith(prefix) && url.pathname !== "/assets/"
+  );
+}
+
 self.addEventListener("fetch", (event) => {
-  const { request } = event;
+  const request = event.request;
   const url = new URL(request.url);
 
-  // داده‌های حساس (API، حساب، پرداخت) را از کش خارج می‌کنیم
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/account")) {
-    return;
-  }
+  // همه درخواست‌های ناوبری، RSC و API به‌صورت پیش‌فرض از شبکه می‌آیند.
+  if (!isCacheableStaticRequest(request, url)) return;
 
   event.respondWith(
-    caches.match(request).then((cached) => {
+    (async () => {
+      const cached = await caches.match(request);
       if (cached) return cached;
-      return fetch(request).then((response) => {
-        if (response.status === 200 && request.method === "GET") {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+      const response = await fetch(request);
+      if (response && response.status === 200 && response.type === "basic") {
+        try {
+          const cache = await caches.open(CACHE_VERSION);
+          await cache.put(request, response.clone());
+        } catch {
+          // خطای ذخیره‌سازی کش نباید پاسخ شبکه را خراب کند.
         }
-        return response;
-      });
-    })
+      }
+      return response;
+    })()
   );
 });

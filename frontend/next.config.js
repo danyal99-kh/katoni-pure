@@ -4,10 +4,27 @@ const nextConfig = {
   skipTrailingSlashRedirect: true,
   distDir: process.env.NEXT_DIST_DIR || ".next",
   images: {
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 2592000,
     remotePatterns: [
       { protocol: "https", hostname: "images.unsplash.com" },
       { protocol: "http", hostname: "localhost" },
+      { protocol: "https", hostname: "katoni-pure.ir" },
     ],
+  },
+  async headers() {
+    return [
+      {
+        source: "/sw.js",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "no-cache, no-store, must-revalidate",
+          },
+          { key: "Service-Worker-Allowed", value: "/" },
+        ],
+      },
+    ];
   },
   async rewrites() {
     return [
