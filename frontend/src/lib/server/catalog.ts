@@ -85,7 +85,7 @@ export async function getStoreSettings(): Promise<PublicStoreSettings | null> {
 
 export async function getProducts(
   params: Record<string, string | number | undefined | null> = {},
-  revalidate = 60
+  revalidate = 0
 ): Promise<PaginatedResponse<ProductListItem> | null> {
   return fetchBackend<PaginatedResponse<ProductListItem>>(
     `/api/catalog/products/${buildQuery({ page_size: 12, ...params })}`,
@@ -93,7 +93,7 @@ export async function getProducts(
   );
 }
 
-export async function getAllProducts(revalidate = 120): Promise<ProductListItem[]> {
+export async function getAllProducts(revalidate = 0): Promise<ProductListItem[]> {
   const all: ProductListItem[] = [];
   let nextPath: string | null = null;
   for (let page = 1; page <= 100; page += 1) {
@@ -128,7 +128,7 @@ export async function getProductResult(
           Accept: "application/json",
           "X-Forwarded-Proto": "https",
         },
-        next: { revalidate: 60 },
+        next: { revalidate: 0 },
       }
     );
     if (res.status === 404) return { product: null, status: 404 };
@@ -150,7 +150,7 @@ export async function getCategories(): Promise<Category[] | null> {
   for (let page = 1; page <= 20; page += 1) {
     const data = await fetchBackend<PaginatedResponse<Category>>(
       `/api/catalog/categories/${buildQuery({ page, page_size: 100 })}`,
-      120
+      0
     );
     if (!data) return page === 1 ? null : all;
     all.push(...(data.results || []));
@@ -226,7 +226,7 @@ export async function getBasketballBanner(): Promise<BasketballBanner> {
 export async function getHomeSections(): Promise<HomeSection[] | null> {
   const data = await fetchBackend<{ sections?: HomeSection[] }>(
     "/api/catalog/home/",
-    60
+    0
   );
   return data ? data.sections || [] : null;
 }

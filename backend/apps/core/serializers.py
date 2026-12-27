@@ -147,6 +147,8 @@ class AdminCategorySerializer(serializers.Serializer):
     parent = serializers.IntegerField(allow_null=True)
     is_active = serializers.BooleanField()
     sort_order = serializers.IntegerField()
+    product_count = serializers.IntegerField(required=False)
+    children_count = serializers.IntegerField(required=False)
 
 
 class AdminCategoryListResponseSerializer(serializers.Serializer):
@@ -164,6 +166,7 @@ class AdminCategoryWriteSerializer(serializers.Serializer):
     slug = serializers.CharField(required=False, allow_blank=True, max_length=120)
     description = serializers.CharField(required=False, allow_blank=True)
     image = serializers.FileField(required=False, allow_null=True)
+    remove_image = serializers.BooleanField(required=False)
     parent = serializers.IntegerField(required=False, allow_null=True)
     is_active = serializers.BooleanField(required=False)
     sort_order = serializers.IntegerField(required=False, min_value=0)
@@ -171,6 +174,15 @@ class AdminCategoryWriteSerializer(serializers.Serializer):
 
 class AdminCategoryCreateRequestSerializer(AdminCategoryWriteSerializer):
     name = serializers.CharField(max_length=100)
+
+
+class AdminCategoryReorderItemSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    sort_order = serializers.IntegerField(min_value=0)
+
+
+class AdminCategoryReorderRequestSerializer(serializers.Serializer):
+    items = AdminCategoryReorderItemSerializer(many=True)
 
 
 class AdminBrandSerializer(serializers.Serializer):

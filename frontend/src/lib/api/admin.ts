@@ -415,16 +415,93 @@ export type AdminCategory = {
   id: number;
   name: string;
   slug: string;
+  description?: string;
+  image?: string | null;
   parent?: number | null;
   is_active: boolean;
   sort_order: number;
+  product_count?: number;
+  children_count?: number;
 };
 
-export async function fetchAdminCategories(): Promise<AdminCategory[]> {
-  const { data } = await api.get<AdminPaginated<AdminCategory>>(
-    "/admin/categories/"
+export type AdminCategoryPayload = {
+  name: string;
+  slug: string;
+  description?: string;
+  parent?: number | string | null;
+  is_active: boolean;
+  sort_order: number;
+  image?: File | null;
+  remove_image?: boolean;
+};
+
+export async function fetchAdminCategories(params?: {
+  search?: string;
+  is_active?: "true" | "false" | "";
+}): Promise<AdminCategory[]> {
+  const sp = new URLSearchParams();
+  if (params?.search?.trim()) sp.set("search", params.search.trim());
+  if (params?.is_active) sp.set("is_active", params.is_active);
+  const query = sp.toString();
+  const { data } = await api.get<{ success?: boolean; results?: AdminCategory[] }>(
+    `/admin/categories/${query ? `?${query}` : ""}`
   );
-  return data.results;
+  return data.results || [];
+}
+
+function adminCategoryFormData(payload: AdminCategoryPayload): FormData {
+  const form = new FormData();
+  form.append("name", payload.name);
+  form.append("slug", payload.slug || "");
+  form.append("description", payload.description || "");
+  form.append(
+    "parent",
+    payload.parent != null && String(payload.parent).trim() !== ""
+      ? String(payload.parent)
+      : ""
+  );
+  form.append("is_active", payload.is_active ? "true" : "false");
+  form.append("sort_order", String(payload.sort_order ?? 0));
+  if (payload.remove_image) form.append("remove_image", "true");
+  if (payload.image) form.append("image", payload.image);
+  return form;
+}
+
+export async function createAdminCategory(
+  payload: AdminCategoryPayload
+): Promise<AdminCategory> {
+  const { data } = await api.post<{ success: boolean; result: AdminCategory }>(
+    "/admin/categories/",
+    adminCategoryFormData(payload),
+    { headers: { "Content-Type": "multipart/form-data" } }
+  );
+  return data.result;
+}
+
+export async function updateAdminCategory(
+  id: number,
+  payload: AdminCategoryPayload
+): Promise<AdminCategory> {
+  const { data } = await api.patch<{ success: boolean; result: AdminCategory }>(
+    `/admin/categories/${id}/`,
+    adminCategoryFormData(payload),
+    { headers: { "Content-Type": "multipart/form-data" } }
+  );
+  return data.result;
+}
+
+export async function deleteAdminCategory(id: number): Promise<void> {
+  await api.delete(`/admin/categories/${id}/`);
+}
+
+export async function reorderAdminCategories(
+  items: { id: number; sort_order: number }[]
+): Promise<AdminCategory[]> {
+  const { data } = await api.post<{ success: boolean; results: AdminCategory[] }>(
+    "/admin/categories/reorder/",
+    { items }
+  );
+  return data.results || [];
 }
 
 /**

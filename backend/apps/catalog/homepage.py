@@ -24,6 +24,7 @@ from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 
 from .models import HomeSection, Product, ProductPlacement, ProductVariant, ProductFavorite
+from .visibility import active_ancestry_q
 
 # ترتیب ثابت بخش‌ها (برای انتخاب‌های دستی ترتیب sort_order هر جایگاه اعمال می‌شود)
 SECTION_DEFINITIONS = {
@@ -332,6 +333,7 @@ def public_product_queryset(now=None):
             category__is_active=True,
             brand__is_active=True,
         )
+        .filter(active_ancestry_q("category"))
         .select_related("category", "brand")
         .prefetch_related("variants__images")
     )

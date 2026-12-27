@@ -94,6 +94,7 @@ from .serializers import (
     AdminBrandWriteSerializer,
     AdminCategoryCreateRequestSerializer,
     AdminCategoryListResponseSerializer,
+    AdminCategoryReorderRequestSerializer,
     AdminCategoryResponseSerializer,
     AdminCategoryWriteSerializer,
     AdminCustomerListResponseSerializer,
@@ -868,6 +869,12 @@ class AdminProductDetailView(APIView):
 # ---------------------------------------------------------------------------
 
 def _serialize_admin_category(request, c):
+    product_count = getattr(c, "product_count", None)
+    if product_count is None:
+        product_count = c.products.count()
+    children_count = getattr(c, "children_count", None)
+    if children_count is None:
+        children_count = c.children.count()
     return {
         "id": c.id,
         "name": c.name,
@@ -877,7 +884,16 @@ def _serialize_admin_category(request, c):
         "parent": c.parent_id,
         "is_active": c.is_active,
         "sort_order": c.sort_order,
+        "product_count": product_count,
+        "children_count": children_count,
     }
+
+
+def _admin_category_queryset():
+    return Category.objects.annotate(
+        product_count=Count("products", distinct=True),
+        children_count=Count("children", distinct=True),
+    ).order_by("sort_order", "name")
 
 
 def _validate_category_parent(category, parent):
@@ -900,7 +916,15 @@ class AdminCategoryListView(APIView):
 
     @extend_schema(operation_id="admin_categories_list", responses=AdminCategoryListResponseSerializer)
     def get(self, request):
-        qs = Category.objects.all().order_by("sort_order", "name")
+        qs = _admin_category_queryset()
+        search = str(request.query_params.get("search") or "").strip()
+        if search:
+            qs = qs.filter(Q(name__icontains=search) | Q(slug__icontains=search))
+        is_active = str(request.query_params.get("is_active") or "").strip().lower()
+        if is_active in ("true", "1", "yes"):
+            qs = qs.filter(is_active=True)
+        elif is_active in ("false", "0", "no"):
+            qs = qs.filter(is_active=False)
         data = [_serialize_admin_category(request, c) for c in qs]
         return Response({"success": True, "results": data})
 
@@ -918,6 +942,9 @@ class AdminCategoryListView(APIView):
             image = request.FILES.get("image")
             if image is not None:
                 _validate_image_upload(image, "تصویر دسته‌بندی")
+            slug_value = str(d.get("slug") or "").strip()
+            if slug_value and Category.objects.filter(slug=slug_value).exists():
+                raise ValueError("این نامک (slug) قبلاً برای دسته‌بندی دیگری استفاده شده است.")
             sort_order = _ensure_nonnegative(
                 _int_value(d.get("sort_order"), "ترتیب", 0), "ترتیب"
             )
@@ -927,7 +954,7 @@ class AdminCategoryListView(APIView):
                     parent = get_object_or_404(Category, id=d.get("parent"))
                 c = Category.objects.create(
                     name=name,
-                    slug=str(d.get("slug") or "").strip(),
+                    slug=slug_value,
                     description=d.get("description", ""),
                     image=image or None,
                     parent=parent,
@@ -940,6 +967,7 @@ class AdminCategoryListView(APIView):
                 message = "اسلاگ دسته‌بندی تکراری است."
             return Response({"success": False, "error": message}, status=status.HTTP_400_BAD_REQUEST)
 
+        c = _admin_category_queryset().get(pk=c.pk)
         return Response(
             {"success": True, "result": _serialize_admin_category(request, c)},
             status=status.HTTP_201_CREATED,
@@ -953,7 +981,7 @@ class AdminCategoryDetailView(APIView):
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_object(self, pk):
-        return get_object_or_404(Category, pk=pk)
+        return get_object_or_404(_admin_category_queryset(), pk=pk)
 
     @extend_schema(operation_id="admin_categories_retrieve", responses={200: AdminCategoryResponseSerializer, 404: APIErrorSerializer})
     def get(self, request, pk):
@@ -978,9 +1006,18 @@ class AdminCategoryDetailView(APIView):
                         raise ValueError("نام دسته‌بندی الزامی است.")
                     c.name = name
                 if "slug" in d:
-                    c.slug = str(d.get("slug") or "").strip()
+                    slug_value = str(d.get("slug") or "").strip()
+                    if slug_value:
+                        duplicate = Category.objects.filter(slug=slug_value).exclude(pk=c.pk)
+                        if duplicate.exists():
+                            raise ValueError(
+                                "این نامک (slug) قبلاً برای دسته‌بندی دیگری استفاده شده است."
+                            )
+                    c.slug = slug_value
                 if "description" in d:
                     c.description = d.get("description") or ""
+                if _truthy(d.get("remove_image"), False):
+                    c.image = None
                 if "image" in request.FILES:
                     image = request.FILES["image"]
                     _validate_image_upload(image, "تصویر دسته‌بندی")
@@ -997,18 +1034,106 @@ class AdminCategoryDetailView(APIView):
             if isinstance(exc, IntegrityError):
                 message = "اسلاگ دسته‌بندی تکراری است."
             return Response({"success": False, "error": message}, status=status.HTTP_400_BAD_REQUEST)
+        c = _admin_category_queryset().get(pk=c.pk)
         return Response({"success": True, "result": _serialize_admin_category(request, c)})
 
     @extend_schema(responses={204: OpenApiResponse(description="No Content"), 400: APIErrorSerializer, 404: APIErrorSerializer})
     def delete(self, request, pk):
         c = self.get_object(pk)
-        if c.products.exists():
+        children_count = c.children.count()
+        if children_count:
             return Response(
-                {"success": False, "error": "این دسته‌بندی دارای محصول است و قابل حذف نیست."},
+                {
+                    "success": False,
+                    "error": (
+                        f"این دسته‌بندی دارای {children_count} زیردسته است؛ ابتدا "
+                        "زیردسته‌ها را جابه‌جا یا حذف کنید."
+                    ),
+                },
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        c.delete()
+        product_count = c.products.count()
+        if product_count:
+            return Response(
+                {
+                    "success": False,
+                    "error": (
+                        f"این دسته‌بندی دارای {product_count} محصول است و بدون "
+                        "تعیین تکلیف محصولات قابل حذف نیست."
+                    ),
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            c.delete()
+        except ProtectedError:
+            return Response(
+                {
+                    "success": False,
+                    "error": "این دسته‌بندی در جای دیگری استفاده شده و قابل حذف نیست.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AdminCategoryReorderView(APIView):
+    """ذخیره ترتیب نمایش دسته‌بندی‌ها (Drag & Drop / دکمه‌های بالا و پایین)."""
+
+    permission_classes = [IsAdminUser]
+    parser_classes = [JSONParser, FormParser, MultiPartParser]
+
+    @extend_schema(
+        operation_id="admin_categories_reorder",
+        request=AdminCategoryReorderRequestSerializer,
+        responses={200: AdminCategoryListResponseSerializer, 400: APIErrorSerializer},
+    )
+    def post(self, request):
+        items = request.data.get("items")
+        if isinstance(items, str):
+            try:
+                items = json.loads(items)
+            except (TypeError, ValueError):
+                items = None
+        if not isinstance(items, list) or not items:
+            return Response(
+                {"success": False, "error": "فهرست دسته‌بندی‌ها برای تغییر ترتیب ارسال نشده است."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        updates = {}
+        for item in items:
+            if not isinstance(item, dict):
+                return Response(
+                    {"success": False, "error": "ساختار ترتیب ارسالی نامعتبر است."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            try:
+                category_id = int(item.get("id"))
+                sort_order = int(item.get("sort_order"))
+            except (TypeError, ValueError):
+                return Response(
+                    {"success": False, "error": "شناسه یا ترتیب دسته‌بندی نامعتبر است."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if sort_order < 0:
+                return Response(
+                    {"success": False, "error": "ترتیب نمایش نمی‌تواند منفی باشد."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            updates[category_id] = sort_order
+
+        found = set(Category.objects.filter(id__in=updates.keys()).values_list("id", flat=True))
+        missing = set(updates.keys()) - found
+        if missing:
+            return Response(
+                {"success": False, "error": "برخی از دسته‌بندی‌های ارسالی یافت نشدند."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        with transaction.atomic():
+            for category_id, sort_order in updates.items():
+                Category.objects.filter(pk=category_id).update(sort_order=sort_order)
+        data = [_serialize_admin_category(request, c) for c in _admin_category_queryset()]
+        return Response({"success": True, "results": data})
 
 
 # ---------------------------------------------------------------------------

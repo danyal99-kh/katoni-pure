@@ -44,10 +44,43 @@ class Category(models.Model):
     def __str__(self):
         return self.name
 
+    def _unique_slug(self, base):
+        base = base or "category"
+        candidate = base
+        suffix = 2
+        queryset = Category.objects.filter(slug=candidate)
+        if self.pk:
+            queryset = queryset.exclude(pk=self.pk)
+        while queryset.exists():
+            candidate = f"{base}-{suffix}"
+            suffix += 1
+            queryset = Category.objects.filter(slug=candidate)
+            if self.pk:
+                queryset = queryset.exclude(pk=self.pk)
+        return candidate
+
     def save(self, *args, **kwargs):
         if not self.slug:
-            self.slug = slugify(self.name, allow_unicode=True)
+            self.slug = self._unique_slug(slugify(self.name or "", allow_unicode=True))
         super().save(*args, **kwargs)
+
+    def clean(self):
+        super().clean()
+        if not self.parent_id:
+            return
+        if self.pk and self.parent_id == self.pk:
+            raise ValidationError({"parent": "دسته‌بندی نمی‌تواند والد خودش باشد."})
+        node = self.parent
+        visited = set()
+        while node is not None:
+            if node.pk in visited:
+                break
+            visited.add(node.pk)
+            if self.pk and node.pk == self.pk:
+                raise ValidationError(
+                    {"parent": "دسته‌بندی نمی‌تواند زیرمجموعه خودش باشد."}
+                )
+            node = node.parent
 
 
 class Brand(models.Model):

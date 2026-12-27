@@ -1567,3 +1567,202 @@ class HomeDiscountPricingTests(TestCase):
         detail = self.client.get(f"/api/catalog/products/{self.product.slug}/")
         self.assertEqual(detail.data["final_price"], 1_000_000)
         self.assertFalse(detail.data["is_discounted"])
+
+
+class CategoryManagementTests(TestCase):
+    """مدیریت پویا، ترتیب، حذف ایمن و اعتبارسنجی دسته‌بندی‌ها."""
+
+    def setUp(self):
+        self.client = APIClient()
+        self.admin_client = APIClient()
+        self.staff = User.objects.create_user(
+            mobile="09120000055",
+            password="SI_SECRET_PASSWORD_CAT_9K2LMN",
+            is_staff=True,
+            is_superuser=True,
+        )
+        self.admin_client.force_authenticate(self.staff)
+        self.brand = Brand.objects.create(name="برند تست", slug="test-brand", is_active=True)
+
+    def _category(self, name, slug, **kwargs):
+        return Category.objects.create(name=name, slug=slug, **kwargs)
+
+    def _product(self, category, slug="cat-product"):
+        return Product.objects.create(
+            name="محصول دسته‌بندی",
+            slug=slug,
+            description="توضیح",
+            category=category,
+            brand=self.brand,
+            gender="unisex",
+            base_price=500_000,
+            status="published",
+        )
+
+    def test_admin_reorder_persists_and_public_order_matches(self):
+        first = self._category("اول", "first", sort_order=0)
+        second = self._category("دوم", "second", sort_order=1)
+        third = self._category("سوم", "third", sort_order=2)
+
+        res = self.admin_client.post(
+            "/api/admin/categories/reorder/",
+            {
+                "items": [
+                    {"id": third.id, "sort_order": 0},
+                    {"id": first.id, "sort_order": 1},
+                    {"id": second.id, "sort_order": 2},
+                ]
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertEqual(
+            list(Category.objects.order_by("sort_order").values_list("id", flat=True)),
+            [third.id, first.id, second.id],
+        )
+        public = self.client.get(reverse("category-list"))
+        self.assertEqual(
+            [item["id"] for item in public.data["results"]],
+            [third.id, first.id, second.id],
+        )
+
+        # کاربر عادی اجازه تغییر ترتیب ندارد
+        regular = User.objects.create_user(
+            mobile="09120000056", password="SI_SECRET_PASSWORD_CAT_REG_2"
+        )
+        self.client.force_authenticate(regular)
+        denied = self.client.post(
+            "/api/admin/categories/reorder/",
+            {"items": [{"id": first.id, "sort_order": 0}]},
+            format="json",
+        )
+        self.assertIn(denied.status_code, (401, 403))
+
+    def test_admin_create_category_slug_uniqueness_and_visibility(self):
+        existing = self._category("موجود", "existing-slug")
+        dup = self.admin_client.post(
+            "/api/admin/categories/",
+            {"name": "تکراری", "slug": "existing-slug"},
+            format="json",
+        )
+        self.assertEqual(dup.status_code, status.HTTP_400_BAD_REQUEST)
+
+        created = self.admin_client.post(
+            "/api/admin/categories/",
+            {"name": "دسته جدید", "slug": "", "is_active": True, "sort_order": 5},
+            format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        new_id = created.data["result"]["id"]
+        self.assertTrue(Category.objects.get(pk=new_id).slug)
+
+        # ایجاد دسته دیگر با همان نام باید slug یکتا بسازد
+        second = self.admin_client.post(
+            "/api/admin/categories/",
+            {"name": "دسته جدید", "slug": "", "is_active": True},
+            format="json",
+        )
+        self.assertEqual(second.status_code, status.HTTP_201_CREATED, second.data)
+        self.assertNotEqual(
+            Category.objects.get(pk=new_id).slug,
+            Category.objects.get(pk=second.data["result"]["id"]).slug,
+        )
+
+        # API عمومی فقط دسته‌های فعال را برمی‌گرداند
+        public_ids = [c["id"] for c in self.client.get(reverse("category-list")).data["results"]]
+        self.assertIn(new_id, public_ids)
+        self.assertIn(existing.id, public_ids)
+        self.admin_client.patch(
+            f"/api/admin/categories/{new_id}/", {"is_active": False}, format="json"
+        )
+        public_ids = [c["id"] for c in self.client.get(reverse("category-list")).data["results"]]
+        self.assertNotIn(new_id, public_ids)
+
+    def test_admin_list_includes_product_count(self):
+        category = self._category("پر محصول", "with-products")
+        self._product(category)
+        res = self.admin_client.get("/api/admin/categories/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        row = next(item for item in res.data["results"] if item["id"] == category.id)
+        self.assertEqual(row["product_count"], 1)
+        self.assertEqual(row["children_count"], 0)
+
+    def test_delete_category_with_products_or_children_is_blocked(self):
+        category = self._category("دارای محصول", "has-products")
+        product = self._product(category)
+        res = self.admin_client.delete(f"/api/admin/categories/{category.id}/")
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(Product.objects.filter(pk=product.pk).exists())
+        self.assertTrue(Category.objects.filter(pk=category.id).exists())
+
+        # حذف از مسیر عمومی کاتالوگ هم باید مسدود شود
+        self.admin_client.delete(f"/api/admin/categories/{category.id}/")
+        catalog_delete = self.admin_client.delete(
+            reverse("category-detail", kwargs={"slug": category.slug})
+        )
+        self.assertEqual(catalog_delete.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(Product.objects.filter(pk=product.pk).exists())
+
+        parent = self._category("والد", "parent-cat")
+        self._category("فرزند", "child-cat", parent=parent)
+        child_block = self.admin_client.delete(f"/api/admin/categories/{parent.id}/")
+        self.assertEqual(child_block.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(Category.objects.filter(pk=parent.id).exists())
+
+        empty = self._category("خالی", "empty-cat")
+        ok = self.admin_client.delete(f"/api/admin/categories/{empty.id}/")
+        self.assertEqual(ok.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Category.objects.filter(pk=empty.id).exists())
+
+    def test_inactive_parent_hides_children_and_products(self):
+        parent = self._category("والد غیرفعال", "inactive-parent", is_active=False)
+        child = self._category("فرزند فعال", "active-child", parent=parent, is_active=True)
+        product = self._product(child, slug="child-product-hidden")
+
+        public_categories = [
+            c["id"] for c in self.client.get(reverse("category-list")).data["results"]
+        ]
+        self.assertNotIn(parent.id, public_categories)
+        self.assertNotIn(child.id, public_categories)
+
+        public_products = self.client.get(reverse("product-list"))
+        self.assertNotIn(
+            product.id, [item["id"] for item in public_products.data["results"]]
+        )
+        detail = self.client.get(reverse("product-detail", kwargs={"slug": product.slug}))
+        self.assertEqual(detail.status_code, status.HTTP_404_NOT_FOUND)
+
+        # فعال کردن والد، فرزند و محصول را دوباره نمایش می‌دهد
+        self.admin_client.patch(
+            f"/api/admin/categories/{parent.id}/", {"is_active": True}, format="json"
+        )
+        public_categories = [
+            c["id"] for c in self.client.get(reverse("category-list")).data["results"]
+        ]
+        self.assertIn(child.id, public_categories)
+        detail = self.client.get(reverse("product-detail", kwargs={"slug": product.slug}))
+        self.assertEqual(detail.status_code, status.HTTP_200_OK)
+
+    def test_category_serializer_rejects_duplicate_slug_and_parent_cycle(self):
+        first = self._category("اول", "slug-one")
+        second = self._category("دوم", "slug-two")
+        self.admin_client.force_authenticate(self.staff)
+        dup = self.admin_client.post(
+            reverse("category-list"),
+            {"name": "سه", "slug": "slug-one"},
+            format="json",
+        )
+        self.assertEqual(dup.status_code, status.HTTP_400_BAD_REQUEST)
+        cycle = self.admin_client.patch(
+            reverse("category-detail", kwargs={"slug": second.slug}),
+            {"parent": first.id},
+            format="json",
+        )
+        self.assertEqual(cycle.status_code, status.HTTP_200_OK)
+        # تبدیل والد به فرزندِ خودش (چرخه) باید رد شود
+        cycle_back = self.admin_client.patch(
+            reverse("category-detail", kwargs={"slug": first.slug}),
+            {"parent": second.id},
+            format="json",
+        )
+        self.assertEqual(cycle_back.status_code, status.HTTP_400_BAD_REQUEST)

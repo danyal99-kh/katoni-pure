@@ -39,6 +39,7 @@ from .serializers import (
     PaginatedProductListResponseSerializer,
 )
 from apps.core.schema import APIErrorSerializer
+from .visibility import active_ancestry_q
 
 VISITOR_KEY_RE = re.compile(r"^[A-Za-z0-9:_\-]{8,100}$")
 
@@ -84,8 +85,36 @@ class CategoryViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         qs = Category.objects.all().order_by("sort_order", "name")
         if not _is_staff(self.request):
-            qs = qs.filter(is_active=True)
+            qs = qs.filter(is_active=True).filter(active_ancestry_q())
         return qs
+
+    def destroy(self, request, *args, **kwargs):
+        category = self.get_object()
+        product_count = category.products.count()
+        if product_count:
+            return Response(
+                {
+                    "success": False,
+                    "error": (
+                        f"این دسته‌بندی دارای {product_count} محصول است و بدون "
+                        "تعیین تکلیف محصولات قابل حذف نیست."
+                    ),
+                },
+                status=400,
+            )
+        children_count = category.children.count()
+        if children_count:
+            return Response(
+                {
+                    "success": False,
+                    "error": (
+                        f"این دسته‌بندی دارای {children_count} زیردسته است؛ ابتدا "
+                        "زیردسته‌ها را جابه‌جا یا حذف کنید."
+                    ),
+                },
+                status=400,
+            )
+        return super().destroy(request, *args, **kwargs)
 
 
 class BrandViewSet(viewsets.ModelViewSet):
@@ -142,7 +171,7 @@ class ProductViewSet(viewsets.ModelViewSet):
                 status="published",
                 category__is_active=True,
                 brand__is_active=True,
-            )
+            ).filter(active_ancestry_q("category"))
         queryset = annotate_product_metrics(queryset)
         queryset = annotate_final_price(queryset, available_only=not staff)
 
@@ -434,7 +463,7 @@ class ProductVariantViewSet(viewsets.ModelViewSet):
                 product__status="published",
                 product__category__is_active=True,
                 product__brand__is_active=True,
-            )
+            ).filter(active_ancestry_q("product__category"))
         product = self.request.query_params.get("product")
         if product:
             qs = qs.filter(product_id=product)
@@ -467,5 +496,5 @@ class ProductImageViewSet(viewsets.ModelViewSet):
                 variant__product__status="published",
                 variant__product__category__is_active=True,
                 variant__product__brand__is_active=True,
-            )
+            ).filter(active_ancestry_q("variant__product__category"))
         return qs

@@ -772,64 +772,6 @@ function BrandMarquee({
   );
 }
 
-type SpecialtyCategory = {
-  key: string;
-  title: string;
-  en: string;
-  description: string;
-  image: string;
-  query: string;
-  match: string[];
-};
-
-const SPECIALTY_CATEGORIES: SpecialtyCategory[] = [
-  {
-    key: "basketball",
-    title: "کفش بسکتبال",
-    en: "BASKETBALL",
-    description: "پشتیبانی، جهش و کنترل برای رقابت در زمین",
-    image: "/assets/categories/basketball.jpg",
-    query: "بسکتبال",
-    match: ["بسکتبال", "basketball"],
-  },
-  {
-    key: "sport",
-    title: "کفش ورزشی",
-    en: "SPORT",
-    description: "انتخاب حرفه‌ای‌ها برای تمرین و مسابقه",
-    image: "/assets/categories/sport.jpg",
-    query: "ورزشی",
-    match: ["ورزشی", "sport"],
-  },
-  {
-    key: "running",
-    title: "کفش رانینگ",
-    en: "RUNNING",
-    description: "سبک، سریع و آماده برای هر مسافت",
-    image: "/assets/categories/running.jpg",
-    query: "رانینگ",
-    match: ["رانینگ", "running"],
-  },
-  {
-    key: "training",
-    title: "کفش تمرینی",
-    en: "TRAINING",
-    description: "پایداری کامل در تمرین‌های سنگین",
-    image: "/assets/categories/training.jpg",
-    query: "تمرینی",
-    match: ["تمرینی", "training"],
-  },
-  {
-    key: "lifestyle",
-    title: "کفش اسپرت روزمره",
-    en: "LIFESTYLE",
-    description: "استایل ورزشی برای هر روز و هر قدم",
-    image: "/assets/categories/lifestyle.jpg",
-    query: "اسپرت",
-    match: ["روزمره", "اسپرت", "lifestyle", "casual"],
-  },
-];
-
 /* ==================== HEADER ==================== */
 function Header({
   page,
@@ -839,7 +781,7 @@ function Header({
   compareCount,
   announcement,
   onSearch,
-  initialCategories,
+  categories,
 }: {
   page: Page;
   go: (page: Page) => void;
@@ -848,49 +790,14 @@ function Header({
   compareCount: number;
   announcement?: string;
   onSearch?: (q: string) => void;
-  initialCategories?: Category[] | null;
+  categories?: Category[] | null;
 }) {
   const router = useRouter();
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
   const [query, setQuery] = useState("");
-  const initialCategoryList = useMemo(() => {
-    const seen = new Set<string>();
-    const list: Array<{ name: string; slug: string }> = [];
-    (initialCategories || []).forEach((category) => {
-      if (!category?.slug || !category?.name || seen.has(category.slug)) return;
-      seen.add(category.slug);
-      list.push({ name: category.name, slug: category.slug });
-    });
-    return list;
-  }, [initialCategories]);
-  const hasInitialCategories = Array.isArray(initialCategories);
-  const [categories, setCategories] = useState<Array<{ name: string; slug: string }>>(initialCategoryList);
   const [catOpen, setCatOpen] = useState(false);
-
-  useEffect(() => {
-    if (hasInitialCategories) {
-      setCategories(initialCategoryList);
-      return;
-    }
-    let alive = true;
-    fetchCategories()
-      .then((items) => {
-        if (!alive) return;
-        const seen = new Set<string>();
-        const list: Array<{ name: string; slug: string }> = [];
-        (items || []).forEach((category) => {
-          if (!category?.slug || !category?.name || seen.has(category.slug)) return;
-          seen.add(category.slug);
-          list.push({ name: category.name, slug: category.slug });
-        });
-        setCategories(list);
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [hasInitialCategories, initialCategoryList]);
+  const categoryTree = useMemo(() => buildCategoryTree(categories || []), [categories]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -911,14 +818,46 @@ function Header({
     setMenu(false);
   };
 
-  const categoryLinkFor = (terms: string[], fallbackQuery: string) => {
-    const needles = terms.map((term) => term.toLowerCase());
-    const match = categories.find((category) =>
-      needles.some((needle) => `${category.name} ${category.slug}`.toLowerCase().includes(needle))
+  const renderNavTree = (nodes: CategoryNode[], depth = 0) => {
+    if (!nodes.length) return null;
+    return (
+      <div
+        className={depth === 0 ? "nav-dropdown-group" : "nav-dropdown-group nav-dropdown-children"}
+      >
+        {nodes.map((category) => (
+          <div key={categoryKey(category)} className="nav-dropdown-item">
+            <Link
+              role="menuitem"
+              href={categoryHref(category)}
+              className={depth > 0 ? "nav-dropdown-child" : ""}
+              onClick={() => setCatOpen(false)}
+            >
+              {category.name}
+            </Link>
+            {category.children.length > 0 ? renderNavTree(category.children, depth + 1) : null}
+          </div>
+        ))}
+      </div>
     );
-    return match
-      ? `/categories/${encodeURIComponent(match.slug)}`
-      : `/shop?search=${encodeURIComponent(fallbackQuery)}`;
+  };
+
+  const renderDrawerTree = (nodes: CategoryNode[], depth = 0) => {
+    if (!nodes.length) return null;
+    return (
+      <div className={depth === 0 ? "drawer-category-group" : "drawer-category-group drawer-category-children"}>
+        {nodes.map((category) => (
+          <div key={categoryKey(category)} className="drawer-category-item">
+            <Link
+              href={categoryHref(category)}
+              onClick={() => setMenu(false)}
+            >
+              {category.name}
+            </Link>
+            {category.children.length > 0 ? renderDrawerTree(category.children, depth + 1) : null}
+          </div>
+        ))}
+      </div>
+    );
   };
 
   return (
@@ -953,13 +892,7 @@ function Header({
             >
               فروشگاه
             </Link>
-            <Link href={categoryLinkFor(["بسکتبال", "basketball"], "بسکتبال")}>
-              بسکتبال
-            </Link>
-            <Link href={categoryLinkFor(["رانینگ", "رانین", "running"], "رانینگ")}>
-              رانینگ
-            </Link>
-            {categories.length > 0 && (
+            {categoryTree.length > 0 && (
               <div
                 className={`nav-dropdown${catOpen ? " open" : ""}`}
                 onMouseEnter={() => setCatOpen(true)}
@@ -977,16 +910,7 @@ function Header({
                 </button>
                 {catOpen && (
                   <div className="nav-dropdown-menu" role="menu">
-                    {categories.map((category) => (
-                      <Link
-                        key={category.slug}
-                        role="menuitem"
-                        href={`/categories/${encodeURIComponent(category.slug)}`}
-                        onClick={() => setCatOpen(false)}
-                      >
-                        {category.name}
-                      </Link>
-                    ))}
+                    {renderNavTree(categoryTree)}
                     <Link
                       role="menuitem"
                       className="nav-dropdown-all"
@@ -1104,20 +1028,6 @@ function Header({
           <Link className="drawer-link" href="/shop" onClick={() => setMenu(false)}>
             فروشگاه <Icon name="chevron" size={18} />
           </Link>
-          <Link
-            className="drawer-link"
-            href={categoryLinkFor(["بسکتبال", "basketball"], "بسکتبال")}
-            onClick={() => setMenu(false)}
-          >
-            کالکشن بسکتبال <Icon name="chevron" size={18} />
-          </Link>
-          <Link
-            className="drawer-link"
-            href={categoryLinkFor(["رانینگ", "رانین", "running"], "رانینگ")}
-            onClick={() => setMenu(false)}
-          >
-            کفش رانینگ <Icon name="chevron" size={18} />
-          </Link>
           <Link className="drawer-link" href="/shop?gender=male" onClick={() => setMenu(false)}>
             مردانه <Icon name="chevron" size={18} />
           </Link>
@@ -1133,20 +1043,10 @@ function Header({
           <Link className="drawer-link" href="/categories" onClick={() => setMenu(false)}>
             همه دسته‌بندی‌ها <Icon name="chevron" size={18} />
           </Link>
-          {categories.length > 0 && (
+          {categoryTree.length > 0 && (
             <div className="drawer-categories">
               <span>دسته‌بندی‌ها</span>
-              <div>
-                {categories.map((category) => (
-                  <Link
-                    key={category.slug}
-                    href={`/categories/${encodeURIComponent(category.slug)}`}
-                    onClick={() => setMenu(false)}
-                  >
-                    {category.name}
-                  </Link>
-                ))}
-              </div>
+              {renderDrawerTree(categoryTree)}
             </div>
           )}
           <div className="drawer-secondary">
@@ -2124,7 +2024,21 @@ function buildCategoryTree(items: Category[]): CategoryNode[] {
   return roots;
 }
 
-function CategoryMedia({ image, name }: { image?: string; name: string }) {
+function flattenCategoryTree(
+  nodes: CategoryNode[],
+  depth = 0
+): Array<{ node: CategoryNode; depth: number }> {
+  const rows: Array<{ node: CategoryNode; depth: number }> = [];
+  nodes.forEach((node) => {
+    rows.push({ node, depth });
+    if (node.children.length > 0) {
+      rows.push(...flattenCategoryTree(node.children, depth + 1));
+    }
+  });
+  return rows;
+}
+
+function CategoryMedia({ image, name }: { image?: string | null; name: string }) {
   const resolvedImage = resolveMediaUrl(image);
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [resolvedImage]);
@@ -2147,6 +2061,51 @@ function CategoryMedia({ image, name }: { image?: string; name: string }) {
       decoding="async"
       onError={() => setFailed(true)}
     />
+  );
+}
+
+function HomeCategoryCard({ category }: { category: CategoryNode }) {
+  const image = resolveMediaUrl(category.image);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [image]);
+  const letter = String(category.name || "").trim().slice(0, 1) || "K";
+  const description = String(category.description || "").trim();
+  const childrenCount = Array.isArray(category.children) ? category.children.length : 0;
+  return (
+    <Link
+      href={categoryHref(category)}
+      className="specialty-card"
+      prefetch={false}
+      aria-label={`مشاهده ${category.name}`}
+    >
+      {image && !failed ? (
+        <Image
+          src={image}
+          alt={category.name}
+          width={600}
+          height={800}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <span className="specialty-placeholder" aria-hidden="true">
+          {letter}
+        </span>
+      )}
+      <span className="specialty-copy">
+        <small>
+          {childrenCount > 0
+            ? `${childrenCount.toLocaleString("fa-IR")} زیردسته`
+            : "دسته‌بندی"}
+        </small>
+        <strong>{category.name}</strong>
+        {description ? <span>{description}</span> : null}
+        <i>
+          مشاهده محصولات <Icon name="left" size={14} />
+        </i>
+      </span>
+    </Link>
   );
 }
 
@@ -2445,20 +2404,7 @@ function Home({
     );
   };
 
-  const specialtyItems = SPECIALTY_CATEGORIES.map((item) => {
-    const term = item.match.map((m) => m.toLowerCase());
-    const backendCategory = rawCategories.find((category) => {
-      if (!category || category.is_active === false) return false;
-      const haystack = `${category.name || ""} ${category.slug || ""}`.toLowerCase();
-      return term.some((needle) => haystack.includes(needle));
-    });
-    return {
-      ...item,
-      href: backendCategory
-        ? categoryHref(backendCategory)
-        : `/shop?search=${encodeURIComponent(item.query)}`,
-    };
-  });
+  const homeCategories = buildCategoryTree(rawCategories);
 
   const resolveBrandHref = (name: string, slug: string) => {
     const match = brands.find(
@@ -2562,39 +2508,25 @@ function Home({
         </section>
       )}
 
-      {/* 4. Specialized shoe categories */}
-      <section className="home-section categories-section" aria-labelledby="home-categories-title">
-        <SectionHeader
-          eyebrow="SHOP BY CATEGORY"
-          title="دسته‌بندی تخصصی کفش‌ها"
-          titleId="home-categories-title"
-          description="از زمین بسکتبال تا جاده و باشگاه؛ کفش مناسب خودت را انتخاب کن."
-          action="همه دسته‌بندی‌ها"
-          actionHref="/categories"
-          actionIcon="left"
-        />
-        <div className="specialty-grid">
-          {specialtyItems.map((item) => (
-            <Link
-              key={item.key}
-              href={item.href}
-              className="specialty-card"
-              prefetch={false}
-              aria-label={`مشاهده ${item.title}`}
-            >
-              <Image src={item.image} alt={item.title} width={600} height={800} loading="lazy" decoding="async" />
-              <span className="specialty-copy">
-                <small>{item.en}</small>
-                <strong>{item.title}</strong>
-                <span>{item.description}</span>
-                <i>
-                  مشاهده محصولات <Icon name="left" size={14} />
-                </i>
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
+      {/* 4. Dynamic store categories */}
+      {homeCategories.length > 0 && (
+        <section className="home-section categories-section" aria-labelledby="home-categories-title">
+          <SectionHeader
+            eyebrow="SHOP BY CATEGORY"
+            title="دسته‌بندی‌های فروشگاه"
+            titleId="home-categories-title"
+            description="دسته‌بندی‌های فعال فروشگاه را مرور کنید و محصولات هر دسته را ببینید."
+            action="همه دسته‌بندی‌ها"
+            actionHref="/categories"
+            actionIcon="left"
+          />
+          <div className="specialty-grid">
+            {homeCategories.map((category) => (
+              <HomeCategoryCard key={categoryKey(category)} category={category} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* 5. Basketball Collection */}
       {(basketballBanner.is_active || basketballShowcaseProducts.length > 0) && (
@@ -3130,8 +3062,12 @@ function Shop({
           />
           <span>همه</span>
         </label>
-        {categories.map((cat) => (
-          <label key={cat.id ?? cat.slug}>
+        {flattenCategoryTree(buildCategoryTree(categories)).map(({ node: cat, depth }) => (
+          <label
+            key={categoryKey(cat)}
+            className={depth > 0 ? "filter-category-child" : undefined}
+            style={depth > 0 ? { paddingInlineStart: depth * 12 } : undefined}
+          >
             <input
               type="radio"
               checked={
@@ -7426,7 +7362,15 @@ function GuideDetail({ slug }: { slug: string }) {
   );
 }
 
-function Footer({ settings }: { go?: (p: Page) => void; settings: PublicStoreSettings | null }) {
+function Footer({
+  settings,
+  categories,
+}: {
+  go?: (p: Page) => void;
+  settings: PublicStoreSettings | null;
+  categories?: Category[] | null;
+}) {
+  const footerCategoryTree = buildCategoryTree(categories || []).slice(0, 6);
   const phone = settings?.phone || "";
   const email = settings?.email || "";
   const address = settings?.address || "";
@@ -7513,9 +7457,15 @@ function Footer({ settings }: { go?: (p: Page) => void; settings: PublicStoreSet
         </div>
         <div>
           <h3>خرید</h3>
-          <Link href="/shop?search=%D8%A8%D8%B3%DA%A9%D8%AA%D8%A8%D8%A7%D9%84" prefetch={false}>کفش بسکتبال</Link>
-          <Link href="/shop?search=%D8%B1%D8%A7%D9%86%DB%8C%D9%86%DA%AF" prefetch={false}>کفش رانینگ</Link>
-          <Link href="/shop?search=%D9%88%D8%B1%D8%B2%D8%B4%DB%8C" prefetch={false}>کفش ورزشی</Link>
+          {footerCategoryTree.map((category) => (
+            <Link
+              key={categoryKey(category)}
+              href={categoryHref(category)}
+              prefetch={false}
+            >
+              {category.name}
+            </Link>
+          ))}
           <Link href="/shop?section=newest" prefetch={false}>جدیدترین‌ها</Link>
           <Link href="/shop?section=bestsellers" prefetch={false}>پرفروش‌ها</Link>
           <Link href="/shop?discount=true" prefetch={false}>تخفیف‌دارها</Link>
@@ -7692,8 +7642,26 @@ function StorefrontInner({
   const [compare, setCompare] = useState<Product[]>([]);
   const [couponCode, setCouponCode] = useState("");
   const [settings, setSettings] = useState<PublicStoreSettings | null>(initialSettings ?? null);
+  const [navCategories, setNavCategories] = useState<Category[] | null>(
+    initialCategories ?? initialHome?.categories ?? initialShop?.categories ?? null
+  );
   const [hydrated, setHydrated] = useState(false);
   const { toast, show } = useToast();
+
+  useEffect(() => {
+    if (navCategories !== null) return;
+    let alive = true;
+    fetchCategories()
+      .then((items) => {
+        if (alive) setNavCategories(items || []);
+      })
+      .catch(() => {
+        if (alive) setNavCategories([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [navCategories]);
   const cartRef = useRef<Product[]>([]);
   const wishlistRef = useRef<Product[]>([]);
   const compareRef = useRef<Product[]>([]);
@@ -8070,10 +8038,12 @@ function StorefrontInner({
         wishlistCount={wishlist.length}
         compareCount={compare.length}
         announcement={announcement}
-        initialCategories={initialCategories}
+        categories={navCategories}
       />
       {content}
-      {page !== "account" && <MemoFooter go={go} settings={settings} />}
+      {page !== "account" && (
+        <MemoFooter go={go} settings={settings} categories={navCategories} />
+      )}
       <Toast message={toast} />
     </div>
   );

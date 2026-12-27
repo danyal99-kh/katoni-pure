@@ -77,6 +77,41 @@ class CategorySerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("نام دسته‌بندی الزامی است.")
         return value
 
+    def validate_slug(self, value):
+        value = str(value or "").strip()
+        if not value:
+            return value
+        queryset = Category.objects.filter(slug=value)
+        if self.instance is not None:
+            queryset = queryset.exclude(pk=self.instance.pk)
+        if queryset.exists():
+            raise serializers.ValidationError(
+                "این نامک (slug) قبلاً برای دسته‌بندی دیگری استفاده شده است."
+            )
+        return value
+
+    def validate(self, attrs):
+        parent = attrs.get(
+            "parent", self.instance.parent if self.instance is not None else None
+        )
+        if parent is not None:
+            if self.instance is not None and parent.pk == self.instance.pk:
+                raise serializers.ValidationError(
+                    {"parent": "دسته‌بندی نمی‌تواند والد خودش باشد."}
+                )
+            node = parent
+            visited = set()
+            while node is not None:
+                if node.pk in visited:
+                    break
+                visited.add(node.pk)
+                if self.instance is not None and node.pk == self.instance.pk:
+                    raise serializers.ValidationError(
+                        {"parent": "دسته‌بندی نمی‌تواند زیرمجموعه خودش باشد."}
+                    )
+                node = node.parent
+        return attrs
+
     def validate_image(self, value):
         return validate_uploaded_image(value, "تصویر دسته‌بندی")
 

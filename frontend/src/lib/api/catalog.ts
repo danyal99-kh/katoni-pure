@@ -5,7 +5,7 @@ export type Category = {
   name: string;
   slug: string;
   description?: string;
-  image?: string;
+  image?: string | null;
   parent?: number | null;
   is_active: boolean;
   sort_order: number;
