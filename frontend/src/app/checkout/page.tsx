@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Storefront from "@/components/Storefront";
 import { PRIVATE_ROBOTS, buildPageMetadata } from "@/lib/seo";
+import { getCategories, getStoreSettings } from "@/lib/server/catalog";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "تکمیل سفارش",
@@ -9,6 +12,15 @@ export const metadata: Metadata = buildPageMetadata({
   robots: PRIVATE_ROBOTS,
 });
 
-export default function CheckoutPage() {
-  return <Storefront />;
+export default async function CheckoutPage() {
+  const [settings, categories] = await Promise.all([
+    getStoreSettings(),
+    getCategories(),
+  ]);
+  return (
+    <Storefront
+      initialSettings={settings}
+      initialCategories={categories ?? undefined}
+    />
+  );
 }

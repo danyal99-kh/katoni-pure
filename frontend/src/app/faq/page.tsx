@@ -7,7 +7,7 @@ import {
   buildPageMetadata,
 } from "@/lib/seo";
 import { getFaqItems } from "@/lib/legalContent";
-import { getStoreSettings } from "@/lib/server/catalog";
+import { getCategories, getStoreSettings } from "@/lib/server/catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,10 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default async function Page() {
-  const settings = await getStoreSettings();
+  const [settings, categories] = await Promise.all([
+    getStoreSettings(),
+    getCategories(),
+  ]);
   return (
     <>
       <JsonLd
@@ -29,7 +32,10 @@ export default async function Page() {
         ])}
       />
       <JsonLd data={buildFaqJsonLd(getFaqItems(settings))} />
-      <Storefront initialSettings={settings} />
+      <Storefront
+        initialSettings={settings}
+        initialCategories={categories ?? undefined}
+      />
     </>
   );
 }
