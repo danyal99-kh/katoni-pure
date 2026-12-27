@@ -125,7 +125,7 @@ export async function fetchProducts(params?: {
   in_stock?: string;
   discount?: string;
   section?: string;
-}): Promise<PaginatedResponse<ProductListItem>> {
+}, options?: { signal?: AbortSignal }): Promise<PaginatedResponse<ProductListItem>> {
   const searchParams = new URLSearchParams();
   if (params?.category) searchParams.set("category", params.category);
   if (params?.category_id) searchParams.set("category_id", String(params.category_id));
@@ -147,7 +147,8 @@ export async function fetchProducts(params?: {
   if (params?.section) searchParams.set("section", params.section);
 
   const { data } = await api.get<PaginatedResponse<ProductListItem>>(
-    `/catalog/products/?${searchParams.toString()}`
+    `/catalog/products/?${searchParams.toString()}`,
+    { signal: options?.signal }
   );
   return data;
 }
@@ -155,8 +156,14 @@ export async function fetchProducts(params?: {
 /**
  * جزئیات یک محصول بر اساس slug
  */
-export async function fetchProductDetail(slug: string): Promise<ProductDetail> {
-  const { data } = await api.get<ProductDetail>(`/catalog/products/${slug}/`);
+export async function fetchProductDetail(
+  slug: string,
+  options?: { signal?: AbortSignal }
+): Promise<ProductDetail> {
+  const { data } = await api.get<ProductDetail>(
+    `/catalog/products/${slug}/`,
+    { signal: options?.signal }
+  );
   return data;
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useMemo, useRef, Suspense } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef, memo, Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -208,7 +208,7 @@ function ProductImage({
   src,
   alt,
   fallback = FALLBACK_PRODUCT_IMAGE,
-  unoptimized = true,
+  unoptimized,
   onError,
   ...props
 }: Omit<React.ComponentProps<typeof Image>, "src" | "alt" | "onError"> & {
@@ -223,12 +223,17 @@ function ProductImage({
     setFailedSrc(null);
   }, [resolved]);
   const failed = failedSrc === resolved;
+  const finalSrc = failed ? fallback : resolved;
+  // SVGهای محلی (پلیس‌هولدر) از بهینه‌ساز Next خارج می‌شوند؛ بقیه تصاویر با
+  // بهینه‌ساز Next به WebP/AVIF و اندازه مناسب نمایش داده می‌شوند.
+  const shouldUnoptimize =
+    unoptimized ?? /\.svg(\?.*)?$/i.test(finalSrc);
   return (
     <Image
       {...props}
-      src={failed ? fallback : resolved}
+      src={finalSrc}
       alt={alt}
-      unoptimized={unoptimized}
+      unoptimized={shouldUnoptimize}
       onError={(event) => {
         if (!failed && resolved !== fallback) setFailedSrc(resolved);
         onError?.(event);
@@ -481,10 +486,17 @@ function Icon({
 /* ==================== TOAST ==================== */
 function useToast() {
   const [toast, setToast] = useState("");
-  const show = (msg: string) => {
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const show = useCallback((msg: string) => {
+    if (timerRef.current) clearTimeout(timerRef.current);
     setToast(msg);
-    setTimeout(() => setToast(""), 2500);
-  };
+    timerRef.current = setTimeout(() => setToast(""), 2500);
+  }, []);
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
   return { toast, show };
 }
 
@@ -851,11 +863,12 @@ function Header({
     });
     return list;
   }, [initialCategories]);
+  const hasInitialCategories = Array.isArray(initialCategories);
   const [categories, setCategories] = useState<Array<{ name: string; slug: string }>>(initialCategoryList);
   const [catOpen, setCatOpen] = useState(false);
 
   useEffect(() => {
-    if (initialCategoryList.length > 0) {
+    if (hasInitialCategories) {
       setCategories(initialCategoryList);
       return;
     }
@@ -876,7 +889,7 @@ function Header({
     return () => {
       alive = false;
     };
-  }, [initialCategoryList]);
+  }, [hasInitialCategories, initialCategoryList]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -1236,6 +1249,7 @@ function ProductCard({
           alt={product.name}
           width={900}
           height={1125}
+          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
           loading="lazy"
           decoding="async"
           className="object-cover w-full h-full"
@@ -1480,10 +1494,12 @@ function BannerSlideImage({
   slide,
   alt,
   onError,
+  priority = false,
 }: {
   slide: BannerSlide;
   alt: string;
   onError?: () => void;
+  priority?: boolean;
 }) {
   const desktop = slide.image_desktop || slide.image_mobile || "";
   const mobile = slide.image_mobile || desktop;
@@ -1494,6 +1510,8 @@ function BannerSlideImage({
       <img
         src={desktop}
         alt={alt}
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : "low"}
         decoding="async"
         draggable={false}
         onError={onError}
@@ -1631,6 +1649,7 @@ function HeroBannerSlider({
                 slide={slide}
                 alt={title || "کتونی پیور (KATONI PURE) — MOVE BEYOND LIMITS"}
                 onError={() => carousel.markFailed(slide.key)}
+                priority={slideIndex === carousel.index}
               />
               <div className="home-hero-shade" aria-hidden="true" />
               <div className="home-hero-content">
@@ -1702,14 +1721,20 @@ function BasketballCategoryBanner({
   useEffect(() => {
     setImageSrc(uploadedImage || DEFAULT_BASKETBALL_IMAGE);
   }, [uploadedImage]);
+  const logoIsSvg = /\.svg(\?.*)?$/i.test(logoUrl);
+  const logoWidth = Math.max(banner.logo_height * 4, 160);
   const logoNode = logoUrl ? (
-    <img
+    <Image
       className="basketball-logo"
       src={logoUrl}
       alt=""
+      width={logoWidth}
+      height={banner.logo_height}
+      sizes={`${logoWidth}px`}
       loading="lazy"
       decoding="async"
-      style={{ height: `${banner.logo_height}px` }}
+      unoptimized={logoIsSvg}
+      style={{ height: `${banner.logo_height}px`, width: "auto" }}
     />
   ) : null;
 
@@ -1773,7 +1798,7 @@ function BasketballCategoryBanner({
           alt="کالکشن کفش بسکتبال KATONI PURE"
           width={1200}
           height={800}
-          unoptimized
+          sizes="(max-width: 900px) 100vw, 520px"
           loading="lazy"
           decoding="async"
           onError={() => {
@@ -2115,7 +2140,7 @@ function CategoryMedia({ image, name }: { image?: string; name: string }) {
       alt={name}
       width={84}
       height={66}
-      unoptimized
+      sizes="84px"
       loading="lazy"
       decoding="async"
       onError={() => setFailed(true)}
@@ -2824,8 +2849,32 @@ function Shop({
   initialData?: ShopInitialData | null;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
-  const qs = searchParams?.toString() || "";
+  const basePath = pathname?.startsWith("/categories/") ? pathname : "/shop";
+  const serverQs = searchParams?.toString() || "";
+  const initial = initialData || null;
+  const serverKey = `${categorySlug || ""}|${serverQs}`;
+  // فیلترها و صفحه‌بندی به‌صورت client-side و بدون رفت‌وبرگشت RSC به سرور انجام
+  // می‌شوند؛ URL با History API همگام می‌ماند تا Back/Forward و اشتراک لینک درست کار کند.
+  const [qs, setQs] = useState(serverQs);
+
+  useEffect(() => {
+    // اگر داده سرور هنوز مربوط به query قبلی است، صبر می‌کنیم تا initialData
+    // جدید برسد؛ وگرنه همگام‌سازی زودهنگام qs یک درخواست تکراری به API می‌زند.
+    if (initial && initial.queryKey !== serverKey) return;
+    setQs((current) => (current === serverQs ? current : serverQs));
+  }, [serverQs, initial, serverKey]);
+
+  useEffect(() => {
+    const syncFromLocation = () => {
+      const next = window.location.search.replace(/^\?/, "");
+      setQs((current) => (current === next ? current : next));
+    };
+    window.addEventListener("popstate", syncFromLocation);
+    return () => window.removeEventListener("popstate", syncFromLocation);
+  }, []);
+
   const params = useMemo(() => new URLSearchParams(qs), [qs]);
 
   const search = params.get("search") || "";
@@ -2847,11 +2896,15 @@ function Shop({
   const page = Math.max(parseInt(params.get("page") || "1", 10) || 1, 1);
   const pageSize = 12;
 
-  const initial = initialData || null;
   const stateKey = `${categorySlug || ""}|${qs}`;
-  const consumedInitialKey = useRef<string | null>(
-    initial && initial.queryKey === stateKey ? initial.queryKey : null
-  );
+  // هر شیء initial فقط یک‌بار مصرف می‌شود؛ بنابراین درخواست تکراری بعد از
+  // رندر سرور حذف می‌شود ولی تغییر فیلترها همچنان داده تازه می‌گیرد.
+  const consumedInitialRef = useRef<ShopInitialData | null>(null);
+  const skipNextQueryFetchRef = useRef<string | null>(null);
+  const serverKeyRef = useRef(serverKey);
+  const serverQsRef = useRef(serverQs);
+  serverKeyRef.current = serverKey;
+  serverQsRef.current = serverQs;
   const [products, setProducts] = useState<Product[]>(() =>
     (initial?.products || []).map(toProductItem)
   );
@@ -2871,40 +2924,73 @@ function Shop({
   }, [priceMin, priceMax]);
 
   useEffect(() => {
-    if (initial && initial.categories.length > 0 && initial.brands.length > 0) return;
+    // داده اولیه سرور (حتی اگر آرایه خالی باشد) معتبر است و نباید دوباره از کلاینت گرفته شود.
+    if (initial) {
+      setCategories(initial.categories || []);
+      setBrands(initial.brands || []);
+      return;
+    }
+    let alive = true;
     Promise.all([
       fetchCategories().catch(() => [] as Category[]),
       fetchBrands().catch(() => [] as Brand[]),
     ]).then(([cats, brs]) => {
+      if (!alive) return;
       setCategories(cats || []);
       setBrands(brs || []);
     });
+    return () => {
+      alive = false;
+    };
   }, [initial]);
 
   useEffect(() => {
-    if (initial && consumedInitialKey.current === stateKey) {
-      consumedInitialKey.current = null;
+    if (initial && consumedInitialRef.current !== initial) {
+      consumedInitialRef.current = initial;
+      if (initial.queryKey === serverKeyRef.current) {
+        setQs(serverQsRef.current);
+        setProducts((initial.products || []).map(toProductItem));
+        setTotal(initial.total || 0);
+        setCategories(initial.categories || []);
+        setBrands(initial.brands || []);
+        setError("");
+        setLoading(false);
+        // اگر qs فعلی با query سرور تفاوت داشت، stateKey پس از همگام‌سازی
+        // تغییر می‌کند؛ افکت بعدی نباید برای همین داده سرور درخواست تکراری بزند.
+        if (stateKey !== serverKeyRef.current) {
+          skipNextQueryFetchRef.current = initial.queryKey;
+        }
+        return;
+      }
+    }
+    if (skipNextQueryFetchRef.current === stateKey) {
+      skipNextQueryFetchRef.current = null;
       return;
     }
+    skipNextQueryFetchRef.current = null;
     let cancelled = false;
+    const controller = new AbortController();
     setLoading(true);
     setError("");
-    fetchProducts({
-      search: search || undefined,
-      category: selectedCategory || undefined,
-      category_id: selectedCategoryId || undefined,
-      brand: selectedBrand || undefined,
-      gender: selectedGender || undefined,
-      size: selectedSize || undefined,
-      price_min: priceMin || undefined,
-      price_max: priceMax || undefined,
-      in_stock: inStock ? "true" : undefined,
-      discount: selectedDiscount ? "true" : undefined,
-      section: selectedSection || undefined,
-      ordering: explicitOrdering || undefined,
-      page,
-      page_size: pageSize,
-    })
+    fetchProducts(
+      {
+        search: search || undefined,
+        category: selectedCategory || undefined,
+        category_id: selectedCategoryId || undefined,
+        brand: selectedBrand || undefined,
+        gender: selectedGender || undefined,
+        size: selectedSize || undefined,
+        price_min: priceMin || undefined,
+        price_max: priceMax || undefined,
+        in_stock: inStock ? "true" : undefined,
+        discount: selectedDiscount ? "true" : undefined,
+        section: selectedSection || undefined,
+        ordering: explicitOrdering || undefined,
+        page,
+        page_size: pageSize,
+      },
+      { signal: controller.signal }
+    )
       .then((res) => {
         if (cancelled) return;
         setProducts((res.results || []).map(toProductItem));
@@ -2922,10 +3008,9 @@ function Shop({
       });
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [
-    qs,
-    categorySlug,
     reload,
     search,
     selectedCategory,
@@ -2944,12 +3029,16 @@ function Shop({
     stateKey,
   ]);
 
-  const pathname = usePathname();
-  const basePath = pathname?.startsWith("/categories/") ? pathname : "/shop";
   const replaceQuery = (query: URLSearchParams) => {
     const queryString = query.toString();
     if (queryString === qs) return;
-    router.push(queryString ? `${basePath}?${queryString}` : basePath, { scroll: false });
+    const nextUrl = queryString ? `${basePath}?${queryString}` : basePath;
+    if (typeof window !== "undefined") {
+      window.history.pushState(null, "", nextUrl);
+      setQs(queryString);
+    } else {
+      router.push(nextUrl, { scroll: false });
+    }
   };
 
   const updateParams = (updates: Record<string, string | null>) => {
@@ -3537,6 +3626,7 @@ function ProductPage({
                   alt={`${current.name}${current.brand_name ? ` از ${current.brand_name}` : ""} — تصویر ${toFaDigits(i + 1)}`}
                   width={160}
                   height={160}
+                  sizes="80px"
                   loading="lazy"
                   decoding="async"
                   className="object-cover w-full h-full"
@@ -3550,7 +3640,9 @@ function ProductPage({
               alt={`${current.name}${current.brand_name ? ` از برند ${current.brand_name}` : ""}${current.category ? ` — ${current.category}` : ""}`}
               width={900}
               height={1000}
+              sizes="(max-width: 900px) 100vw, 560px"
               priority
+              fetchPriority="high"
               decoding="async"
               className="object-cover w-full h-full"
             />
@@ -3896,6 +3988,7 @@ function Cart({
                     alt={p.name}
                     width={250}
                     height={250}
+                    sizes="100px"
                     className="object-cover w-full h-full"
                   />
                   <div>
@@ -5270,7 +5363,7 @@ function Checkout({
           <h2>سفارش شما</h2>
           {items.map((p) => (
             <div className="mini-item" key={cartItemKey(p)}>
-              <ProductImage src={p.image} alt={p.name} width={110} height={110} className="object-cover w-full h-full" />
+              <ProductImage src={p.image} alt={p.name} width={110} height={110} sizes="56px" loading="lazy" decoding="async" className="object-cover w-full h-full" />
               <span>
                 {p.name}
                 <small>
@@ -5620,7 +5713,7 @@ function Wishlist({
         {items.map((p) => (
           <article key={p.id} className="product-card">
             <div className="product-image" onClick={() => openProduct(p)}>
-              <ProductImage src={p.image} alt={p.name} width={900} height={900} loading="lazy" decoding="async" className="object-cover w-full h-full" />
+              <ProductImage src={p.image} alt={p.name} width={900} height={900} sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" loading="lazy" decoding="async" className="object-cover w-full h-full" />
               <button className="heart liked" onClick={(e) => {
                 e.stopPropagation();
                 removeFromWish(p.id);
@@ -7104,6 +7197,7 @@ function Account({
                               alt={p.name}
                               width={92}
                               height={92}
+                              sizes="64px"
                               loading="lazy"
                               decoding="async"
                             />
@@ -7530,6 +7624,23 @@ function loadStored<T>(key: string, fallback: T): T {
   }
 }
 
+const MemoHeader = memo(Header);
+const MemoFooter = memo(Footer);
+const MemoHome = memo(Home);
+const MemoShop = memo(Shop);
+const MemoProductPage = memo(ProductPage);
+const MemoCart = memo(Cart);
+const MemoCheckout = memo(Checkout);
+const MemoOrderTrack = memo(OrderTrack);
+const MemoPaymentResult = memo(PaymentResult);
+const MemoWishlist = memo(Wishlist);
+const MemoCompare = memo(Compare);
+const MemoAccount = memo(Account);
+const MemoCategoriesIndex = memo(CategoriesIndex);
+const MemoGuidesIndex = memo(GuidesIndex);
+const MemoGuideDetail = memo(GuideDetail);
+const MemoInfoPage = memo(InfoPage);
+
 function StorefrontInner({
   initialSettings,
   initialCategories,
@@ -7581,18 +7692,29 @@ function StorefrontInner({
   const [settings, setSettings] = useState<PublicStoreSettings | null>(initialSettings ?? null);
   const [hydrated, setHydrated] = useState(false);
   const { toast, show } = useToast();
+  const cartRef = useRef<Product[]>([]);
+  const wishlistRef = useRef<Product[]>([]);
+  const compareRef = useRef<Product[]>([]);
 
   useEffect(() => {
-    setCart(loadStored<Product[]>(CART_KEY, []));
-    setWishlist(loadStored<Product[]>(WISHLIST_KEY, []));
-    setCompare(loadStored<Product[]>(COMPARE_KEY, []));
+    const storedCart = loadStored<Product[]>(CART_KEY, []);
+    const storedWishlist = loadStored<Product[]>(WISHLIST_KEY, []);
+    const storedCompare = loadStored<Product[]>(COMPARE_KEY, []);
+    cartRef.current = storedCart;
+    wishlistRef.current = storedWishlist;
+    compareRef.current = storedCompare;
+    setCart(storedCart);
+    setWishlist(storedWishlist);
+    setCompare(storedCompare);
     setCouponCode(window.sessionStorage.getItem("katoni_coupon") || "");
     setHydrated(true);
-    if (!initialSettings) {
-      fetchStoreSettings()
-        .then(setSettings)
-        .catch(() => {});
-    }
+  }, []);
+
+  useEffect(() => {
+    if (initialSettings) return;
+    fetchStoreSettings()
+      .then(setSettings)
+      .catch(() => {});
   }, [initialSettings]);
 
   useEffect(() => {
@@ -7615,144 +7737,191 @@ function StorefrontInner({
     window.sessionStorage.setItem("katoni_coupon", couponCode || "");
   }, [couponCode, hydrated]);
 
-  const go = (next: Page) => {
-    const target = PAGE_ROUTES[next];
-    if (!target) return;
-    router.push(target);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  const go = useCallback(
+    (next: Page) => {
+      const target = PAGE_ROUTES[next];
+      if (!target) return;
+      router.push(target);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    [router]
+  );
 
-  const openProduct = (product: Product) => {
-    if (product.slug) router.push(`/products/${encodeURIComponent(product.slug)}`);
-    else router.push("/shop");
-  };
+  const openProduct = useCallback(
+    (product: Product) => {
+      if (product.slug) router.push(`/products/${encodeURIComponent(product.slug)}`);
+      else router.push("/shop");
+    },
+    [router]
+  );
 
-  const addToCart = (product: Product) => {
-    const variants = product.variants ?? [];
-    let variant: ProductVariant | undefined;
-    if (product.variantId != null) {
-      const explicit = variants.find((v) => v.id === product.variantId);
-      if (explicit) {
-        if (explicit.is_active === false || (explicit.available_stock ?? 0) <= 0) {
-          show("این سایز/رنگ در حال حاضر ناموجود است");
+  const addToCart = useCallback(
+    (product: Product) => {
+      const variants = product.variants ?? [];
+      let variant: ProductVariant | undefined;
+      if (product.variantId != null) {
+        const explicit = variants.find((v) => v.id === product.variantId);
+        if (explicit) {
+          if (explicit.is_active === false || (explicit.available_stock ?? 0) <= 0) {
+            show("این سایز/رنگ در حال حاضر ناموجود است");
+            return;
+          }
+          variant = explicit;
+        } else if ((product.stockAvailable ?? 0) <= 0 || product.inStock === false) {
+          show("این محصول در حال حاضر ناموجود است");
           return;
         }
-        variant = explicit;
-      } else if ((product.stockAvailable ?? 0) <= 0 || product.inStock === false) {
-        show("این محصول در حال حاضر ناموجود است");
-        return;
-      }
-    } else if (variants.length > 0) {
-      variant = variants.find(
-        (v) => v.is_active !== false && (v.available_stock ?? 0) > 0
-      );
-      if (!variant) {
-        show("این محصول در حال حاضر ناموجود است");
-        return;
-      }
-    } else if (product.inStock === false || (product.stockAvailable ?? 1) <= 0) {
-      show("این محصول در حال حاضر ناموجود است");
-      return;
-    }
-    const item: Product = variant
-      ? {
-          ...product,
-          variantId: variant.id,
-          color: variant.color,
-          size: variant.size,
-          price: variant.final_price ?? product.price,
-          stockAvailable: variant.available_stock,
-          quantity: 1,
-        }
-      : { ...product, quantity: 1 };
-    if (variants.length > 0 && !item.variantId) {
-      show("ابتدا رنگ و سایز محصول را از صفحه محصول انتخاب کنید");
-      if (item.slug) router.push(`/products/${encodeURIComponent(item.slug)}`);
-      return;
-    }
-    if (item.stockAvailable != null && item.stockAvailable <= 0) {
-      show("این محصول در حال حاضر ناموجود است");
-      return;
-    }
-    const key = cartItemKey(item);
-    const existing = cart.find((p) => cartItemKey(p) === key);
-    const currentQty = existing?.quantity || 0;
-    const max = item.stockAvailable;
-    if (max != null && currentQty + 1 > max) {
-      show(`حداکثر موجودی این محصول ${toFaDigits(max)} عدد است`);
-      return;
-    }
-    setCart((current) => {
-      const found = current.find((p) => cartItemKey(p) === key);
-      if (found) {
-        return current.map((p) =>
-          cartItemKey(p) === key ? { ...p, quantity: (p.quantity || 1) + 1 } : p
+      } else if (variants.length > 0) {
+        variant = variants.find(
+          (v) => v.is_active !== false && (v.available_stock ?? 0) > 0
         );
+        if (!variant) {
+          show("این محصول در حال حاضر ناموجود است");
+          return;
+        }
+      } else if (product.inStock === false || (product.stockAvailable ?? 1) <= 0) {
+        show("این محصول در حال حاضر ناموجود است");
+        return;
       }
-      return [...current, item];
-    });
-    show(`${item.name} به سبد خرید اضافه شد`);
-  };
+      const item: Product = variant
+        ? {
+            ...product,
+            variantId: variant.id,
+            color: variant.color,
+            size: variant.size,
+            price: variant.final_price ?? product.price,
+            stockAvailable: variant.available_stock,
+            quantity: 1,
+          }
+        : { ...product, quantity: 1 };
+      if (variants.length > 0 && !item.variantId) {
+        show("ابتدا رنگ و سایز محصول را از صفحه محصول انتخاب کنید");
+        if (item.slug) router.push(`/products/${encodeURIComponent(item.slug)}`);
+        return;
+      }
+      if (item.stockAvailable != null && item.stockAvailable <= 0) {
+        show("این محصول در حال حاضر ناموجود است");
+        return;
+      }
+      const key = cartItemKey(item);
+      const current = cartRef.current;
+      const existing = current.find((p) => cartItemKey(p) === key);
+      const currentQty = existing?.quantity || 0;
+      const max = item.stockAvailable;
+      if (max != null && currentQty + 1 > max) {
+        show(`حداکثر موجودی این محصول ${toFaDigits(max)} عدد است`);
+        return;
+      }
+      const next = existing
+        ? current.map((p) =>
+            cartItemKey(p) === key ? { ...p, quantity: (p.quantity || 1) + 1 } : p
+          )
+        : [...current, item];
+      cartRef.current = next;
+      setCart(next);
+      show(`${item.name} به سبد خرید اضافه شد`);
+    },
+    [router, show]
+  );
 
-  const removeFromCart = (key: string) => {
-    setCart((c) => c.filter((p) => cartItemKey(p) !== key));
-  };
+  const removeFromCart = useCallback((key: string) => {
+    const next = cartRef.current.filter((p) => cartItemKey(p) !== key);
+    cartRef.current = next;
+    setCart(next);
+  }, []);
 
-  const updateQty = (key: string, delta: number) => {
-    setCart((current) => {
+  const updateQty = useCallback(
+    (key: string, delta: number) => {
+      const current = cartRef.current;
       const item = current.find((p) => cartItemKey(p) === key);
-      if (!item) return current;
+      if (!item) return;
       const nextQty = (item.quantity || 1) + delta;
-      if (nextQty <= 0) return current.filter((p) => cartItemKey(p) !== key);
+      if (nextQty <= 0) {
+        const next = current.filter((p) => cartItemKey(p) !== key);
+        cartRef.current = next;
+        setCart(next);
+        return;
+      }
       if (delta > 0 && item.stockAvailable != null && nextQty > item.stockAvailable) {
         show(`حداکثر موجودی این محصول ${toFaDigits(item.stockAvailable)} عدد است`);
-        return current;
+        return;
       }
-      return current.map((p) =>
+      const next = current.map((p) =>
         cartItemKey(p) === key ? { ...p, quantity: nextQty } : p
       );
-    });
-  };
+      cartRef.current = next;
+      setCart(next);
+    },
+    [show]
+  );
 
-  const toggleWish = (product: Product) => {
-    const exists = wishlist.some((p) => p.id === product.id);
-    setWishlist((current) =>
-      exists ? current.filter((p) => p.id !== product.id) : [...current, { ...product, quantity: 1 }]
-    );
-    if (product.slug) {
-      toggleProductFavorite(product.slug, getVisitorKey(), exists ? "remove" : "add").catch(
-        () => undefined
-      );
-    }
-    show(exists ? "از علاقه‌مندی‌ها حذف شد" : "به علاقه‌مندی‌ها اضافه شد");
-  };
+  const toggleWish = useCallback(
+    (product: Product) => {
+      const current = wishlistRef.current;
+      const exists = current.some((p) => p.id === product.id);
+      const next = exists
+        ? current.filter((p) => p.id !== product.id)
+        : [...current, { ...product, quantity: 1 }];
+      wishlistRef.current = next;
+      setWishlist(next);
+      if (product.slug) {
+        toggleProductFavorite(product.slug, getVisitorKey(), exists ? "remove" : "add").catch(
+          () => undefined
+        );
+      }
+      show(exists ? "از علاقه‌مندی‌ها حذف شد" : "به علاقه‌مندی‌ها اضافه شد");
+    },
+    [show]
+  );
 
-  const removeFromWish = (id: number) => {
-    const target = wishlist.find((p) => p.id === id);
-    setWishlist((c) => c.filter((p) => p.id !== id));
-    if (target?.slug) {
-      toggleProductFavorite(target.slug, getVisitorKey(), "remove").catch(() => undefined);
-    }
-    show("از علاقه‌مندی‌ها حذف شد");
-  };
+  const removeFromWish = useCallback(
+    (id: number) => {
+      const current = wishlistRef.current;
+      const target = current.find((p) => p.id === id);
+      const next = current.filter((p) => p.id !== id);
+      wishlistRef.current = next;
+      setWishlist(next);
+      if (target?.slug) {
+        toggleProductFavorite(target.slug, getVisitorKey(), "remove").catch(() => undefined);
+      }
+      show("از علاقه‌مندی‌ها حذف شد");
+    },
+    [show]
+  );
 
-  const toggleCompare = (product: Product) => {
-    if (compare.some((p) => p.id === product.id)) {
-      setCompare((c) => c.filter((p) => p.id !== product.id));
-      show("از مقایسه حذف شد");
-      return;
-    }
-    if (compare.length >= 4) {
-      show("حداکثر ۴ محصول برای مقایسه");
-      return;
-    }
-    setCompare((c) => [...c, { ...product, quantity: 1 }]);
-    show("به مقایسه اضافه شد");
-  };
+  const toggleCompare = useCallback(
+    (product: Product) => {
+      const current = compareRef.current;
+      if (current.some((p) => p.id === product.id)) {
+        const next = current.filter((p) => p.id !== product.id);
+        compareRef.current = next;
+        setCompare(next);
+        show("از مقایسه حذف شد");
+        return;
+      }
+      if (current.length >= 4) {
+        show("حداکثر ۴ محصول برای مقایسه");
+        return;
+      }
+      const next = [...current, { ...product, quantity: 1 }];
+      compareRef.current = next;
+      setCompare(next);
+      show("به مقایسه اضافه شد");
+    },
+    [show]
+  );
 
-  const removeFromCompare = (id: number) => {
-    setCompare((c) => c.filter((p) => p.id !== id));
-  };
+  const removeFromCompare = useCallback((id: number) => {
+    const next = compareRef.current.filter((p) => p.id !== id);
+    compareRef.current = next;
+    setCompare(next);
+  }, []);
+
+  const clearAfterPayment = useCallback(() => {
+    cartRef.current = [];
+    setCart([]);
+    setCouponCode("");
+  }, []);
 
   const wishlistIds = useMemo(() => wishlist.map((p) => p.id), [wishlist]);
   const compareIds = useMemo(() => compare.map((p) => p.id), [compare]);
@@ -7763,18 +7932,18 @@ function StorefrontInner({
 
   const content = (() => {
     if (page === "categories") {
-      return <CategoriesIndex go={go} initialCategories={initialCategoriesData} />;
+      return <MemoCategoriesIndex go={go} initialCategories={initialCategoriesData} />;
     }
     if (page === "guides") {
-      return <GuidesIndex />;
+      return <MemoGuidesIndex />;
     }
     if (page === "guide") {
       const slug = guideSlug || safeDecodeRoutePart(route.split("/")[2] || "");
-      return <GuideDetail slug={slug} />;
+      return <MemoGuideDetail slug={slug} />;
     }
     if (page === "shop") {
       return (
-        <Shop
+        <MemoShop
           addToCart={addToCart}
           toggleWish={toggleWish}
           categorySlug={categorySlug}
@@ -7795,7 +7964,7 @@ function StorefrontInner({
         );
       }
       return (
-        <ProductPage
+        <MemoProductPage
           slug={productSlug}
           go={go}
           addToCart={addToCart}
@@ -7810,7 +7979,7 @@ function StorefrontInner({
     }
     if (page === "cart") {
       return (
-        <Cart
+        <MemoCart
           items={cart}
           remove={removeFromCart}
           updateQty={updateQty}
@@ -7823,20 +7992,17 @@ function StorefrontInner({
     }
     if (page === "checkout") {
       return (
-        <Checkout
+        <MemoCheckout
           items={cart}
           go={go}
           couponCode={couponCode}
           settings={settings}
-          onPaymentRedirect={() => {
-            setCart([]);
-            setCouponCode("");
-          }}
+          onPaymentRedirect={clearAfterPayment}
         />
       );
     }
-    if (page === "payment-result") return <PaymentResult go={go} />;
-    if (page === "order-track") return <OrderTrack settings={settings} />;
+    if (page === "payment-result") return <MemoPaymentResult go={go} />;
+    if (page === "order-track") return <MemoOrderTrack settings={settings} />;
     if (
       page === "about" ||
       page === "contact" ||
@@ -7847,11 +8013,11 @@ function StorefrontInner({
       page === "size-guide" ||
       page === "faq"
     ) {
-      return <InfoPage kind={page as InfoPageKind} settings={settings} />;
+      return <MemoInfoPage kind={page as InfoPageKind} settings={settings} />;
     }
     if (page === "account") {
       return (
-        <Account
+        <MemoAccount
           go={go}
           wishlist={wishlist}
           openProduct={openProduct}
@@ -7862,7 +8028,7 @@ function StorefrontInner({
     }
     if (page === "wishlist") {
       return (
-        <Wishlist
+        <MemoWishlist
           items={wishlist}
           go={go}
           openProduct={openProduct}
@@ -7873,7 +8039,7 @@ function StorefrontInner({
     }
     if (page === "compare") {
       return (
-        <Compare
+        <MemoCompare
           items={compare}
           go={go}
           openProduct={openProduct}
@@ -7882,7 +8048,7 @@ function StorefrontInner({
       );
     }
     return (
-      <Home
+      <MemoHome
         go={go}
         addToCart={addToCart}
         toggleWish={toggleWish}
@@ -7895,7 +8061,7 @@ function StorefrontInner({
 
   return (
     <div className="min-h-screen">
-      <Header
+      <MemoHeader
         page={page}
         go={go}
         cartCount={cart.reduce((sum, p) => sum + (p.quantity || 1), 0)}
@@ -7905,7 +8071,7 @@ function StorefrontInner({
         initialCategories={initialCategories}
       />
       {content}
-      {page !== "account" && <Footer go={go} settings={settings} />}
+      {page !== "account" && <MemoFooter go={go} settings={settings} />}
       <Toast message={toast} />
     </div>
   );
