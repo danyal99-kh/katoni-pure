@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useMemo, useRef, memo, Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { resolveMediaUrl } from "@/lib/media";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
@@ -217,7 +218,7 @@ function ProductImage({
   fallback?: string;
   onError?: React.ComponentProps<typeof Image>["onError"];
 }) {
-  const resolved = src || fallback;
+  const resolved = resolveMediaUrl(src) || fallback;
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   useEffect(() => {
     setFailedSrc(null);
@@ -1715,8 +1716,8 @@ function BasketballCategoryBanner({
   banner: BasketballBanner;
   productCount: number;
 }) {
-  const logoUrl = (banner.logo || "").trim();
-  const uploadedImage = (banner.image || "").trim();
+  const logoUrl = resolveMediaUrl((banner.logo || "").trim());
+  const uploadedImage = resolveMediaUrl((banner.image || "").trim());
   const [imageSrc, setImageSrc] = useState(uploadedImage || DEFAULT_BASKETBALL_IMAGE);
   useEffect(() => {
     setImageSrc(uploadedImage || DEFAULT_BASKETBALL_IMAGE);
@@ -2124,10 +2125,11 @@ function buildCategoryTree(items: Category[]): CategoryNode[] {
 }
 
 function CategoryMedia({ image, name }: { image?: string; name: string }) {
+  const resolvedImage = resolveMediaUrl(image);
   const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [image]);
+  useEffect(() => setFailed(false), [resolvedImage]);
   const letter = String(name || "").trim().slice(0, 1) || "F";
-  if (!image || failed) {
+  if (!resolvedImage || failed) {
     return (
       <div className="category-fallback" aria-hidden="true">
         {letter}
@@ -2136,7 +2138,7 @@ function CategoryMedia({ image, name }: { image?: string; name: string }) {
   }
   return (
     <Image
-      src={image}
+      src={resolvedImage}
       alt={name}
       width={84}
       height={66}
