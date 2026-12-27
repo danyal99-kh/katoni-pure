@@ -332,6 +332,46 @@ class CatalogTests(TestCase):
             [p["id"] for p in r_page.data["results"]], [female_active.id]
         )
 
+    def test_category_list_children_avoids_n_plus_one_queries(self):
+        parent = Category.objects.create(name="والد", slug="tree-parent", is_active=True)
+        child = Category.objects.create(
+            name="فرزند", slug="tree-child", parent=parent, is_active=True
+        )
+        Category.objects.create(
+            name="نوه", slug="tree-grandchild", parent=child, is_active=True
+        )
+        Category.objects.create(
+            name="فرزند غیرفعال",
+            slug="tree-inactive-child",
+            parent=parent,
+            is_active=False,
+        )
+        for index in range(5):
+            Category.objects.create(
+                name=f"فرزند {index}",
+                slug=f"tree-child-{index}",
+                parent=parent,
+                is_active=True,
+            )
+        with self.assertNumQueries(3):
+            response = self.client.get(reverse("category-list"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        names = [item["slug"] for item in response.data["results"]]
+        self.assertIn("tree-parent", names)
+        parent_payload = next(
+            item for item in response.data["results"] if item["slug"] == "tree-parent"
+        )
+        child_slugs = {item["slug"] for item in parent_payload["children"]}
+        self.assertEqual(len(child_slugs), 6)
+        self.assertNotIn("tree-inactive-child", child_slugs)
+        child_payload = next(
+            item for item in parent_payload["children"] if item["slug"] == "tree-child"
+        )
+        self.assertEqual(
+            [item["slug"] for item in child_payload["children"]],
+            ["tree-grandchild"],
+        )
+
     def test_inactive_category_and_brand_hidden(self):
         inactive = Category.objects.create(name="غیرفعال", slug="off", is_active=False)
         response = self.client.get(reverse("category-list"))

@@ -80,18 +80,35 @@ class CategorySerializer(serializers.ModelSerializer):
     def validate_image(self, value):
         return validate_uploaded_image(value, "تصویر دسته‌بندی")
 
+    def _children_by_parent(self):
+        """نقشهٔ فرزندان همهٔ دسته‌بندی‌ها با یک کوئری در طول هر درخواست.
+
+        بدون این کش، سریالایز کردن درخت دسته‌بندی‌ها برای هر گره یک کوئری
+        جداگانه به جدول دسته‌بندی‌ها می‌زد (N+1).
+        """
+        context = self.context
+        cache = context.get("_category_children_by_parent")
+        if cache is not None:
+            return cache
+        request = context.get("request")
+        is_staff = bool(
+            request and getattr(request.user, "is_staff", False)
+        )
+        queryset = Category.objects.all().order_by("sort_order", "name")
+        if not is_staff:
+            queryset = queryset.filter(is_active=True)
+        cache = {}
+        for category in queryset:
+            cache.setdefault(category.parent_id, []).append(category)
+        context["_category_children_by_parent"] = cache
+        return cache
+
     @extend_schema_field({
         "type": "array",
         "items": {"$ref": "#/components/schemas/Category"},
     })
     def get_children(self, obj):
-        request = self.context.get("request")
-        is_staff = bool(
-            request and getattr(request.user, "is_staff", False)
-        )
-        children = obj.children.all()
-        if not is_staff:
-            children = children.filter(is_active=True)
+        children = self._children_by_parent().get(obj.pk, [])
         return CategorySerializer(children, many=True, context=self.context).data
 
 
